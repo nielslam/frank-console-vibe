@@ -60,14 +60,31 @@ export const routes: Routes = [
     component: MessageDetail,
     data: { title: 'Bericht' },
   },
+  // Logging en runtime-informatie met de hashpaden van de bestaande console; lui geladen.
   {
     path: 'logging',
-    component: ConsolePage,
-    data: {
-      title: 'Logging',
-      subtitle: 'Logbestemming',
-      description: 'Deze appshell bereidt de logbestemming voor.',
-    },
+    loadComponent: () => import('./log-browser').then((m) => m.LogBrowser),
+    data: { title: 'Logging' },
+  },
+  {
+    path: 'logging/settings',
+    loadComponent: () => import('./log-settings').then((m) => m.LogSettingsPage),
+    data: { title: 'Loginstellingen' },
+  },
+  {
+    path: 'logging/settings/add',
+    loadComponent: () => import('./log-add').then((m) => m.LogAdd),
+    data: { title: 'Logger toevoegen' },
+  },
+  {
+    path: 'environment-variables',
+    loadComponent: () => import('./environment-variables').then((m) => m.EnvironmentVariables),
+    data: { title: 'Omgevingsvariabelen' },
+  },
+  {
+    path: 'connections',
+    loadComponent: () => import('./connections').then((m) => m.Connections),
+    data: { title: 'Verbindingen' },
   },
   // Configuratiebeheer met de hashpaden van de bestaande console (Show/Manage/Upload Configurations).
   { path: 'configurations', component: ConfigurationXml, data: { title: 'Configuratie-XML' } },
@@ -88,21 +105,13 @@ export const routes: Routes = [
   },
   {
     path: 'logging/:directory',
-    component: ConsolePage,
-    data: {
-      title: 'Logging',
-      subtitle: 'Logmap',
-      description: 'Deze appshell bewaart de bestaande directe link naar een logmap.',
-    },
+    loadComponent: () => import('./log-browser').then((m) => m.LogBrowser),
+    data: { title: 'Logging' },
   },
   {
     path: 'logging/:directory/:file',
-    component: ConsolePage,
-    data: {
-      title: 'Logging',
-      subtitle: 'Logbestand',
-      description: 'Deze appshell bewaart de bestaande directe link naar een logbestand.',
-    },
+    loadComponent: () => import('./log-file').then((m) => m.LogFile),
+    data: { title: 'Logbestand' },
   },
   { path: 'login', component: SessionRoute },
   { path: 'logout', component: SessionRoute },

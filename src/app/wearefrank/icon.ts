@@ -28,6 +28,12 @@ const PATHS: Record<string, string> = {
   check: 'M5 12l5 5 9-10',
   play: 'M7 5v14l11-7z',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  environment: 'M5 4h14v6H5zM5 14h14v6H5zM8 7h.01M8 17h.01',
 };
 
 @Component({

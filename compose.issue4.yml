@@ -6,6 +6,7 @@ services:
     volumes:
       - ./test/fixtures:/opt/frank/resources:ro
       - ./test/configurations:/opt/frank/configurations:ro
+      - ./test/logs:/usr/local/tomcat/logs/parity:ro
     environment:
       instance.name: FrankConsoleIssue4
       dtap.stage: LOC
@@ -15,3 +16,6 @@ services:
       application.security.console.authentication.type: YML
       application.security.console.authentication.file: parity-users.yml
       jdbc.migrator.active: "true"
+      # Synthetisch: grens voor de logmaplijst en maskering van een nep-geheim (#9).
+      log.viewer.maxitems: "25"
+      properties.hide: parity.secret.password

@@ -432,3 +432,125 @@ test.describe('configuration management', () => {
     });
   });
 });
+
+test.describe('logs, log settings and runtime information (#9)', () => {
+  const LOGS = encodeURIComponent('/usr/local/tomcat/logs/parity');
+
+  test.describe('as Observer', () => {
+    test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+    test('finds and reads a synthetic log file and returns to the adapter', async ({ page }) => {
+      await page.goto(path + '#/logging');
+      await expect(page.getByRole('heading', { name: 'Logging', level: 1 })).toBeVisible();
+      await page.getByRole('link', { name: 'parity', exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`#/logging/${LOGS}$`));
+      await page.getByRole('link', { name: 'parity-demo.log', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'parity-demo.log' })).toBeVisible();
+      await expect(page.getByText(/10 van 10 regels/)).toBeVisible();
+      await page.getByLabel('Niveau').selectOption('ERROR');
+      await expect(page.getByText('4 van 4 gevonden regels (10 in totaal)')).toBeVisible();
+      await expect(page.getByText('PipeRunException: synthetic failure')).toBeVisible();
+      await page
+        .getByRole('navigation', { name: 'Genoemd in deze regels' })
+        .getByRole('link', { name: /OrderProcessor/ })
+        .click();
+      await expect(page).toHaveURL(/#\/status\?configuration=MessagesDemo&adapter=OrderProcessor$/);
+      await expect(page.getByRole('heading', { name: 'OrderProcessor' })).toBeVisible();
+
+      const plain = await page.request.get(
+        `/iaf/api/file-viewer?file=${LOGS}%2Fparity-demo.log&accept=text%2Fplain`,
+      );
+      expect(plain.headers()['content-type']).toMatch(/text\/plain/);
+      const download = await page.request.get(
+        `/iaf/api/file-viewer?file=${LOGS}%2Fparity-demo.log&accept=application%2Foctet-stream`,
+      );
+      expect(download.headers()['content-disposition']).toMatch(/attachment/);
+    });
+
+    test('flags a directory above log.viewer.maxitems and searches it on the server', async ({
+      page,
+    }) => {
+      await page.goto(path + `#/logging/${LOGS}%2Frotated?q=29`);
+      await expect(page.getByText('Lijst afgebroken')).toBeVisible();
+      await expect(page.getByText('Deze map bevat 30 items; Frank toont er 25')).toBeVisible();
+      await page.getByRole('button', { name: 'Zoek “29” op de server' }).click();
+      await expect(
+        page.getByRole('link', { name: 'parity-rotated-29.log', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText('Lijst afgebroken')).toBeHidden();
+    });
+
+    test('reads settings without edit controls; the server refuses changes', async ({ page }) => {
+      await page.goto(path + '#/logging/settings');
+      await expect(page.getByLabel('Root-logniveau')).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Herconfigureren' })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Logger toevoegen' })).toHaveCount(0);
+      await expect(
+        page
+          .getByRole('cell', { name: 'org.frankframework.core' })
+          .or(page.getByRole('rowheader', { name: 'org.frankframework.core' })),
+      ).toBeVisible();
+      const refused = await page.request.put('/iaf/api/server/logging/settings', {
+        data: { logger: 'org.parity.observer', level: 'DEBUG' },
+      });
+      expect(refused.ok()).toBeFalsy();
+    });
+
+    test('shows masked properties as served and connections with links to status', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/environment-variables?configuration=PaymentsDemo&q=parity.secret');
+      const row = page.getByRole('row', { name: /^parity\.secret\.password/ });
+      await expect(row).toContainText('*****');
+      await expect(page.getByText('synthetic-not-a-real-secret')).toHaveCount(0);
+      await page.goto(path + '#/connections?domain=JDBC');
+      await expect(page.getByRole('heading', { name: 'Verbindingen' })).toBeVisible();
+      await expect(page.getByRole('cell', { name: 'Query-sender' })).toBeVisible();
+    });
+  });
+
+  test.describe('as Administrator', () => {
+    test.use({ httpCredentials: { username: 'parity-admin', password: 'local-admin-only' } });
+
+    test('adds a logger, changes its level and removes it again by reconfiguring', async ({
+      page,
+    }) => {
+      // Na een full reload in een eerdere test kan Frank even traag reageren.
+      test.setTimeout(90_000);
+      const logger = 'org.parity.live';
+      await page.goto(path + '#/logging/settings/add');
+      await expect(page.getByRole('heading', { name: 'Logger toevoegen', level: 1 })).toBeVisible();
+      await page.getByLabel('Loggernaam').fill(logger);
+      await page.getByLabel('Niveau').selectOption('DEBUG');
+      await page.getByRole('button', { name: 'Toevoegen' }).click();
+      const added = page.waitForResponse(
+        (r) => r.url().endsWith('/server/logging/settings') && r.request().method() === 'POST',
+        { timeout: 60_000 },
+      );
+      await page
+        .getByRole('dialog', { name: 'Logger toevoegen' })
+        .getByRole('button', { name: 'Toevoegen' })
+        .click();
+      expect((await added).status()).toBeLessThan(300);
+      await expect(page).toHaveURL(/#\/logging\/settings\?q=org\.parity\.live$/);
+      const level = page.getByLabel(`Niveau van ${logger}`);
+      await expect(level).toHaveValue('DEBUG');
+
+      await level.selectOption('WARN');
+      await page
+        .getByRole('dialog', { name: 'Logdefinitie wijzigen' })
+        .getByRole('button', { name: 'Niveau wijzigen' })
+        .click();
+      await expect(page.getByText(`Logger ${logger} staat nu op WARN.`)).toBeVisible();
+      await expect(level).toHaveValue('WARN');
+
+      await page.getByRole('button', { name: 'Herconfigureren' }).click();
+      await page
+        .getByRole('dialog', { name: 'Log4j2 herconfigureren' })
+        .getByRole('button', { name: 'Herconfigureren' })
+        .click();
+      await expect(page.getByText('Logdefinities opnieuw geladen.')).toBeVisible();
+      await expect(page.getByLabel(`Niveau van ${logger}`)).toHaveCount(0);
+    });
+  });
+});

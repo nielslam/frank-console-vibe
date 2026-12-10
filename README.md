@@ -61,7 +61,7 @@ De Compose-fixture zet `configurations.database.autoLoad=true`; de live test upl
 
 Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoeken** in de kopbalk. Het commandopalet vindt
 pagina's, configuraties en adapters, ook onder namen uit de bestaande console zoals
-*Adapter Status*, *Show Configurations*, *Manage Configurations*, *Upload Config* of *Log Files*. Resultaten zijn gegroepeerd en tonen
+*Adapter Status*, *Show Configurations*, *Manage Configurations*, *Upload Config*, *Log Files*, *Log Settings*, *Environment Variables* of *Connection Overview*. Resultaten zijn gegroepeerd en tonen
 configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat dezelfde adapternaam
 in meerdere configuraties apart te openen is. Pijltjestoetsen kiezen, Enter opent en Escape sluit
 en zet de focus terug.
@@ -70,4 +70,8 @@ Het palet toont alleen wat de rol mag openen en indexeert alleen namen van confi
 adapters en receivers. Berichten, payloads en instellingen worden niet opgevraagd.
 Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-zoekbaarheid.md).
 
-**Logging** blijft een routerbestemming; het inhoudelijke scherm volgt in een afzonderlijk issue.
+## Logging en runtime-informatie
+
+**Logging** in de zijbalk toont de logmap met een horizontale werkbalk: zoeken (`?q=`), sorteren (`?sort=`) en, bij een afgebroken lijst boven `log.viewer.maxitems`, zoeken op de server (`?wildcard=`). Een bestand opent op `#/logging/<map>/<bestand>` met niveaufilter (`?level=`), zoekterm, aantal laatste regels (`?tail=`) en een gemarkeerde regel (`?line=`). Adapters en configuraties die in de getoonde regels voorkomen, linken terug naar **Status**. Grote bestanden stoppen zichtbaar bij 10 MiB; een mislukte verversing houdt het vorige resultaat met de melding *Mogelijk verouderd*. Download, pop-out en pad kopiëren werken als in de bestaande console.
+
+**Loginstellingen** (`#/logging/settings`, ook via *Log Settings* in het palet), **Logger toevoegen**, **Omgevingsvariabelen** en **Verbindingen** staan onder *Geavanceerd* en zijn bereikbaar vanaf Logging. Elke wijziging van logniveaus of herconfiguratie vraagt eerst een bevestiging; Observer ziet alles alleen-lezen. De Compose-fixture koppelt `test/logs` als `/usr/local/tomcat/logs/parity`. Zie de [bevindingen](docs/console-parity.md#bevindingen-logging-en-runtime-informatie-9-live-1030).

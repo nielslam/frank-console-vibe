@@ -1,0 +1,214 @@
+<header class="page-header">
+  <div>
+    <h1>Logging</h1>
+    <p>Logbestanden van deze instantie. Zoekterm, patroon en sortering staan in de URL.</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+      <wf-icon name="refresh" [size]="16" />Vernieuwen
+    </button>
+    @if (can('getLogDefinitions') || can('getLogConfiguration')) {
+      <a class="btn" routerLink="/logging/settings"
+        ><wf-icon name="settings" [size]="16" />Loginstellingen</a
+      >
+    }
+  </div>
+</header>
+
+@if (related().length) {
+  <nav class="related" aria-label="Runtime-informatie">
+    <span class="muted">Ook:</span>
+    @for (link of related(); track link.path) {
+      <a [routerLink]="link.path">{{ link.label }}</a>
+    }
+  </nav>
+}
+
+@if (data(); as current) {
+  <nav class="path-crumbs" aria-label="Map">
+    <wf-icon name="folder" [size]="16" />
+    <ol>
+      @for (crumb of crumbs(); track crumb.path; let last = $last) {
+        <li>
+          @if (last) {
+            <strong aria-current="location">{{ crumb.label }}</strong>
+          } @else {
+            <a [routerLink]="['/logging', crumb.path]">{{ crumb.label }}</a>
+          }
+        </li>
+      }
+    </ol>
+    <button
+      type="button"
+      class="btn btn--ghost btn--icon"
+      (click)="copyPath(current.directory)"
+      aria-label="Pad van deze map kopiëren"
+      title="Pad kopiëren"
+    >
+      <wf-icon name="copy" [size]="16" />
+    </button>
+  </nav>
+}
+<p class="visually-hidden" role="status">{{ copied() }}</p>
+
+<div class="log-toolbar" role="search">
+  <div class="log-toolbar__field">
+    <wf-icon name="search" [size]="16" />
+    <label class="visually-hidden" for="log-search">Zoek bestand of map</label>
+    <input
+      id="log-search"
+      type="search"
+      placeholder="Zoek bestand of map…"
+      autocomplete="off"
+      [value]="query()"
+      (input)="search($any($event.target).value)"
+      (keydown.enter)="truncated() && searchOnServer()"
+    />
+  </div>
+  <label class="visually-hidden" for="log-sort">Sorteren</label>
+  <select
+    id="log-sort"
+    class="log-toolbar__select"
+    [value]="sort()"
+    (change)="setSort($any($event.target).value)"
+  >
+    @for (option of sorts; track option.value) {
+      <option [value]="option.value" [selected]="option.value === sort()">
+        {{ option.label }}
+      </option>
+    }
+  </select>
+  @if (wildcard()) {
+    <span class="filter-chip">
+      Patroon <code>{{ wildcard() }}</code>
+      <button
+        type="button"
+        class="btn btn--ghost btn--icon"
+        (click)="clearWildcard()"
+        aria-label="Patroon wissen"
+      >
+        <wf-icon name="close" [size]="14" />
+      </button>
+    </span>
+  }
+</div>
+
+@if (data(); as current) {
+  <p class="log-caption" aria-live="polite">
+    {{ matches().length }} van {{ fileCount() }} items
+    @if (wildcard()) {
+      met patroon <code>{{ wildcard() }}</code>
+    }
+    · opgehaald {{ ageText() }}
+    @if (stale()) {
+      <wf-status-chip tone="warn">Mogelijk verouderd</wf-status-chip>
+    }
+  </p>
+}
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>
+      {{ error() }}
+      @if (data()) {
+        Je ziet de lijst van {{ fetchedAt() | date: 'HH:mm:ss' }}.
+      }
+    </span>
+  </div>
+}
+@if (truncated(); as count) {
+  <div class="banner banner--warn" role="status">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>
+      <strong class="banner__title">Lijst afgebroken</strong>
+      Deze map bevat {{ count }} items; Frank toont er {{ fileCount() }} (instelling
+      <code>log.viewer.maxitems</code>). Zoek op de server met een patroon om de rest te vinden.
+      @if (query()) {
+        <button type="button" class="btn btn--small" (click)="searchOnServer()">
+          Zoek “{{ query() }}” op de server
+        </button>
+      }
+    </span>
+  </div>
+}
+
+@if (!data()) {
+  @if (loading()) {
+    <div class="skeleton" style="height: 14rem" role="status" aria-label="Logmap laden"></div>
+  }
+} @else if (!matches().length) {
+  <section class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
+    <h2>Geen bestanden gevonden</h2>
+    <p>
+      @if (query()) {
+        Niets in deze map komt overeen met “{{ query() }}”.
+      } @else {
+        Deze map is leeg of het patroon levert niets op.
+      }
+    </p>
+    <div class="actions">
+      @if (query()) {
+        <button type="button" class="btn" (click)="search('')">Zoekterm wissen</button>
+      }
+      @if (wildcard()) {
+        <button type="button" class="btn" (click)="clearWildcard()">Patroon wissen</button>
+      }
+    </div>
+  </section>
+} @else {
+  <div class="table-scroll">
+    <table class="table log-table">
+      <caption class="visually-hidden">
+        Bestanden en mappen in
+        {{
+          data()!.directory
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Naam</th>
+          <th scope="col" class="num">Grootte</th>
+          <th scope="col" class="col-optional">Gewijzigd</th>
+          <th scope="col"><span class="visually-hidden">Acties</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (entry of visible(); track entry.path + entry.name) {
+          <tr [attr.data-file-name]="entry.name">
+            <th scope="row">
+              <a [routerLink]="entryLink(entry)" class="log-entry">
+                <wf-icon [name]="entry.type === 'directory' ? 'folder' : 'file'" [size]="16" />
+                <span>{{ entry.name === '..' ? '.. (bovenliggende map)' : entry.name }}</span>
+              </a>
+            </th>
+            <td class="num">{{ entry.type === 'file' ? entry.sizeDisplay : '' }}</td>
+            <td class="col-optional">{{ entry.lastModified | date: 'dd-MM-yyyy HH:mm:ss' }}</td>
+            <td class="cell-actions">
+              @if (entry.type === 'file') {
+                <a
+                  class="btn btn--ghost btn--small"
+                  [href]="downloadUrl(entry)"
+                  download
+                  [attr.aria-label]="'Download ' + entry.name"
+                  ><wf-icon name="download" [size]="16" /><span class="label-optional"
+                    >Download</span
+                  ></a
+                >
+                <button
+                  type="button"
+                  class="btn btn--ghost btn--small col-optional"
+                  (click)="popout(entry)"
+                  [attr.aria-label]="'Open ' + entry.name + ' als tekst in een nieuw tabblad'"
+                >
+                  <wf-icon name="external" [size]="16" />Pop-out
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

@@ -1,0 +1,215 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">
+      Logbestand · <span class="mono">{{ directory() }}</span>
+    </p>
+    <h1>{{ name() }}</h1>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+      <wf-icon name="refresh" [size]="16" />Vernieuwen
+    </button>
+    <button type="button" class="btn" (click)="copy(path(), 'Pad')">
+      <wf-icon name="copy" [size]="16" />Pad kopiëren
+    </button>
+    <button
+      type="button"
+      class="btn"
+      (click)="popout()"
+      aria-label="Pop-out: open als tekst in een nieuw tabblad"
+    >
+      <wf-icon name="external" [size]="16" />Pop-out
+    </button>
+    <a class="btn btn--primary" [href]="downloadUrl()" download>
+      <wf-icon name="download" [size]="16" />Download
+    </a>
+  </div>
+</header>
+
+<p class="back">
+  <a [routerLink]="['/logging', directory()]" [fragment]="file()"
+    ><wf-icon name="back" [size]="16" />Terug naar map</a
+  >
+</p>
+<p class="visually-hidden" role="status">{{ copied() }}</p>
+
+<div class="log-toolbar" role="search">
+  <div class="log-toolbar__field">
+    <wf-icon name="search" [size]="16" />
+    <label class="visually-hidden" for="line-search">Zoek in regels</label>
+    <input
+      id="line-search"
+      type="search"
+      placeholder="Zoek in regels…"
+      autocomplete="off"
+      [value]="query()"
+      (input)="search($any($event.target).value)"
+    />
+  </div>
+  <label class="visually-hidden" for="line-level">Niveau</label>
+  <select
+    id="line-level"
+    class="log-toolbar__select"
+    [value]="level()"
+    (change)="setLevel($any($event.target).value)"
+  >
+    @for (option of levels; track option.value) {
+      <option [value]="option.value" [selected]="option.value === level()">
+        {{ option.label }}
+      </option>
+    }
+  </select>
+  <label class="visually-hidden" for="line-tail">Aantal regels</label>
+  <select
+    id="line-tail"
+    class="log-toolbar__select"
+    [value]="tail()"
+    (change)="setTail(+$any($event.target).value)"
+  >
+    @for (size of tails; track size) {
+      <option [value]="size" [selected]="size === tail()">Laatste {{ size }} regels</option>
+    }
+  </select>
+  <form class="goto" (submit)="$event.preventDefault(); goToLine(goto.value)">
+    <label class="visually-hidden" for="line-goto">Ga naar regel</label>
+    <input #goto id="line-goto" type="number" min="1" inputmode="numeric" placeholder="Regel" />
+    <button type="submit" class="btn">Ga</button>
+  </form>
+</div>
+
+@if (text() !== null) {
+  <p class="log-caption" aria-live="polite">
+    @if (filtered()) {
+      {{ view().lines.length }} van {{ view().matched }} gevonden regels ({{ view().total }} in
+      totaal)
+    } @else {
+      {{ view().lines.length }} van {{ view().total }} regels
+    }
+    · {{ formatBytes(loaded()) }}
+    @if (lastModified()) {
+      · gewijzigd {{ lastModified() | date: 'dd-MM-yyyy HH:mm:ss' }}
+    }
+    · opgehaald {{ ageText() }}
+    @if (loading()) {
+      <wf-status-chip tone="info">Laden…</wf-status-chip>
+    } @else if (stale()) {
+      <wf-status-chip tone="warn">Mogelijk verouderd</wf-status-chip>
+    }
+  </p>
+}
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>
+      {{ error() }}
+      @if (text() !== null) {
+        Je ziet de inhoud van {{ fetchedAt() | date: 'HH:mm:ss' }}.
+      }
+    </span>
+  </div>
+}
+@if (aborted()) {
+  <div class="banner banner--warn" role="status">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>
+      <strong class="banner__title">Laden afgebroken bij {{ formatBytes(limit) }}</strong>
+      Dit bestand is groter
+      @if (total()) {
+        ({{ formatBytes(total()!) }})
+      }
+      . Je ziet alleen het begin; recente regels aan het einde ontbreken. Download het bestand of
+      laad het toch volledig.
+      <span class="form-actions">
+        <button type="button" class="btn btn--small" (click)="loadFully()">
+          Toch volledig laden
+        </button>
+        <a class="btn btn--small" [href]="downloadUrl()" download>Download</a>
+      </span>
+    </span>
+  </div>
+}
+@if (selectedLine() && text() !== null && !loading() && !selectedVisible()) {
+  <p class="banner banner--info" role="status">
+    <span class="banner__icon" aria-hidden="true">i</span>
+    <span>Regel {{ selectedLine() }} valt buiten het filter of bestaat niet in dit bestand.</span>
+  </p>
+}
+
+@if (related().adapters.length || related().configurations.length) {
+  <nav class="mentions" aria-label="Genoemd in deze regels">
+    <span class="muted">Genoemd:</span>
+    @for (adapter of related().adapters; track adapter.configuration + adapter.name) {
+      <a
+        routerLink="/status"
+        [queryParams]="{ configuration: adapter.configuration, adapter: adapter.name }"
+        [attr.aria-label]="
+          'Adapter ' + adapter.name + ' in ' + adapter.configuration + ' openen in Status'
+        "
+        ><wf-icon name="status" [size]="14" />{{ adapter.name }}
+        <span class="muted">· {{ adapter.configuration }}</span></a
+      >
+    }
+    @for (configuration of related().configurations; track configuration) {
+      <a
+        routerLink="/status"
+        [queryParams]="{ configuration }"
+        [attr.aria-label]="'Configuratie ' + configuration + ' openen in Status'"
+        ><wf-icon name="configurations" [size]="14" />{{ configuration }}</a
+      >
+    }
+  </nav>
+}
+
+@if (text() === null) {
+  @if (loading()) {
+    <div role="status" class="log-card log-loading">
+      <p class="visually-hidden">Logbestand laden</p>
+      <progress
+        [attr.max]="total() || null"
+        [attr.value]="total() ? loaded() : null"
+        aria-label="Voortgang laden"
+      ></progress>
+      <div class="skeleton" style="height: 14rem" aria-hidden="true"></div>
+    </div>
+  }
+} @else if (!view().lines.length) {
+  <section class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
+    <h2>{{ view().total ? 'Geen regels gevonden' : 'Dit bestand is leeg' }}</h2>
+    @if (filtered()) {
+      <p>Geen regel komt overeen met de zoekterm of het niveau.</p>
+      <div class="actions">
+        <button type="button" class="btn" (click)="clearFilters()">Filters wissen</button>
+      </div>
+    }
+  </section>
+} @else {
+  <div class="log-card">
+    @if (view().before) {
+      <div class="log-more">
+        <span>{{ view().before }} eerdere regels verborgen.</span>
+        @if (nextTail(); as next) {
+          <button type="button" class="btn btn--small" (click)="setTail(next)">
+            Toon laatste {{ next }}
+          </button>
+        } @else {
+          <span class="muted">Download het bestand voor de volledige inhoud.</span>
+        }
+      </div>
+    }
+    <pre
+      class="log-lines"
+      tabindex="0"
+      [attr.aria-label]="'Regels van ' + name()"
+    ><code>@for (line of view().lines; track line.number) {<span class="log-line" [id]="'log-line-' + line.number" [class.log-line--selected]="line.number === selectedLine()" [class.log-line--error]="line.level === 'ERROR'" [class.log-line--warn]="line.level === 'WARN'"><button type="button" class="log-line__num" tabindex="-1" [attr.aria-label]="'Regel ' + line.number + ' markeren'" (click)="select(line.number)">{{ line.number }}</button><span class="log-line__text">{{ line.text }}</span></span>}</code></pre>
+    @if (view().after) {
+      <div class="log-more">
+        <span>{{ view().after }} latere regels verborgen.</span>
+        <button type="button" class="btn btn--small" (click)="select(selectedLine())">
+          Naar het einde
+        </button>
+      </div>
+    }
+  </div>
+}

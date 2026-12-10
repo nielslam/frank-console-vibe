@@ -1,0 +1,118 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { LoggingApi } from './logging-api';
+import { EnvironmentData, toProperties } from './logging';
+import { failureText } from './message-store-api';
+import { Icon } from './wearefrank/icon';
+
+const GLOBAL = 'Global';
+
+/**
+ * `/environment-variables`: alleen-lezen. Application constants per configuratie, procesomgeving
+ * en systeemproperties. Frank maskeert `properties.hide` op de server; de console toont wat de
+ * server stuurt en neemt geen waarde op in zoeken of de URL (alleen de zoekterm zelf).
+ */
+@Component({
+  selector: 'app-environment-variables',
+  imports: [Icon, RouterLink],
+  templateUrl: './environment-variables.html',
+  styleUrl: './logging.css',
+})
+export class EnvironmentVariables implements OnInit {
+  private readonly logging = inject(LoggingApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
+
+  readonly data = signal<EnvironmentData | null>(null);
+  readonly error = signal('');
+  readonly loading = signal(false);
+  readonly configuration = signal(GLOBAL);
+  readonly query = signal('');
+
+  readonly configurations = computed(() => {
+    const names = Object.keys(this.data()?.['Application Constants'] ?? {}).filter(
+      (name) => name !== GLOBAL,
+    );
+    return [GLOBAL, ...names.sort((a, b) => a.localeCompare(b))];
+  });
+  readonly sections = computed(() => {
+    const data = this.data();
+    if (!data) return [];
+    const query = this.query();
+    const selected = this.configurations().includes(this.configuration())
+      ? this.configuration()
+      : GLOBAL;
+    return [
+      {
+        id: 'constants',
+        title: 'Application constants',
+        context: selected === GLOBAL ? 'Globaal' : selected,
+        rows: toProperties(data['Application Constants']?.[selected], query),
+        total: Object.keys(data['Application Constants']?.[selected] ?? {}).length,
+      },
+      {
+        id: 'environment',
+        title: 'Omgevingsvariabelen',
+        context: 'Proces',
+        rows: toProperties(data['Environment Variables'], query),
+        total: Object.keys(data['Environment Variables'] ?? {}).length,
+      },
+      {
+        id: 'system',
+        title: 'Systeemproperties',
+        context: 'JVM',
+        rows: toProperties(data['System Properties'], query),
+        total: Object.keys(data['System Properties'] ?? {}).length,
+      },
+    ];
+  });
+  readonly matches = computed(() =>
+    this.sections().reduce((sum, section) => sum + section.rows.length, 0),
+  );
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      this.configuration.set(params.get('configuration') || GLOBAL);
+      this.query.set(params.get('q') ?? '');
+    });
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.logging
+      .environment()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (data) => {
+          this.data.set(data);
+          this.loading.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loading.set(false);
+          this.error.set(failureText(error, 'Omgevingsvariabelen ophalen'));
+        },
+      });
+  }
+
+  choose(name: string): void {
+    this.navigate({ configuration: name === GLOBAL ? null : name });
+  }
+
+  search(value: string): void {
+    this.navigate({ q: value || null }, true);
+  }
+
+  private navigate(params: Record<string, string | null>, replaceUrl = false): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl,
+    });
+  }
+}

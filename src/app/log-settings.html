@@ -1,0 +1,298 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Logging</p>
+    <h1>Loginstellingen</h1>
+    <p>Runtime-instellingen en logniveaus. Wijzigingen gelden direct en tot een herstart.</p>
+  </div>
+  <div class="header-actions">
+    @if (can('createLogDefinition')) {
+      <a class="btn" routerLink="/logging/settings/add">Logger toevoegen</a>
+    }
+    @if (can('getLogDefinitions')) {
+      <button
+        type="button"
+        class="btn"
+        [disabled]="!can('updateLogDefinition') || busy()"
+        [attr.title]="can('updateLogDefinition') ? null : 'Je rol mag logdefinities niet wijzigen'"
+        (click)="askReconfigure()"
+      >
+        <wf-icon name="refresh" [size]="16" />Herconfigureren
+      </button>
+    }
+  </div>
+</header>
+
+<p class="back">
+  <a routerLink="/logging"><wf-icon name="back" [size]="16" />Terug naar logbestanden</a>
+</p>
+
+@if (notice(); as note) {
+  <div
+    class="banner banner--{{ note.tone }}"
+    [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
+  >
+    <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
+    <span>{{ note.text }}</span>
+  </div>
+}
+
+@if (can('getLogConfiguration')) {
+  <section class="card" aria-labelledby="dynamic-title">
+    <div class="card__head">
+      <div>
+        <h2 id="dynamic-title">Dynamische parameters</h2>
+        <p>
+          @if (can('updateLogConfiguration')) {
+            Pas aan en kies Opslaan; je ziet eerst wat er verandert.
+          } @else {
+            Alleen-lezen: je rol mag deze instellingen niet wijzigen.
+          }
+        </p>
+      </div>
+    </div>
+    @if (settingsError()) {
+      <div class="banner banner--danger" role="alert">
+        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ settingsError() }}</span>
+      </div>
+    }
+    @if (form(); as current) {
+      <form (submit)="$event.preventDefault(); askSettings()">
+        <fieldset class="settings-grid" [disabled]="!can('updateLogConfiguration') || busy()">
+          <legend class="visually-hidden">Dynamische parameters</legend>
+          <div class="field">
+            <label for="root-level">Root-logniveau</label>
+            <select
+              id="root-level"
+              [value]="current.loglevel"
+              (change)="patch({ loglevel: $any($event.target).value })"
+            >
+              @for (level of levels(); track level) {
+                <option [value]="level" [selected]="level === current.loglevel">{{ level }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="max-length">Maximale lengte logbericht</label>
+            <input
+              id="max-length"
+              type="number"
+              min="-1"
+              step="1"
+              inputmode="numeric"
+              aria-describedby="max-length-hint"
+              [attr.aria-invalid]="lengthInvalid()"
+              [value]="current.maxMessageLength"
+              (input)="patch({ maxMessageLength: +$any($event.target).value })"
+            />
+            <p class="hint" id="max-length-hint">
+              {{
+                lengthInvalid() ? 'Vul een geheel getal van -1 of hoger in.' : '-1 is onbeperkt.'
+              }}
+            </p>
+          </div>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="current.logIntermediaryResults"
+              (change)="patch({ logIntermediaryResults: $any($event.target).checked })"
+            />
+            Tussenresultaten loggen
+          </label>
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="current.enableDebugger"
+              (change)="patch({ enableDebugger: $any($event.target).checked })"
+            />
+            Ladybug-debugger aan
+          </label>
+        </fieldset>
+        @if (can('updateLogConfiguration')) {
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn"
+              [disabled]="!changes().length || busy()"
+              (click)="reset()"
+            >
+              Herstellen
+            </button>
+            <button
+              type="submit"
+              class="btn btn--primary"
+              [disabled]="!changes().length || lengthInvalid() || busy()"
+            >
+              Opslaan
+              @if (changes().length) {
+                ({{ changes().length }})
+              }
+            </button>
+          </div>
+        }
+      </form>
+    } @else if (!settingsError()) {
+      <div
+        class="skeleton"
+        style="height: 6rem"
+        role="status"
+        aria-label="Instellingen laden"
+      ></div>
+    }
+  </section>
+}
+
+@if (can('getLogDefinitions')) {
+  <div class="log-toolbar" role="search">
+    <div class="log-toolbar__field">
+      <wf-icon name="search" [size]="16" />
+      <label class="visually-hidden" for="logger-search">Zoek logger</label>
+      <input
+        id="logger-search"
+        type="search"
+        placeholder="Zoek logger of pakket…"
+        autocomplete="off"
+        [value]="query()"
+        (input)="search($any($event.target).value)"
+      />
+    </div>
+  </div>
+  @if (definitionsError()) {
+    <div class="banner banner--danger" role="alert">
+      <span class="banner__icon" aria-hidden="true">▲</span><span>{{ definitionsError() }}</span>
+    </div>
+  }
+
+  <section class="card" aria-labelledby="definitions-title">
+    <div class="card__head">
+      <div>
+        <h2 id="definitions-title">Logdefinities</h2>
+        <p>
+          Definities uit de logconfiguratie. Via de console toegevoegde definities verdwijnen bij
+          herconfigureren.
+        </p>
+      </div>
+    </div>
+    @if (definitions(); as data) {
+      <div class="table-scroll">
+        <table class="table">
+          <caption class="visually-hidden">
+            Logdefinities met niveau en appenders
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Naam</th>
+              <th scope="col">Niveau</th>
+              <th scope="col" class="col-optional">Appenders</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (definition of definitionRows(); track definition.name) {
+              <tr>
+                <th scope="row">{{ definition.name }}</th>
+                <td>
+                  @if (can('updateLogDefinition')) {
+                    <select
+                      #level
+                      class="level-select"
+                      [attr.aria-label]="'Niveau van ' + definition.name"
+                      [disabled]="busy()"
+                      (change)="
+                        askLogger(definition.name, definition.level, level.value, true, level)
+                      "
+                    >
+                      @for (option of levels(); track option) {
+                        <option [value]="option" [selected]="option === definition.level">
+                          {{ option }}
+                        </option>
+                      }
+                    </select>
+                  } @else {
+                    <code>{{ definition.level }}</code>
+                  }
+                </td>
+                <td class="col-optional">{{ definition.appenders?.join(', ') || 'RootLogger' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="muted">Geen logdefinitie gevonden.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!definitionsError()) {
+      <div
+        class="skeleton"
+        style="height: 8rem"
+        role="status"
+        aria-label="Logdefinities laden"
+      ></div>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="loggers-title">
+    <div class="card__head">
+      <div>
+        <h2 id="loggers-title">Frameworkloggers</h2>
+        <p>
+          Elke logger volgt zijn logdefinitie of anders het root-logniveau. Een ander niveau kiezen
+          maakt een nieuwe logdefinitie voor dat pakket.
+        </p>
+      </div>
+      @if (definitions()) {
+        <span class="muted" aria-live="polite">{{ loggers().length }} loggers</span>
+      }
+    </div>
+    @if (definitions()) {
+      <div class="table-scroll">
+        <table class="table">
+          <caption class="visually-hidden">
+            Frameworkloggers met hun niveau
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Pakket</th>
+              <th scope="col">Niveau</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (logger of loggers(); track logger.name) {
+              <tr>
+                <th scope="row">{{ logger.name }}</th>
+                <td>
+                  @if (can('updateLogDefinition')) {
+                    <select
+                      #level
+                      class="level-select"
+                      [attr.aria-label]="'Niveau van ' + logger.name"
+                      [disabled]="busy()"
+                      (change)="askLogger(logger.name, logger.level, level.value, false, level)"
+                    >
+                      @for (option of levels(); track option) {
+                        <option [value]="option" [selected]="option === logger.level">
+                          {{ option }}
+                        </option>
+                      }
+                    </select>
+                  } @else {
+                    <code>{{ logger.level }}</code>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="2" class="muted">Geen logger gevonden.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<app-confirm-dialog
+  [confirmation]="confirmation()"
+  (confirmed)="confirm()"
+  (cancelled)="pending.set(null)"
+/>

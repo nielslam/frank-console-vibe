@@ -7,7 +7,8 @@ export interface Destination {
   path: string;
   title: string;
   icon: string;
-  permission: string;
+  /** Eén recht, of een lijst waarvan één recht volstaat. */
+  permission: string | readonly string[];
   /** Namen uit de bestaande console en andere zoektermen. */
   synonyms: string[];
   /** Specialistische schermen verschijnen onder Geavanceerd, niet in de zijbalk. */
@@ -16,6 +17,12 @@ export interface Destination {
 
 // Alleen gerouteerde schermen. Een scherm zonder route hoort hier pas bij zodra
 // het in app.routes.ts staat; zie docs/werkwijze-zoekbaarheid.md.
+/** Waar als een van de vereiste rechten aanwezig is; gedeeld door route, zijbalk en palet. */
+export function permitted(item: Pick<Destination, 'permission'>, permissions: ReadonlySet<string>) {
+  const required = typeof item.permission === 'string' ? [item.permission] : item.permission;
+  return required.some((permission) => permissions.has(permission));
+}
+
 export const NAVIGATION: Destination[] = [
   {
     path: '/status',
@@ -29,7 +36,56 @@ export const NAVIGATION: Destination[] = [
     title: 'Logging',
     icon: '≋',
     permission: 'getLogDirectory',
-    synonyms: ['Log Files', 'Logbestanden', 'Logs'],
+    synonyms: ['Log Files', 'Logbestanden', 'Logs', 'Show Directory', 'Logmap', 'File Viewer'],
+  },
+  {
+    path: '/logging/settings',
+    title: 'Loginstellingen',
+    icon: '≋',
+    // De bestaande console opent dit scherm met getLogConfiguration óf getLogDefinitions.
+    permission: ['getLogConfiguration', 'getLogDefinitions'],
+    advanced: true,
+    synonyms: [
+      'Log Settings',
+      'Logging settings',
+      'Log Definitions',
+      'Logniveau',
+      'Loglevel',
+      'RootLogger',
+      'Reconfigure',
+      'Herconfigureren',
+      'Dynamic parameters',
+    ],
+  },
+  {
+    path: '/logging/settings/add',
+    title: 'Logger toevoegen',
+    icon: '≋',
+    permission: 'createLogDefinition',
+    advanced: true,
+    synonyms: ['Add Logger', 'Add Logging', 'Logdefinitie toevoegen'],
+  },
+  {
+    path: '/environment-variables',
+    title: 'Omgevingsvariabelen',
+    icon: '⚙',
+    permission: 'getEnvironmentVariables',
+    advanced: true,
+    synonyms: [
+      'Environment Variables',
+      'Application Constants',
+      'System Properties',
+      'Systeemproperties',
+      'Properties',
+    ],
+  },
+  {
+    path: '/connections',
+    title: 'Verbindingen',
+    icon: '⇄',
+    permission: 'getConnections',
+    advanced: true,
+    synonyms: ['Connection Overview', 'Connections', 'Verbindingsoverzicht', 'Overview'],
   },
   {
     path: '/configurations/manage',
@@ -136,7 +192,7 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
   const environment = source.environment
     ? `${source.environment.instance} · ${source.environment.stage}`
     : '';
-  const entries: SearchEntry[] = NAVIGATION.filter((item) => allowed(item.permission)).map(
+  const entries: SearchEntry[] = NAVIGATION.filter((item) => permitted(item, source.permissions)).map(
     (item) => ({
       id: 'page:' + item.path,
       group: item.advanced ? 'Geavanceerd' : "Pagina's",

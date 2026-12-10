@@ -1,10 +1,12 @@
 import { expect, Page, test } from '@playwright/test';
 
 const path = '/iaf/gui/';
-const links = ['getAdapters', 'getLogDirectory', 'getAllConfigurations'].map((name) => ({
-  name,
-  roles: ['IbisObserver'],
-}));
+const links = ['getAdapters', 'getLogDirectory', 'getFileContent', 'getAllConfigurations'].map(
+  (name) => ({
+    name,
+    roles: ['IbisObserver'],
+  }),
+);
 
 function currentApi(
   page: Page,
@@ -44,7 +46,7 @@ function currentApi(
       return route.fulfill({
         json: {
           links: options.denyLogging
-            ? links.filter((link) => link.name !== 'getLogDirectory')
+            ? links.filter((link) => !['getLogDirectory', 'getFileContent'].includes(link.name))
             : links,
         },
       });
@@ -118,7 +120,10 @@ test('a backend 403 is shown as access denied', async ({ page }) => {
 test('known deep links keep their existing hash path', async ({ page }) => {
   await currentApi(page);
   await page.goto(path + '#/logging/console/test.log');
-  await expect(page.getByRole('heading', { name: 'Logbestand' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'test.log' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Broodkruimelpad' })).toContainText(
+    'Logbestand',
+  );
   await expect(page).toHaveURL(/#\/logging\/console\/test\.log$/);
 });
 

@@ -5,7 +5,7 @@ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router
 import { Subscription, filter } from 'rxjs';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
-import { NAVIGATION } from './search-index';
+import { NAVIGATION, permitted } from './search-index';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
@@ -31,6 +31,11 @@ export function destinationFor(path: string) {
 /** Versies van één configuratie: contextscherm onder Configuraties met eigen leesrecht. */
 export function isVersions(path: string): boolean {
   return /^\/configurations\/manage\/[^/]+$/.test(path);
+}
+
+/** Eén logbestand: `/logging/:directory/:file`, maar niet het subpad `/logging/settings/add`. */
+export function isLogFile(path: string): boolean {
+  return /^\/logging\/[^/]+\/[^/]+$/.test(path) && path !== '/logging/settings/add';
 }
 
 const STORAGE_TITLES: Record<string, string> = { list: 'Berichtopslag', message: 'Bericht' };
@@ -65,13 +70,14 @@ export class App implements OnInit {
     return server ? { stage: server['dtap.stage'], instance: server.instance.name } : undefined;
   });
   readonly navigation = computed(() =>
-    NAVIGATION.filter((item) => !item.advanced && this.links().has(item.permission)),
+    NAVIGATION.filter((item) => !item.advanced && permitted(item, this.links())),
   );
   readonly pageTitle = computed(
     () =>
       (isStatistics(this.currentPath()) ? 'Adapterstatistieken' : undefined) ??
       STORAGE_TITLES[storageRoute(this.currentPath()) ?? ''] ??
       (isVersions(this.currentPath()) ? 'Configuratieversies' : undefined) ??
+      (isLogFile(this.currentPath()) ? 'Logbestand' : undefined) ??
       destinationFor(this.currentPath())?.title ??
       (
         { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
@@ -93,8 +99,10 @@ export class App implements OnInit {
       );
     // Server staat versies lezen toe voor alle rollen; mutaties toetsen hun eigen recht in het scherm.
     if (isVersions(this.currentPath())) return this.links().has('getConfigurationDetailsByName');
+    // Upstream v10.3.0: bestand vraagt getFileContent.
+    if (isLogFile(this.currentPath())) return this.links().has('getFileContent');
     const item = destinationFor(this.currentPath());
-    return !item || this.links().has(item.permission);
+    return !item || permitted(item, this.links());
   });
 
   /** Zijbalkitem blijft actief op alle schermen van dezelfde sectie, zoals upload en versies onder Configuraties. */
@@ -131,7 +139,9 @@ export class App implements OnInit {
     const saved = sessionStorage.getItem(RETURN);
     const target =
       saved &&
-      (/^\/(?:status|logging|configurations)(?:[/?#]|$)/.test(saved) ||
+      (/^\/(?:status|logging|configurations|environment-variables|connections)(?:[/?#]|$)/.test(
+        saved,
+      ) ||
         isStatistics(saved.split(/[?#]/)[0]) ||
         !!storageRoute(saved.split(/[?#]/)[0]))
         ? saved

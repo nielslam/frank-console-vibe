@@ -8,7 +8,12 @@ export default defineConfig({
   testDir: './test/browser',
   testMatch: live
     ? '**/live.spec.ts'
-    : ['**/shell.spec.ts', '**/messages.spec.ts', '**/configurations.spec.ts'],
+    : [
+        '**/shell.spec.ts',
+        '**/messages.spec.ts',
+        '**/configurations.spec.ts',
+        '**/logging.spec.ts',
+      ],
   use: {
     baseURL: url,
     browserName: 'chromium',
