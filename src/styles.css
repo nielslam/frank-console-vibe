@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  --color-surface: #fff;
+  --color-workspace: #f8f9fa;
+  --color-ink: #17191d;
+  --color-muted: #525963;
+  --color-accent: #fdc300;
+  --color-focus: #174ea6;
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-heading: 'Inter Tight', 'Arial Narrow', var(--font-ui);
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', monospace;
+  color: var(--color-ink);
+  background-color: var(--color-workspace);
+  font: 1rem/1.5 var(--font-ui);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+h1,
+h2 {
+  font-family: var(--font-heading);
+  line-height: 1.2;
+}
+a {
+  color: var(--color-focus);
+}
+code {
+  font-family: var(--font-mono);
+}
+button {
+  min-height: 40px;
+  border: 1px solid #727983;
+  border-radius: 6px;
+  padding: 6px 14px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+button:hover {
+  background: #fff4d6;
+}
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.panel {
+  padding: 1.5rem;
+  border: 1px solid #c6cbd2;
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+.panel > :first-child {
+  margin-top: 0;
+}
+.panel dt {
+  font-weight: 650;
+}
+.panel dd {
+  margin: 0 0 1rem;
+}

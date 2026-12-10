@@ -1,0 +1,13 @@
+services:
+  frank:
+    image: frankframework/frankframework:10.3.0@sha256:b08344567323547ea31d539a1d1fcaa3d4c52c8df355d9619b52cc9273eefc6f
+    ports:
+      - "127.0.0.1:18084:8080"
+    volumes:
+      - ./test/fixtures:/opt/frank/resources:ro
+    environment:
+      instance.name: FrankConsoleIssue4
+      dtap.stage: LOC
+      application.security.http.authentication: "true"
+      application.security.console.authentication.type: YML
+      application.security.console.authentication.file: parity-users.yml

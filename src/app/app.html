@@ -1,0 +1,89 @@
+<a class="skip-link" href="#main-content" (click)="skip($event, main)">Ga naar inhoud</a>
+<div class="app-frame">
+  <aside class="sidebar" aria-label="Primaire navigatie">
+    <a class="brand" routerLink="/status" aria-label="Frank!Console startpagina">
+      <span class="brand-mark" aria-hidden="true">F</span>
+      <span class="brand-name">Frank!<b>Console</b></span>
+    </a>
+    @if (info(); as server) {
+      <div class="sidebar-instance">
+        <span class="instance-label">Instantie</span>
+        <strong>{{ server.instance.name }}</strong>
+        <span class="instance-environment"
+          >Omgeving <code>{{ server['dtap.stage'] }}</code></span
+        >
+      </div>
+      <nav class="nav-list" aria-label="Werkruimte">
+        @for (item of navigation(); track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
+          </a>
+        }
+      </nav>
+      <div class="sidebar-footer">
+        <span class="version-label">Frank!Framework</span>
+        <code>{{ server.framework.version }}</code>
+        <a class="logout-link" routerLink="/logout">Afmelden <span aria-hidden="true">↗</span></a>
+      </div>
+    }
+  </aside>
+  <div class="main-column">
+    <header class="topbar">
+      <nav class="breadcrumb" aria-label="Broodkruimelpad">
+        <a routerLink="/status">Frank!Console</a>
+        <span aria-hidden="true">/</span>
+        <strong aria-current="page">{{ pageTitle() }}</strong>
+      </nav>
+      @if (state() === 'ready') {
+        <wf-status-chip tone="good">Verbonden</wf-status-chip>
+      }
+    </header>
+    <main id="main-content" class="content" tabindex="-1" #main>
+      @switch (state()) {
+        @case ('loading') {
+          <p role="status">Frank!Console laden…</p>
+        }
+        @case ('signing-out') {
+          <p role="status">Sessie afmelden…</p>
+        }
+        @case ('login') {
+          <section class="panel">
+            <h1>Aanmelden bij Frank!Console</h1>
+            <p>{{ incident() || 'Meld je aan via de bestaande Frank!Framework-authenticatie.' }}</p>
+            <button type="button" (click)="returnFromLogin()">Aanmelden</button>
+          </section>
+        }
+        @case ('offline') {
+          <section class="panel" role="alert">
+            <h1>Verbinding verbroken</h1>
+            <p>De Frank!Framework-instantie is niet bereikbaar.</p>
+            <button type="button" (click)="retry()">Opnieuw proberen</button>
+          </section>
+        }
+        @case ('error') {
+          <section class="panel" role="alert">
+            <h1>Serverfout</h1>
+            <p>De server kon het consoleoverzicht niet laden.</p>
+            <button type="button" (click)="retry()">Opnieuw proberen</button>
+          </section>
+        }
+        @case ('forbidden') {
+          <section class="panel" role="alert">
+            <h1>Geen toegang</h1>
+            <p>Deze rol heeft geen toegang tot de console.</p>
+          </section>
+        }
+        @case ('ready') {
+          @if (allowed()) {
+            <router-outlet />
+          } @else {
+            <section class="panel" role="alert">
+              <h1>Geen toegang</h1>
+              <p>Deze rol heeft geen toegang tot {{ pageTitle() }}.</p>
+            </section>
+          }
+        }
+      }
+    </main>
+  </div>
+</div>

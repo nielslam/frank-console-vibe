@@ -1,0 +1,19 @@
+import { defineConfig } from '@playwright/test';
+
+const live = process.env.FRANK_LIVE === '1';
+const url = live ? 'http://127.0.0.1:4201' : 'http://127.0.0.1:4200';
+
+export default defineConfig({
+  testDir: './test/browser',
+  testMatch: live ? '**/live.spec.ts' : '**/shell.spec.ts',
+  use: {
+    baseURL: url,
+    browserName: 'chromium',
+    channel: process.env.CHROME_CHANNEL || 'chrome',
+  },
+  webServer: {
+    command: live ? 'npm start' : 'npm run dev',
+    url: url + '/iaf/gui/',
+    reuseExistingServer: false,
+  },
+});

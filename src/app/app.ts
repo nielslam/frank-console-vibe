@@ -1,0 +1,151 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
+import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
+import { StatusChip } from './wearefrank/status-chip';
+
+type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'login' | 'signing-out';
+
+const RETURN = 'frank-console:return';
+function belongsTo(path: string, destination: string): boolean {
+  return path === destination || path.startsWith(destination + '/');
+}
+
+const NAVIGATION = [
+  { path: '/status', title: 'Status', icon: '◷', permission: 'getAdapters' },
+  { path: '/logging', title: 'Logging', icon: '≋', permission: 'getLogDirectory' },
+  {
+    path: '/configurations',
+    title: 'Configuraties',
+    icon: '▤',
+    permission: 'getAllConfigurations',
+  },
+];
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, StatusChip],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App implements OnInit {
+  private readonly api = inject(FrankApi);
+  private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
+  private pending?: Subscription;
+  readonly currentPath = signal('/status');
+  readonly state = signal<Connection>('loading');
+  readonly info = signal<ServerInfo | null>(null);
+  readonly links = signal<Set<string>>(new Set());
+  readonly incident = signal('');
+  readonly navigation = computed(() =>
+    NAVIGATION.filter((item) => this.links().has(item.permission)),
+  );
+  readonly pageTitle = computed(
+    () =>
+      NAVIGATION.find((item) => belongsTo(this.currentPath(), item.path))?.title ??
+      (
+        { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
+      )[this.currentPath()] ??
+      'Pagina niet gevonden',
+  );
+  readonly allowed = computed(() => {
+    const item = NAVIGATION.find((candidate) => belongsTo(this.currentPath(), candidate.path));
+    return !item || this.links().has(item.permission);
+  });
+
+  ngOnInit(): void {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((event) => this.openRoute(event.urlAfterRedirects));
+    if (this.router.navigated) this.openRoute(this.router.url);
+  }
+
+  retry(): void {
+    this.openRoute(this.router.url);
+  }
+
+  skip(event: Event, main: HTMLElement): void {
+    event.preventDefault();
+    main.focus();
+    main.scrollIntoView({ block: 'start' });
+  }
+
+  returnFromLogin(): void {
+    const saved = sessionStorage.getItem(RETURN);
+    const target =
+      saved && /^\/(?:status|logging|configurations)(?:[?#]|$)/.test(saved) ? saved : '/status';
+    // A document navigation lets the existing Frank authentication challenge the browser.
+    window.location.assign(this.api.consoleBase + '?signin=1#' + target);
+  }
+
+  private openRoute(url: string): void {
+    this.pending?.unsubscribe();
+    const path = url.split(/[?#]/)[0];
+    this.currentPath.set(path);
+    if (path === '/login') {
+      this.clear('login');
+    } else if (path === '/logout') {
+      this.logout();
+    } else {
+      this.load();
+    }
+  }
+
+  private load(): void {
+    this.state.set('loading');
+    this.pending = this.api
+      .shell()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: ({ info, security, links }) => {
+          sessionStorage.removeItem(RETURN);
+          this.info.set(info);
+          this.links.set(permittedLinks(security, links));
+          this.state.set('ready');
+        },
+        error: (error: HttpErrorResponse) => this.report(error),
+      });
+  }
+
+  private logout(): void {
+    sessionStorage.removeItem(RETURN);
+    this.clear('signing-out');
+    this.pending = this.api
+      .logout()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => void this.router.navigateByUrl('/login', { replaceUrl: true }),
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) void this.router.navigateByUrl('/login', { replaceUrl: true });
+          else this.report(error);
+        },
+      });
+  }
+
+  private report(error: HttpErrorResponse): void {
+    if (error.status === 401) {
+      sessionStorage.setItem(RETURN, this.router.url);
+      this.incident.set('Je sessie is verlopen of je bent nog niet aangemeld.');
+      this.clear('login');
+      void this.router.navigateByUrl('/login', { replaceUrl: true });
+    } else if (error.status === 403) {
+      this.clear('forbidden');
+    } else if ([0, 502, 503, 504].includes(error.status)) {
+      this.clear('offline');
+    } else {
+      this.clear('error');
+    }
+  }
+
+  private clear(state: Connection): void {
+    this.info.set(null);
+    this.links.set(new Set());
+    this.state.set(state);
+  }
+}
