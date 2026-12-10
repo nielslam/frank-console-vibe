@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, request as upstreamRequest } from 'node:http';
+import { connect as tcpConnect } from 'node:net';
 import { extname, resolve, sep } from 'node:path';
 
 function localPort(name, fallback) {
@@ -45,9 +46,11 @@ function proxy(req, response) {
     response.writeHead(incoming.statusCode ?? 502, headers);
     incoming.pipe(response);
   });
-  upstream.on('error', () =>
-    reply(response, 502, 'De lokale Frank-testinstantie is niet bereikbaar.'),
-  );
+  upstream.on('error', () => {
+    // Na een afgebroken stream (zoals een gesloten iframe) zijn de headers al verstuurd.
+    if (response.headersSent) return response.destroy();
+    reply(response, 502, 'De lokale Frank-testinstantie is niet bereikbaar.');
+  });
   req.pipe(upstream);
 }
 
@@ -72,8 +75,9 @@ const server = createServer((req, response) => {
     response.writeHead(302, { location: base });
     return response.end();
   }
-  // API en de ingebedde testservlets (#11): Larva, Ladybug en legacy Ladybug hebben eigen rechten.
-  if (/^\/iaf\/(?:api|larva|ladybug|testtool)(?:\/|$)/.test(path)) return proxy(req, response);
+  // API, de ingebedde testservlets (#11) en Frank!Doc als custom view (#12) hebben eigen rechten.
+  if (/^\/iaf\/(?:api|larva|ladybug|testtool|frankdoc)(?:\/|$)/.test(path))
+    return proxy(req, response);
   if (!path.startsWith(base)) return reply(response, 404, 'Pagina niet gevonden.');
   if (req.method !== 'GET' && req.method !== 'HEAD')
     return reply(response, 405, 'Methode niet ondersteund.');
@@ -98,6 +102,29 @@ const server = createServer((req, response) => {
   const filename = resolve(root, path.slice(base.length));
   if (!filename.startsWith(root + sep)) return reply(response, 404, 'Bestand niet gevonden.');
   void staticFile(req, response, filename);
+});
+
+// WebSocket-test (#12): de STOMP-upgrade op /iaf/api/ws gaat ongewijzigd door naar Frank.
+server.on('upgrade', (req, socket, head) => {
+  const path = new URL(req.url, 'http://127.0.0.1').pathname;
+  if (path !== '/iaf/api/ws') return socket.destroy();
+  const upstream = tcpConnect(Number(backend.port), backend.hostname, () => {
+    const headers = { ...req.headers, host: backend.host };
+    upstream.write(
+      `${req.method} ${req.url} HTTP/1.1\r\n` +
+        Object.entries(headers)
+          .flatMap(([key, value]) =>
+            (Array.isArray(value) ? value : [value]).map((v) => `${key}: ${v}\r\n`),
+          )
+          .join('') +
+        '\r\n',
+    );
+    if (head?.length) upstream.write(head);
+    upstream.pipe(socket);
+    socket.pipe(upstream);
+  });
+  upstream.on('error', () => socket.destroy());
+  socket.on('error', () => upstream.destroy());
 });
 
 server.listen(port, '127.0.0.1', () =>

@@ -31,3 +31,9 @@ services:
       application.security.http.authenticators.parityYml.type: YML
       application.security.http.authenticators.parityYml.file: parity-users.yml
       servlet.LarvaServlet.authenticator: parityYml
+      # Synthetisch (#12): één interne en één externe Custom View voor Geavanceerd.
+      customViews.names: FrankDoc,Handleiding
+      customViews.FrankDoc.name: Frank!Doc
+      customViews.FrankDoc.url: iaf/frankdoc/
+      customViews.Handleiding.name: Handleiding
+      customViews.Handleiding.url: https://frank-manual.readthedocs.io/

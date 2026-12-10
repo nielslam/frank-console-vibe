@@ -1,9 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
 import { AdapterStatus } from './adapter-status';
-import { ConfigurationUpload } from './configuration-upload';
-import { ConfigurationVersions } from './configuration-versions';
-import { ConfigurationXml } from './configuration-xml';
 import { ConfigurationsManage } from './configurations-manage';
 import { MessageDetail } from './message-detail';
 import { MessageStoreList } from './message-store-list';
@@ -153,8 +150,78 @@ export const routes: Routes = [
     loadComponent: () => import('./testing-embed').then((m) => m.TestingEmbed),
     data: { title: 'Ladybug (legacy)', tool: 'ladybug-legacy' },
   },
+  // Geavanceerd (#12) met de hashpaden van de bestaande console; lui geladen.
+  {
+    path: 'advanced',
+    loadComponent: () => import('./advanced-hub').then((m) => m.AdvancedHub),
+    data: { title: 'Geavanceerd' },
+  },
+  {
+    path: 'jdbc/execute-query',
+    loadComponent: () => import('./jdbc-query').then((m) => m.JdbcQuery),
+    data: { title: 'Query uitvoeren' },
+  },
+  {
+    path: 'jdbc/browse-tables',
+    loadComponent: () => import('./jdbc-browse').then((m) => m.JdbcBrowse),
+    data: { title: 'Tabellen bekijken' },
+  },
+  {
+    path: 'ibisstore-summary',
+    loadComponent: () => import('./ibisstore-summary').then((m) => m.IbisstoreSummary),
+    data: { title: 'Ibisstore-overzicht' },
+  },
+  {
+    path: 'liquibase',
+    loadComponent: () => import('./liquibase').then((m) => m.Liquibase),
+    data: { title: 'Liquibase' },
+  },
+  {
+    path: 'jms/browse-queue',
+    loadComponent: () => import('./jms').then((m) => m.Jms),
+    data: { title: 'JMS-queue bekijken', mode: 'browse' },
+  },
+  {
+    path: 'jms/send-message',
+    loadComponent: () => import('./jms').then((m) => m.Jms),
+    data: { title: 'JMS-bericht versturen', mode: 'send' },
+  },
+  {
+    path: 'inlinestores/overview',
+    loadComponent: () => import('./inline-stores').then((m) => m.InlineStores),
+    data: { title: 'Inline stores' },
+  },
+  {
+    path: 'webservices',
+    loadComponent: () => import('./webservices').then((m) => m.Webservices),
+    data: { title: 'Webservices' },
+  },
+  {
+    path: 'security-items',
+    loadComponent: () => import('./security-items').then((m) => m.SecurityItemsPage),
+    data: { title: 'Security Items' },
+  },
+  {
+    path: 'websocket-test',
+    loadComponent: () => import('./websocket-test').then((m) => m.WebsocketTest),
+    data: { title: 'WebSocket-test' },
+  },
+  {
+    path: 'iaf-update',
+    loadComponent: () => import('./version-info').then((m) => m.VersionInfo),
+    data: { title: 'Versie-informatie' },
+  },
+  {
+    path: 'customView/:name',
+    loadComponent: () => import('./custom-view').then((m) => m.CustomViewPage),
+    data: { title: 'Custom view' },
+  },
   // Configuratiebeheer met de hashpaden van de bestaande console (Show/Manage/Upload Configurations).
-  { path: 'configurations', component: ConfigurationXml, data: { title: 'Configuratie-XML' } },
+  {
+    path: 'configurations',
+    loadComponent: () => import('./configuration-xml').then((m) => m.ConfigurationXml),
+    data: { title: 'Configuratie-XML' },
+  },
   {
     path: 'configurations/manage',
     component: ConfigurationsManage,
@@ -162,12 +229,12 @@ export const routes: Routes = [
   },
   {
     path: 'configurations/manage/:name',
-    component: ConfigurationVersions,
+    loadComponent: () => import('./configuration-versions').then((m) => m.ConfigurationVersions),
     data: { title: 'Configuratieversies' },
   },
   {
     path: 'configurations/upload',
-    component: ConfigurationUpload,
+    loadComponent: () => import('./configuration-upload').then((m) => m.ConfigurationUpload),
     data: { title: 'Configuratie uploaden' },
   },
   {

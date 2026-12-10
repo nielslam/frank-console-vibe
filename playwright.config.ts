@@ -15,6 +15,7 @@ export default defineConfig({
         '**/logging.spec.ts',
         '**/scheduling.spec.ts',
         '**/testing.spec.ts',
+        '**/advanced.spec.ts',
       ],
   use: {
     baseURL: url,

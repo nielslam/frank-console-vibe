@@ -1,0 +1,122 @@
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import {
+  ADVANCED_TOOLS,
+  AdvancedGroup,
+  CustomView,
+  GROUP_TITLES,
+  customViewUrl,
+  customViews,
+} from './advanced';
+import { AdvancedApi } from './advanced-api';
+import { FrankApi } from './frank-api';
+import { Icon } from './wearefrank/icon';
+import { StatusChip } from './wearefrank/status-chip';
+
+/**
+ * `/advanced`: vaste plek voor de specialistische beheertools, gegroepeerd op taak. Tools zonder
+ * recht blijven zichtbaar met de reden, zodat duidelijk is dat ze bestaan; de server beslist.
+ */
+@Component({
+  selector: 'app-advanced-hub',
+  imports: [Icon, RouterLink, StatusChip],
+  template: `
+    <header class="page-header">
+      <div>
+        <h1>Geavanceerd</h1>
+        <p>
+          Specialistische beheertools van deze instantie, gegroepeerd op taak. Ook bereikbaar via
+          Ctrl/Cmd+K en via links vanaf verwante schermen.
+        </p>
+      </div>
+    </header>
+
+    @for (group of groups; track group.id) {
+      <section class="advanced-group" [attr.aria-labelledby]="'advanced-' + group.id">
+        <h2 class="section-title" [id]="'advanced-' + group.id">{{ group.title }}</h2>
+        <ul class="tool-grid" role="list">
+          @for (tool of group.tools; track tool.id) {
+            <li class="card tool-card" [class.tool-card--off]="!can(tool.permission)">
+              <div class="tool-card__head">
+                <h3>
+                  <a
+                    [routerLink]="tool.path"
+                    [attr.aria-describedby]="'adv-' + tool.id + '-state'"
+                    >{{ tool.title }}</a
+                  >
+                </h3>
+                <span [id]="'adv-' + tool.id + '-state'">
+                  @if (!can(tool.permission)) {
+                    <wf-status-chip tone="warn">Geen toegang voor jouw rol</wf-status-chip>
+                  } @else if (tool.mutates) {
+                    <wf-status-chip tone="info">Wijzigt na bevestiging</wf-status-chip>
+                  }
+                </span>
+              </div>
+              <p>{{ tool.summary }}</p>
+              <p class="hint">Was: {{ tool.legacy }}</p>
+            </li>
+          }
+          @if (group.id === 'diagnostics') {
+            @for (view of views(); track view.id) {
+              <li class="card tool-card">
+                <div class="tool-card__head">
+                  <h3>
+                    @if (view.internal) {
+                      <a [routerLink]="['/customView', view.name]">{{ view.name }}</a>
+                    } @else {
+                      <a [href]="view.url" [attr.target]="view.target ?? '_blank'" rel="noopener"
+                        >{{ view.name
+                        }}<span class="visually-hidden"> (opent buiten de console)</span></a
+                      >
+                    }
+                  </h3>
+                  <wf-status-chip tone="neutral">Custom view</wf-status-chip>
+                </div>
+                <p>
+                  @if (view.internal) {
+                    Ingebed via <span class="mono">{{ url(view) }}</span>
+                  } @else {
+                    <wf-icon name="external" [size]="14" /> Opent
+                    <span class="mono">{{ view.url }}</span>
+                  }
+                </p>
+                <p class="hint">Ingesteld met customViews.{{ view.id }}</p>
+              </li>
+            }
+          }
+        </ul>
+      </section>
+    }
+  `,
+  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+})
+export class AdvancedHub implements OnInit {
+  private readonly api = inject(AdvancedApi);
+  private readonly frank = inject(FrankApi);
+  private readonly destroy = inject(DestroyRef);
+
+  readonly views = signal<CustomView[]>([]);
+  readonly groups = (Object.keys(GROUP_TITLES) as AdvancedGroup[]).map((id) => ({
+    id,
+    title: GROUP_TITLES[id],
+    tools: ADVANCED_TOOLS.filter((tool) => tool.group === id),
+  }));
+  private readonly permissions = computed(() => this.frank.permissions());
+
+  can(permission: string): boolean {
+    return this.permissions().has(permission);
+  }
+
+  url(view: CustomView): string {
+    return customViewUrl(this.api.consoleBase, view.url);
+  }
+
+  ngOnInit(): void {
+    this.api
+      .constants()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe((constants) => this.views.set(customViews(constants)));
+  }
+}

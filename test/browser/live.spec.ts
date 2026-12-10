@@ -886,3 +886,122 @@ test.describe('testing section (#11)', () => {
     });
   });
 });
+
+test.describe('advanced tools (#12)', () => {
+  test.describe('as Observer', () => {
+    test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+    test('sees the hub, reads summaries and security items, but may not query', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/advanced');
+      const database = page.getByRole('region', { name: 'Database' });
+      await expect(database.getByRole('listitem').first()).toContainText(
+        'Geen toegang voor jouw rol',
+      );
+      await expect(
+        page.getByRole('region', { name: 'Diagnostiek en versie' }).getByRole('link', {
+          name: 'Frank!Doc',
+        }),
+      ).toBeVisible();
+
+      await page.goto(path + '#/ibisstore-summary?datasource=jdbc/frankconsoleissue4');
+      await expect(
+        page.getByRole('heading', { name: 'Samenvatting · jdbc/frankconsoleissue4' }),
+      ).toBeVisible();
+      await expect(page.getByRole('rowheader', { name: 'invoices' })).toBeVisible();
+
+      await page.goto(path + '#/security-items');
+      await expect(page.getByText('IbisObserver · jouw rol')).toBeVisible();
+      await expect(page.getByRole('rowheader', { name: 'jdbc/frankconsoleissue4' })).toBeVisible();
+
+      await page.goto(path + '#/webservices');
+      await expect(page.getByRole('rowheader', { name: '/advanced/ping' })).toBeVisible();
+
+      await page.goto(path + '#/jms/browse-queue');
+      await expect(page.getByText('geen JMS connection factories')).toBeVisible();
+
+      await page.goto(path + '#/jdbc/execute-query');
+      await expect(page.getByText('Geen toegang').first()).toBeVisible();
+      await page.goto(path + '#/jdbc/browse-tables');
+      await expect(page.getByText('Geen toegang').first()).toBeVisible();
+      // De server blijft beslissen, ook buiten de UI om.
+      const denied = await page.request.post('/iaf/api/jdbc/query', {
+        data: {
+          datasource: 'jdbc/frankconsoleissue4',
+          query: 'select 1',
+          queryType: 'AUTO',
+          resultType: 'csv',
+        },
+      });
+      expect([403, 500]).toContain(denied.status());
+    });
+
+    test('opens a custom view by name and echoes a WebSocket test message', async ({ page }) => {
+      await page.goto(path + '#/customView/Frank!Doc');
+      await expect(page.locator('iframe')).toHaveAttribute('src', '/iaf/frankdoc/');
+      await page.goto(path + '#/websocket-test');
+      await page.getByRole('button', { name: 'Verbinden' }).click();
+      await expect(page.getByText('Verbonden', { exact: true })).toBeVisible();
+      await page.getByLabel('Testbericht').fill('parity-ping');
+      await page.getByRole('button', { name: 'Versturen' }).click();
+      await expect(page.getByRole('log')).toContainText('Ontvangen op /event/test');
+      await expect(page.getByRole('log')).toContainText('parity-ping');
+    });
+  });
+
+  test.describe('as Tester', () => {
+    test.use({ httpCredentials: { username: 'parity-tester', password: 'local-tester-only' } });
+
+    test('runs a read query directly and a mutation on an isolated table after confirming', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/jdbc/execute-query');
+      await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
+      await page.getByLabel('Resultaatformaat').selectOption('json');
+      await page.getByLabel('Query', { exact: true }).fill('select count(*) as N from IBISSTORE');
+      await page.getByRole('button', { name: 'Uitvoeren', exact: true }).click();
+      await expect(page.getByRole('columnheader', { name: 'N' })).toBeVisible();
+
+      await page
+        .getByLabel('Query', { exact: true })
+        .fill('create table if not exists CONSOLE_PARITY_TMP (ID INT)');
+      await page.getByRole('button', { name: 'Uitvoeren…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Query uitvoeren' });
+      await expect(dialog).toContainText('FrankConsoleIssue4 · LOC');
+      await dialog.getByRole('button', { name: 'Query uitvoeren' }).click();
+      await expect(page.getByRole('heading', { name: 'Resultaat' })).toBeVisible();
+
+      await page.goto(
+        path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=CONSOLE_PARITY_TMP',
+      );
+      await expect(page.getByRole('heading', { name: '0 rijen' })).toBeVisible();
+    });
+  });
+
+  test.describe('as Administrator', () => {
+    test.use({ httpCredentials: { username: 'parity-admin', password: 'local-admin-only' } });
+
+    test('browses IBISSTORE and generates Liquibase SQL without running it', async ({ page }) => {
+      await page.goto(
+        path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=IBISSTORE&maxRow=3',
+      );
+      await expect(page.getByRole('heading', { name: '3 rijen' })).toBeVisible();
+      await page.goto(path + '#/liquibase');
+      await expect(page.getByLabel('Configuratie', { exact: true })).toHaveValue('IAF_Util');
+      await page
+        .getByLabel('Changelog', { exact: true })
+        .setInputFiles('test/liquibase/IAF_DatabaseChangelog.xml');
+      await page.getByRole('button', { name: 'SQL genereren' }).click();
+      await expect(page.getByRole('region', { name: 'Gegenereerde SQL' })).toContainText(
+        'CONSOLE_PARITY_DEMO',
+        { timeout: 20_000 },
+      );
+      // Genereren voert de changelog niet uit: de tabel bestaat niet.
+      await page.goto(
+        path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=CONSOLE_PARITY_DEMO',
+      );
+      await expect(page.getByRole('alert')).toBeVisible();
+    });
+  });
+});

@@ -21,10 +21,30 @@ function isStatistics(path: string): boolean {
   return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
 }
 
-/** Sectie in de zijbalk; de oude testpaden staan buiten `/testing` maar horen bij Testen. */
+/** Oude hashpaden van de specialistische tools; ze horen in de zijbalk bij Geavanceerd (#12). */
+const ADVANCED_SECTIONS = [
+  'jdbc',
+  'ibisstore-summary',
+  'liquibase',
+  'jms',
+  'inlinestores',
+  'webservices',
+  'security-items',
+  'websocket-test',
+  'iaf-update',
+  'customView',
+];
+
+/** Sectie in de zijbalk; de oude test- en beheerpaden horen bij Testen en Geavanceerd. */
 export function sectionOf(path: string): string {
   const first = path.split(/[/?#]/)[1] ?? '';
-  return first === 'test-pipeline' || first === 'test-service-listener' ? 'testing' : first;
+  if (first === 'test-pipeline' || first === 'test-service-listener') return 'testing';
+  return ADVANCED_SECTIONS.includes(first) ? 'advanced' : first;
+}
+
+/** Custom view: contextscherm zonder upstream-guard; iedere consolerol (#12). */
+export function isCustomView(path: string): boolean {
+  return /^\/customView\/[^/]+$/.test(path);
 }
 
 /** Meest specifieke bestemming: `/configurations/upload` wint van `/configurations`. */
@@ -99,6 +119,7 @@ export class App implements OnInit {
       (isVersions(this.currentPath()) ? 'Configuratieversies' : undefined) ??
       (isLogFile(this.currentPath()) ? 'Logbestand' : undefined) ??
       schedulingRoute(this.currentPath())?.title ??
+      (isCustomView(this.currentPath()) ? 'Custom view' : undefined) ??
       destinationFor(this.currentPath())?.title ??
       (
         { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
@@ -124,6 +145,7 @@ export class App implements OnInit {
     if (isLogFile(this.currentPath())) return this.links().has('getFileContent');
     const scheduling = schedulingRoute(this.currentPath());
     if (scheduling) return this.links().has(scheduling.permission);
+    if (isCustomView(this.currentPath())) return this.links().has('getServiceListeners');
     const item = destinationFor(this.currentPath());
     return !item || permitted(item, this.links());
   });
@@ -162,9 +184,10 @@ export class App implements OnInit {
     const saved = sessionStorage.getItem(RETURN);
     const target =
       saved &&
-      (/^\/(?:status|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener)(?:[/?#]|$)/.test(
+      (/^\/(?:status|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener|advanced)(?:[/?#]|$)/.test(
         saved,
       ) ||
+        sectionOf(saved) === 'advanced' ||
         isStatistics(saved.split(/[?#]/)[0]) ||
         !!storageRoute(saved.split(/[?#]/)[0]))
         ? saved

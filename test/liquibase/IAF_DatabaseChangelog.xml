@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetische changelog voor issue #12 (naam gelijk aan die van IAF_Util): alleen om SQL te genereren, nooit uitgevoerd. -->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+  <changeSet id="parity-1" author="frank-console">
+    <createTable tableName="CONSOLE_PARITY_DEMO">
+      <column name="ID" type="INT"/>
+    </createTable>
+  </changeSet>
+</databaseChangeLog>
