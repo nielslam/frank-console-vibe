@@ -1,0 +1,241 @@
+<header class="page-header">
+  <div>
+    <h1>Scheduler</h1>
+    <p>Geplande jobs per groep. Alle tijden staan in servertijd; filters staan in de URL.</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" (click)="load()">
+      <wf-icon name="refresh" [size]="16" />Vernieuwen
+    </button>
+    @if (canAdd()) {
+      <a class="btn btn--primary" routerLink="/scheduler/new">
+        <wf-icon name="plus" [size]="16" />Job toevoegen
+      </a>
+    }
+  </div>
+</header>
+
+@if (can('getMonitors')) {
+  <nav class="related" aria-label="Verwant">
+    <span class="muted">Ook:</span><a routerLink="/monitors">Monitors</a>
+  </nav>
+}
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
+  </div>
+}
+<div aria-live="polite">
+  @if (notice()) {
+    <div class="banner banner--success">
+      <span class="banner__icon" aria-hidden="true">✓</span><span>{{ notice() }}</span>
+    </div>
+  }
+</div>
+
+@if (data(); as current) {
+  <section class="card sched-summary" aria-labelledby="scheduler-title">
+    <div class="card__head">
+      <div>
+        <h2 id="scheduler-title">{{ current.scheduler.name || 'Scheduler' }}</h2>
+        <p>
+          Quartz {{ current.scheduler.version }} · {{ current.scheduler.threadPoolSize }} threads
+        </p>
+      </div>
+      @if (current.scheduler.state === 'started') {
+        <button
+          type="button"
+          class="btn"
+          [disabled]="busy() || !can('updateScheduler')"
+          [attr.title]="can('updateScheduler') ? null : 'Jouw rol mag de scheduler niet bedienen.'"
+          (click)="askScheduler('pause')"
+        >
+          <wf-icon name="pause" [size]="16" />Scheduler pauzeren
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn--primary"
+          [disabled]="busy() || !can('updateScheduler')"
+          [attr.title]="can('updateScheduler') ? null : 'Jouw rol mag de scheduler niet bedienen.'"
+          (click)="askScheduler('start')"
+        >
+          <wf-icon name="play" [size]="16" />Scheduler starten
+        </button>
+      }
+    </div>
+    <dl class="facts">
+      <div>
+        <dt>Status</dt>
+        <dd>
+          <wf-status-chip [tone]="current.scheduler.state === 'started' ? 'good' : 'warn'">{{
+            schedulerLabels[current.scheduler.state] ?? current.scheduler.state
+          }}</wf-status-chip>
+        </dd>
+      </div>
+      <div>
+        <dt>Draait sinds</dt>
+        <dd>{{ time(current.scheduler.runningSince) || '—' }}</dd>
+      </div>
+      <div>
+        <dt>Uitgevoerde jobs</dt>
+        <dd>{{ current.scheduler.jobsExecuted ?? '—' }}</dd>
+      </div>
+      <div>
+        <dt>Tijdzone server</dt>
+        <dd data-testid="server-zone">{{ zoneText() }}</dd>
+      </div>
+    </dl>
+    @if (current.scheduler.state !== 'started') {
+      <p class="banner banner--warn">
+        <span class="banner__icon" aria-hidden="true">▲</span>
+        <span
+          >De scheduler draait niet. Geen enkele geplande job start tot hij weer gestart is.</span
+        >
+      </p>
+    }
+    @if (differs()) {
+      <p class="hint zone-hint">
+        <wf-icon name="clock" [size]="14" />Je browser staat op {{ browserText }}. Cron-schema’s en
+        tijden hieronder volgen de servertijd.
+      </p>
+    }
+  </section>
+
+  <div class="log-toolbar" role="search">
+    <div class="log-toolbar__field">
+      <wf-icon name="search" [size]="16" />
+      <label class="visually-hidden" for="job-search">Zoek job, groep of schema</label>
+      <input
+        id="job-search"
+        type="search"
+        placeholder="Zoek job, groep of schema…"
+        autocomplete="off"
+        [value]="query()"
+        (input)="set('q', $any($event.target).value)"
+      />
+    </div>
+    <label class="visually-hidden" for="job-group">Jobgroep</label>
+    <select
+      id="job-group"
+      class="log-toolbar__select"
+      [value]="group()"
+      (change)="set('group', $any($event.target).value)"
+    >
+      <option value="" [selected]="!group()">Alle groepen</option>
+      @for (option of groups(); track option) {
+        <option [value]="option" [selected]="option === group()">{{ option }}</option>
+      }
+    </select>
+    <label class="visually-hidden" for="job-state">Jobstatus</label>
+    <select
+      id="job-state"
+      class="log-toolbar__select"
+      [value]="state()"
+      (change)="set('state', $any($event.target).value)"
+    >
+      <option value="" [selected]="!state()">Alle statussen</option>
+      @for (option of states(); track option) {
+        <option [value]="option" [selected]="option === state()">
+          {{ stateLabels[option] ?? option }}
+        </option>
+      }
+    </select>
+  </div>
+  <p class="log-caption" aria-live="polite">{{ visible().length }} van {{ rows().length }} jobs</p>
+
+  @if (!visible().length) {
+    <section class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
+      <h2>{{ rows().length ? 'Geen job gevonden' : 'Geen jobs' }}</h2>
+      @if (rows().length) {
+        <p>Niets komt overeen met de filters.</p>
+        <div class="actions">
+          <button type="button" class="btn" (click)="clear()">Filters wissen</button>
+        </div>
+      } @else {
+        <p>Er zijn geen geplande jobs geladen.</p>
+      }
+    </section>
+  } @else {
+    <div class="table-scroll">
+      <table class="table job-table">
+        <caption class="visually-hidden">
+          Geplande jobs; tijden in servertijd
+          {{
+            zoneText()
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Job</th>
+            <th scope="col">Status</th>
+            <th scope="col">Schema</th>
+            <th scope="col">Volgende uitvoering</th>
+            <th scope="col" class="col-optional">Vorige uitvoering</th>
+            <th scope="col" class="col-optional">Laatste melding</th>
+            <th scope="col"><span class="visually-hidden">Acties</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (job of visible(); track job.group + '/' + job.name) {
+            <tr>
+              <th scope="row">
+                <span class="job-name">{{ job.name }}</span>
+                <span class="job-meta">
+                  <span class="code-chip">{{ job.group }}</span>
+                  @if (job.type) {
+                    <span>{{ job.type === 'DATABASE' ? 'Database' : 'Configuratie' }}</span>
+                  }
+                </span>
+                @if (job.description && job.description !== '-') {
+                  <span class="job-description">{{ job.description }}</span>
+                }
+              </th>
+              <td>
+                <wf-status-chip [tone]="tone(job.state)">{{
+                  stateLabels[job.state] ?? job.state
+                }}</wf-status-chip>
+              </td>
+              <td class="nowrap">
+                <code>{{ scheduleOf(job) || '—' }}</code>
+              </td>
+              <td class="nowrap">{{ time(job.triggers[0]?.nextFireTime) || '—' }}</td>
+              <td class="nowrap col-optional">
+                {{ time(job.triggers[0]?.previousFireTime) || '—' }}
+              </td>
+              <td class="col-optional">
+                @if (latestMessage(job); as message) {
+                  <span
+                    class="job-message"
+                    [class.job-message--error]="message.level === 'ERROR'"
+                    >{{ message.text }}</span
+                  >
+                  <span class="job-meta">{{ time(message.date) }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td class="cell-actions">
+                <wf-action-menu
+                  [ariaLabel]="'Acties voor ' + job.name"
+                  [items]="rowActions(job)"
+                  (selected)="onRowAction(job, $event)"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 14rem" role="status" aria-label="Scheduler laden"></div>
+}
+
+<app-confirm-dialog
+  [confirmation]="confirmation()"
+  (confirmed)="confirm()"
+  (cancelled)="pending.set(null)"
+/>

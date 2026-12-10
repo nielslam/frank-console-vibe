@@ -38,6 +38,20 @@ export function isLogFile(path: string): boolean {
   return /^\/logging\/[^/]+\/[^/]+$/.test(path) && path !== '/logging/settings/add';
 }
 
+/**
+ * Contextschermen onder Scheduler en Monitors met hun eigen recht, zoals upstream v10.3.0:
+ * job wijzigen (`updateSchedule`), trigger toevoegen (`addTrigger`) of wijzigen (`updateTrigger`).
+ */
+export function schedulingRoute(path: string): { title: string; permission: string } | null {
+  if (/^\/scheduler\/edit\/[^/]+\/[^/]+$/.test(path))
+    return { title: 'Job wijzigen', permission: 'updateSchedule' };
+  if (/^\/monitors\/[^/]+\/triggers\/new$/.test(path))
+    return { title: 'Trigger toevoegen', permission: 'addTrigger' };
+  if (/^\/monitors\/[^/]+\/triggers\/[^/]+$/.test(path))
+    return { title: 'Trigger wijzigen', permission: 'updateTrigger' };
+  return null;
+}
+
 const STORAGE_TITLES: Record<string, string> = { list: 'Berichtopslag', message: 'Bericht' };
 
 /** Berichtopslag: 'list' voor de lijst (en het kale ouderpad), 'message' voor één bericht. */
@@ -78,6 +92,7 @@ export class App implements OnInit {
       STORAGE_TITLES[storageRoute(this.currentPath()) ?? ''] ??
       (isVersions(this.currentPath()) ? 'Configuratieversies' : undefined) ??
       (isLogFile(this.currentPath()) ? 'Logbestand' : undefined) ??
+      schedulingRoute(this.currentPath())?.title ??
       destinationFor(this.currentPath())?.title ??
       (
         { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
@@ -101,6 +116,8 @@ export class App implements OnInit {
     if (isVersions(this.currentPath())) return this.links().has('getConfigurationDetailsByName');
     // Upstream v10.3.0: bestand vraagt getFileContent.
     if (isLogFile(this.currentPath())) return this.links().has('getFileContent');
+    const scheduling = schedulingRoute(this.currentPath());
+    if (scheduling) return this.links().has(scheduling.permission);
     const item = destinationFor(this.currentPath());
     return !item || permitted(item, this.links());
   });

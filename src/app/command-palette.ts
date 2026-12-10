@@ -46,11 +46,19 @@ export class CommandPalette {
   readonly loading = signal(false);
   readonly failed = signal(false);
   private readonly objects = signal<Pick<SearchSource, 'configurations' | 'adapters'>>({});
+  private readonly jobs = signal<NonNullable<SearchSource['jobs']>>([]);
   /** Koppelt de glyph uit de zoekindex aan het outline-iconenset van de navigatie. */
   protected iconName(glyph: string): string {
     return (
-      ({ '◷': 'status', '≋': 'logging', '▤': 'configurations' } as Record<string, string>)[glyph] ??
-      'grid'
+      (
+        {
+          '◷': 'status',
+          '≋': 'logging',
+          '▤': 'configurations',
+          '◴': 'scheduler',
+          '◉': 'monitors',
+        } as Record<string, string>
+      )[glyph] ?? 'grid'
     );
   }
 
@@ -62,6 +70,7 @@ export class CommandPalette {
         permissions: this.api.permissions(),
         environment: this.environment(),
         ...this.objects(),
+        jobs: this.jobs(),
       }),
       this.query(),
     ),
@@ -149,7 +158,30 @@ export class CommandPalette {
     return '#' + url;
   }
 
+  /** Alleen groep en naam van jobs; meldingen en jobdata blijven buiten de index. */
+  private loadJobs(): void {
+    if (!this.api.permissions().has('getSchedules')) {
+      this.jobs.set([]);
+      return;
+    }
+    this.http
+      .get<{ jobs?: Record<string, Array<{ name: string; group?: string }>> }>(
+        this.api.apiRoot + 'schedules',
+      )
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (data) =>
+          this.jobs.set(
+            Object.entries(data.jobs ?? {}).flatMap(([group, jobs]) =>
+              jobs.map((job) => ({ group: job.group ?? group, name: job.name })),
+            ),
+          ),
+        error: () => this.jobs.set([]),
+      });
+  }
+
   private load(): void {
+    this.loadJobs();
     if (!this.api.permissions().has('getAdapters')) {
       this.objects.set({});
       return;

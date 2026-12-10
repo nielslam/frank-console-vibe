@@ -13,6 +13,7 @@ export default defineConfig({
         '**/messages.spec.ts',
         '**/configurations.spec.ts',
         '**/logging.spec.ts',
+        '**/scheduling.spec.ts',
       ],
   use: {
     baseURL: url,

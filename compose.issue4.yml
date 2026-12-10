@@ -19,3 +19,5 @@ services:
       # Synthetisch: grens voor de logmaplijst en maskering van een nep-geheim (#9).
       log.viewer.maxitems: "25"
       properties.hide: parity.secret.password
+      # Synthetisch (#10): databasejobs aanmaken, wijzigen en verwijderen via de console.
+      loadDatabaseSchedules.active: "true"

@@ -1,0 +1,36 @@
+<Configuration>
+  <!-- Synthetisch (#10): twee jobs en twee monitors voor de scheduler- en monitorschermen. -->
+  <Adapter name="ScheduledPing" description="Synthetische adapter die door de scheduler wordt aangeroepen">
+    <Receiver name="ScheduledPingReceiver">
+      <JavaListener name="SchedulerDemoPing"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <EchoPipe name="Echo"/>
+    </Pipeline>
+  </Adapter>
+  <Scheduler>
+    <SendMessageJob name="Parity nightly ping" description="Synthetische nachtjob om 03:00 servertijd"
+      javaListener="SchedulerDemoPing" cronExpression="0 0 3 * * ?" message="parity-ping"/>
+    <SendMessageJob name="Parity hourly ping" description="Synthetische interval-job"
+      javaListener="SchedulerDemoPing" interval="3600000" message="parity-ping"/>
+  </Scheduler>
+  <Monitoring active="${monitoring.enabled}">
+    <Destination name="PARITY_LOG">
+      <LogSender logCategory="monitoring"/>
+    </Destination>
+    <Monitor name="Parity receiver shutdown" destinations="PARITY_LOG">
+      <AlarmTrigger severity="WARNING">
+        <Event>Receiver Shutdown</Event>
+      </AlarmTrigger>
+      <ClearingTrigger severity="WARNING">
+        <Event>Receiver Shutdown</Event>
+      </ClearingTrigger>
+    </Monitor>
+    <Monitor name="Parity pipe exception" type="FUNCTIONAL">
+      <AlarmTrigger eventCode="Pipe Exception" severity="CRITICAL" threshold="3" period="600">
+        <Adapterfilter adapter="ScheduledPing"/>
+      </AlarmTrigger>
+    </Monitor>
+  </Monitoring>
+</Configuration>

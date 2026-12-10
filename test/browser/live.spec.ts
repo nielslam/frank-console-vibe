@@ -554,3 +554,221 @@ test.describe('logs, log settings and runtime information (#9)', () => {
     });
   });
 });
+
+test.describe('scheduler, monitors and triggers (#10)', () => {
+  // Gecontroleerde zones: Frank draait op Etc/UTC, de browser op Europe/Amsterdam.
+  test.use({ timezoneId: 'Europe/Amsterdam' });
+  const JOB = 'Parity live job';
+  const MONITOR = 'Parity live monitor';
+  const monitorApi = `/iaf/api/configurations/SchedulerDemo/monitors/${encodeURIComponent(MONITOR)}`;
+
+  test.describe('as Observer', () => {
+    test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+    test('reads jobs in server time without controls; the server refuses job actions', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/scheduler?group=SchedulerDemo');
+      await expect(page.getByRole('heading', { name: 'Scheduler', level: 1 })).toBeVisible();
+      await expect(page.getByTestId('server-zone')).toHaveText('Etc/UTC (UTC+00:00)');
+      await expect(page.getByText(/Je browser staat op Europe\/Amsterdam/)).toBeVisible();
+      const nightly = page.getByRole('row', { name: /Parity nightly ping/ });
+      await expect(nightly).toContainText('cron 0 0 3 * * ?');
+      // Volgende uitvoering om 03:00 servertijd, niet 04:00 browsertijd.
+      await expect(nightly).toContainText(', 03:00:00');
+      await expect(page.getByRole('button', { name: 'Scheduler pauzeren' })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Job toevoegen' })).toHaveCount(0);
+      // Eerst in beeld: scrollen sluit een open actiemenu.
+      await nightly.scrollIntoViewIfNeeded();
+      await nightly.getByRole('button', { name: 'Acties voor Parity nightly ping' }).click();
+      await expect(page.getByRole('menuitem', { name: /Nu uitvoeren/ })).toBeDisabled();
+      await page.keyboard.press('Escape');
+      const refused = await page.request.put(
+        '/iaf/api/schedules/SchedulerDemo/jobs/Parity%20hourly%20ping',
+        { data: { action: 'pause' } },
+      );
+      expect(refused.ok()).toBeFalsy();
+      await page.goto(path + '#/scheduler/new');
+      await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+    });
+
+    test('reads monitors and triggers; raise, edit and delete are unavailable and refused', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/monitors?configuration=SchedulerDemo');
+      const card = page.getByRole('listitem').filter({ hasText: 'Parity pipe exception' });
+      await expect(card).toContainText('Adapters: ScheduledPing');
+      await expect(card).toContainText('3× in 600 s');
+      await expect(card.getByRole('button', { name: 'Alarm activeren' })).toBeDisabled();
+      await expect(card.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
+      await expect(card.getByRole('link', { name: /Trigger toevoegen/ })).toHaveCount(0);
+      const refused = await page.request.delete(
+        '/iaf/api/configurations/SchedulerDemo/monitors/Parity%20pipe%20exception',
+      );
+      expect(refused.ok()).toBeFalsy();
+    });
+  });
+
+  test.describe('as DataAdmin', () => {
+    test.use({
+      httpCredentials: { username: 'parity-dataadmin', password: 'local-dataadmin-only' },
+    });
+
+    test('may raise and edit monitors but not delete them (Admin or Tester only)', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/monitors?configuration=SchedulerDemo');
+      const card = page.getByRole('listitem').filter({ hasText: 'Parity pipe exception' });
+      await expect(card.getByRole('button', { name: 'Alarm activeren' })).toBeEnabled();
+      await expect(card.getByRole('button', { name: 'Wijzigen' }).first()).toBeEnabled();
+      await expect(card.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
+      await expect(card.getByRole('button', { name: /Trigger .* verwijderen/ })).toBeDisabled();
+    });
+  });
+
+  test.describe('as Administrator', () => {
+    test.use({ httpCredentials: { username: 'parity-admin', password: 'local-admin-only' } });
+
+    test('creates, pauses, resumes, edits and deletes a database job after confirmation', async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.request.delete(`/iaf/api/schedules/ParityLive/jobs/${encodeURIComponent(JOB)}`);
+      try {
+        await page.goto(path + '#/scheduler');
+        await page.getByRole('link', { name: 'Job toevoegen' }).click();
+        await page.getByLabel('Naam', { exact: true }).fill(JOB);
+        await page.getByLabel('Jobgroep', { exact: true }).fill('ParityLive');
+        await page.getByLabel('Configuratie', { exact: true }).selectOption('SchedulerDemo');
+        await page.getByLabel('Adapter', { exact: true }).selectOption('ScheduledPing');
+        await expect(page.getByLabel('Listener', { exact: true })).toHaveValue('SchedulerDemoPing');
+        await page.getByLabel('Cronexpressie', { exact: true }).fill('0 30 5 * * ?');
+        await page.getByLabel('Bericht', { exact: true }).fill('parity-live');
+        await page.getByRole('button', { name: 'Toevoegen' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Job toevoegen' });
+        await expect(dialog).toContainText('cron 0 30 5 * * ? (Etc/UTC (UTC+00:00))');
+        await dialog.getByRole('button', { name: 'Toevoegen' }).click();
+        await expect(page).toHaveURL(/group=ParityLive/);
+        const row = page.getByRole('row', { name: new RegExp(JOB) });
+        await expect(row).toContainText('Database');
+        await expect(row).toContainText(', 05:30:00');
+
+        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Pauzeren' }).click();
+        await page
+          .getByRole('dialog', { name: 'Job pauzeren' })
+          .getByRole('button', { name: 'Pauzeren' })
+          .click();
+        await expect(row).toContainText('Gepauzeerd');
+        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Hervatten' }).click();
+        await page
+          .getByRole('dialog', { name: 'Job hervatten' })
+          .getByRole('button', { name: 'Hervatten' })
+          .click();
+        await expect(row).toContainText('Actief');
+
+        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Wijzigen' }).click();
+        await expect(page.getByLabel('Cronexpressie', { exact: true })).toHaveValue('0 30 5 * * ?');
+        await page.getByLabel('Cronexpressie', { exact: true }).fill('0 45 6 * * ?');
+        await page.getByRole('button', { name: 'Wijzigen' }).click();
+        await page
+          .getByRole('dialog', { name: 'Job wijzigen' })
+          .getByRole('button', { name: 'Wijzigen' })
+          .click();
+        await expect(row).toContainText('cron 0 45 6 * * ?');
+
+        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
+        await page
+          .getByRole('dialog', { name: 'Job verwijderen' })
+          .getByRole('button', { name: 'Verwijderen' })
+          .click();
+        await expect(page.getByText(`Job “${JOB}” (ParityLive) is verwijderd.`)).toBeVisible();
+        await expect(page.getByRole('row', { name: new RegExp(JOB) })).toHaveCount(0);
+      } finally {
+        await page.request.delete(`/iaf/api/schedules/ParityLive/jobs/${encodeURIComponent(JOB)}`);
+      }
+    });
+
+    test('runs a configured job once and keeps its schedule', async ({ page }) => {
+      await page.goto(path + '#/scheduler?group=SchedulerDemo&q=hourly');
+      const row = page.getByRole('row', { name: /Parity hourly ping/ });
+      await expect(row).toContainText('elke 1 uur');
+      await row.getByRole('button', { name: 'Acties voor Parity hourly ping' }).click();
+      await expect(page.getByRole('menuitem', { name: /Verwijderen/ })).toBeDisabled();
+      await page.getByRole('menuitem', { name: 'Nu uitvoeren' }).click();
+      const run = page.waitForResponse((r) => r.request().method() === 'PUT');
+      await page
+        .getByRole('dialog', { name: 'Job nu uitvoeren' })
+        .getByRole('button', { name: 'Nu uitvoeren' })
+        .click();
+      expect((await run).status()).toBe(202);
+      await expect(
+        page.getByText('Job “Parity hourly ping” (SchedulerDemo) is gestart.'),
+      ).toBeVisible();
+      await expect(row).toContainText('elke 1 uur');
+    });
+
+    test('adds a monitor and trigger, raises and clears the alarm and removes both', async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.request.delete(monitorApi);
+      try {
+        await page.goto(path + '#/monitors?configuration=SchedulerDemo');
+        await page.getByRole('link', { name: 'Monitor toevoegen' }).click();
+        await page.getByLabel('Naam', { exact: true }).fill(MONITOR);
+        await page.getByRole('button', { name: 'Toevoegen' }).click();
+        await page
+          .getByRole('dialog', { name: 'Monitor toevoegen' })
+          .getByRole('button', { name: 'Toevoegen' })
+          .click();
+        const card = page.getByRole('listitem').filter({ hasText: MONITOR });
+        await expect(card).toContainText('Deze monitor heeft geen triggers.');
+
+        await card.getByRole('link', { name: `Trigger toevoegen aan ${MONITOR}` }).click();
+        await page.getByRole('checkbox', { name: 'Receiver Shutdown' }).check();
+        await page.getByRole('radio', { name: 'Per bron' }).check();
+        await page.getByRole('checkbox', { name: 'ScheduledPing / ScheduledPingReceiver' }).check();
+        await page.getByRole('button', { name: 'Toevoegen' }).click();
+        await page
+          .getByRole('dialog', { name: 'Trigger toevoegen' })
+          .getByRole('button', { name: 'Toevoegen' })
+          .click();
+        await expect(card).toContainText('Bronnen: ScheduledPing / ScheduledPingReceiver');
+
+        await card.getByRole('button', { name: 'Alarm activeren' }).click();
+        await page
+          .getByRole('dialog', { name: 'Alarm activeren' })
+          .getByRole('button', { name: 'Alarm activeren' })
+          .click();
+        await expect(card).toContainText('Alarm · WARNING');
+        await expect(card.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
+        await card.getByRole('button', { name: 'Alarm wissen' }).click();
+        await page
+          .getByRole('dialog', { name: 'Alarm wissen' })
+          .getByRole('button', { name: 'Alarm wissen' })
+          .click();
+        await expect(card).toContainText('Geen alarm');
+
+        await card.getByRole('button', { name: /Trigger .* verwijderen/ }).click();
+        await page
+          .getByRole('dialog', { name: 'Trigger verwijderen' })
+          .getByRole('button', { name: 'Verwijderen' })
+          .click();
+        await expect(card).toContainText('Deze monitor heeft geen triggers.');
+        await card.getByRole('button', { name: 'Verwijderen', exact: true }).click();
+        await page
+          .getByRole('dialog', { name: 'Monitor verwijderen' })
+          .getByRole('button', { name: 'Verwijderen' })
+          .click();
+        await expect(page.getByText(`Monitor “${MONITOR}” verwijderd.`)).toBeVisible();
+        await expect(page.getByRole('listitem').filter({ hasText: MONITOR })).toHaveCount(0);
+      } finally {
+        await page.request.delete(monitorApi);
+      }
+    });
+  });
+});

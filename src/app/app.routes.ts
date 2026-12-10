@@ -86,6 +86,42 @@ export const routes: Routes = [
     loadComponent: () => import('./connections').then((m) => m.Connections),
     data: { title: 'Verbindingen' },
   },
+  // Scheduler en monitors met de hashpaden van de bestaande console; lui geladen.
+  {
+    path: 'scheduler',
+    loadComponent: () => import('./scheduler').then((m) => m.Scheduler),
+    data: { title: 'Scheduler' },
+  },
+  {
+    path: 'scheduler/new',
+    loadComponent: () => import('./job-form').then((m) => m.JobFormPage),
+    data: { title: 'Job toevoegen' },
+  },
+  {
+    path: 'scheduler/edit/:group/:name',
+    loadComponent: () => import('./job-form').then((m) => m.JobFormPage),
+    data: { title: 'Job wijzigen' },
+  },
+  {
+    path: 'monitors',
+    loadComponent: () => import('./monitors').then((m) => m.Monitors),
+    data: { title: 'Monitors' },
+  },
+  {
+    path: 'monitors/new',
+    loadComponent: () => import('./monitor-new').then((m) => m.MonitorNew),
+    data: { title: 'Monitor toevoegen' },
+  },
+  {
+    path: 'monitors/:monitor/triggers/new',
+    loadComponent: () => import('./trigger-form').then((m) => m.TriggerFormPage),
+    data: { title: 'Trigger toevoegen' },
+  },
+  {
+    path: 'monitors/:monitor/triggers/:trigger',
+    loadComponent: () => import('./trigger-form').then((m) => m.TriggerFormPage),
+    data: { title: 'Trigger wijzigen' },
+  },
   // Configuratiebeheer met de hashpaden van de bestaande console (Show/Manage/Upload Configurations).
   { path: 'configurations', component: ConfigurationXml, data: { title: 'Configuratie-XML' } },
   {

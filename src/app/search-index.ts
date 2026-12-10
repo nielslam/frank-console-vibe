@@ -126,6 +126,48 @@ export const NAVIGATION: Destination[] = [
     advanced: true,
     synonyms: ['Upload Config', 'Upload Configuration', 'Uploaden', 'Nieuwe versie'],
   },
+  {
+    path: '/scheduler',
+    title: 'Scheduler',
+    icon: '◴',
+    permission: 'getSchedules',
+    advanced: true,
+    synonyms: [
+      'Schedules',
+      'Jobs',
+      'Geplande jobs',
+      'Planner',
+      'Cron',
+      'Pause Scheduler',
+      'Start Scheduler',
+      'Trigger',
+      'Jobgroep',
+    ],
+  },
+  {
+    path: '/scheduler/new',
+    title: 'Job toevoegen',
+    icon: '◴',
+    permission: 'createSchedule',
+    advanced: true,
+    synonyms: ['Add new schedule', 'New schedule', 'Schedule toevoegen', 'Databasejob'],
+  },
+  {
+    path: '/monitors',
+    title: 'Monitors',
+    icon: '◉',
+    permission: 'getMonitors',
+    advanced: true,
+    synonyms: ['Monitoring', 'Alarmen', 'Alarm', 'Triggers', 'Raise', 'Clear', 'Export XML'],
+  },
+  {
+    path: '/monitors/new',
+    title: 'Monitor toevoegen',
+    icon: '◉',
+    permission: 'addMonitor',
+    advanced: true,
+    synonyms: ['Add monitor', 'New monitor', 'Nieuwe monitor'],
+  },
 ];
 
 /** Bewust smalle invoer: velden als berichten, properties of payloads bestaan hier niet. */
@@ -141,6 +183,8 @@ export interface SearchSource {
     /** Alleen receivernaam en opslagstatus; nooit tellingen, berichten of payloads. */
     stores?: ReadonlyArray<{ receiver: string; state: string }>;
   }>;
+  /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
+  jobs?: ReadonlyArray<{ group: string; name: string }>;
 }
 
 export type SearchGroup =
@@ -192,17 +236,17 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
   const environment = source.environment
     ? `${source.environment.instance} · ${source.environment.stage}`
     : '';
-  const entries: SearchEntry[] = NAVIGATION.filter((item) => permitted(item, source.permissions)).map(
-    (item) => ({
-      id: 'page:' + item.path,
-      group: item.advanced ? 'Geavanceerd' : "Pagina's",
-      title: item.title,
-      context: environment,
-      url: item.path,
-      icon: item.icon,
-      terms: [item.title, ...item.synonyms],
-    }),
-  );
+  const entries: SearchEntry[] = NAVIGATION.filter((item) =>
+    permitted(item, source.permissions),
+  ).map((item) => ({
+    id: 'page:' + item.path,
+    group: item.advanced ? 'Geavanceerd' : "Pagina's",
+    title: item.title,
+    context: environment,
+    url: item.path,
+    icon: item.icon,
+    terms: [item.title, ...item.synonyms],
+  }));
   // Versiebeheer bestaat alleen voor databaseconfiguraties en volgt het eigen leesrecht.
   if (allowed('getConfigurationDetailsByName'))
     for (const configuration of source.configurations ?? []) {
@@ -220,6 +264,19 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
           'Version History',
           'Manage Configurations',
         ],
+      });
+    }
+  // Jobs komen uit de scheduler en volgen het eigen leesrecht.
+  if (allowed('getSchedules'))
+    for (const job of source.jobs ?? []) {
+      entries.push({
+        id: `job:${job.group}/${job.name}`,
+        group: 'Geavanceerd',
+        title: job.name,
+        context: ['Job', job.group, environment].filter(Boolean).join(' · '),
+        url: link('/scheduler', { group: job.group, q: job.name }),
+        icon: '◴',
+        terms: [job.name, `${job.group} ${job.name}`],
       });
     }
   // Objecten komen uit adapterstatus en volgen daarom hetzelfde recht.
