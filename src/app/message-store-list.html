@@ -1,0 +1,326 @@
+@if (location(); as loc) {
+  <header class="page-header store-header">
+    <div>
+      <p class="eyebrow">
+        {{ loc.configuration }} · {{ loc.adapter }} ·
+        {{ loc.source === 'pipes' ? 'pipe' : 'receiver' }} <code>{{ loc.sourceName }}</code>
+      </p>
+      <h1>{{ description()!.title }}</h1>
+    </div>
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+      <wf-icon name="refresh" [size]="16" />Vernieuwen
+    </button>
+  </header>
+
+  <p class="back">
+    <a routerLink="/status" [queryParams]="statusLink(loc)">
+      <wf-icon name="back" [size]="16" />Terug naar adapter {{ loc.adapter }}
+    </a>
+  </p>
+
+  <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Soort opslag">
+    <wf-status-chip [tone]="description()!.tone">
+      {{ description()!.title }} · {{ loc.processState }}
+    </wf-status-chip>
+    <p>{{ description()!.explanation }}</p>
+  </section>
+
+  @if (notice(); as note) {
+    <div
+      class="banner banner--{{ note.tone }}"
+      [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
+    >
+      <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
+      <span>{{ note.text }}</span>
+      @if (note.details?.length) {
+        <ul class="failures">
+          @for (item of note.details; track $index) {
+            <li>{{ truncate(item, 300) }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (denied()) {
+    <section class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
+      <h2>Geen toegang tot deze opslag</h2>
+      <p>{{ error() }}</p>
+    </section>
+  } @else {
+    <details class="panel store-filters" [open]="activeFilters() > 0">
+      <summary>
+        Filters
+        @if (activeFilters()) {
+          <span class="code-chip">{{ activeFilters() }} actief</span>
+        }
+      </summary>
+      <form #filterForm (submit)="applyFilters(filterForm, $event)" aria-label="Berichtfilters">
+        <div class="filter-grid">
+          @for (filter of textFilters; track filter.param) {
+            <div class="filter">
+              <label [for]="'f-' + filter.param">{{ filter.label }}</label>
+              <input
+                [id]="'f-' + filter.param"
+                [name]="filter.param"
+                type="search"
+                autocomplete="off"
+                [value]="query().filters[filter.param] ?? ''"
+              />
+            </div>
+          }
+          @for (filter of dateFilters; track filter.param) {
+            <div class="filter">
+              <label [for]="'f-' + filter.param">{{ filter.label }}</label>
+              <input
+                [id]="'f-' + filter.param"
+                [name]="filter.param"
+                type="datetime-local"
+                [value]="query().filters[filter.param] ?? ''"
+              />
+            </div>
+          }
+        </div>
+        <p class="muted hint">
+          Frank filtert op de server. “Inhoud bevat” doorzoekt de berichten zelf en kan bij grote
+          opslag traag zijn.
+        </p>
+        <div class="actions">
+          <button type="submit" class="btn btn--primary">
+            <wf-icon name="search" [size]="16" />Filters toepassen
+          </button>
+          <button type="button" class="btn" (click)="clearFilters()" [disabled]="!activeFilters()">
+            Filters wissen
+          </button>
+        </div>
+      </form>
+    </details>
+
+    <div class="toolbar">
+      <p class="count" role="status">
+        @if (loading()) {
+          Berichten laden…
+        } @else if (range(); as r) {
+          {{ r.first }}–{{ r.last }} van {{ r.filtered }}
+          @if (data()!.totalMessages !== r.filtered) {
+            (gefilterd uit {{ data()!.totalMessages }})
+          }
+        } @else if (data()) {
+          Geen berichten
+          @if (activeFilters()) {
+            voor deze filters
+          }
+        }
+      </p>
+      <div class="toolbar__controls">
+        <label class="inline">
+          Sortering
+          <select [value]="query().sort" (change)="changeSort($any($event.target).value)">
+            <option value="DESC" [selected]="query().sort === 'DESC'">Nieuwste eerst</option>
+            <option value="ASC" [selected]="query().sort === 'ASC'">Oudste eerst</option>
+          </select>
+        </label>
+        <label class="inline">
+          Per pagina
+          <select [value]="query().size" (change)="changeSize($any($event.target).value)">
+            @for (size of pageSizes; track size) {
+              <option [value]="size" [selected]="size === query().size">{{ size }}</option>
+            }
+          </select>
+        </label>
+        <details class="columns-menu">
+          <summary class="btn btn--ghost">Kolommen</summary>
+          <fieldset>
+            <legend class="visually-hidden">Zichtbare kolommen</legend>
+            @for (column of columns(); track column.property) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="!hiddenColumns().has(column.property)"
+                  (change)="toggleColumn(column.property, $any($event.target).checked)"
+                />
+                {{ column.label }}
+              </label>
+            }
+          </fieldset>
+        </details>
+      </div>
+    </div>
+
+    @if (error()) {
+      <div class="banner banner--warn" role="alert">
+        <span class="banner__icon" aria-hidden="true">▲</span>
+        <strong class="banner__title">{{ error() }}</strong>
+        @if (data()) {
+          <span>De laatst opgehaalde lijst wordt getoond.</span>
+        }
+      </div>
+    }
+
+    @if (data()?.messages?.length) {
+      <div class="selection-bar" role="group" aria-label="Acties voor selectie">
+        <span class="muted">{{ selected().size }} geselecteerd</span>
+        @if (can('downloadMessages')) {
+          <button
+            type="button"
+            class="btn"
+            [disabled]="!selected().size || busy()"
+            (click)="downloadSelection()"
+          >
+            Download als ZIP
+          </button>
+        }
+        @if (errorStore() && can('resendReceiverMessages') && can('resendReceiverMessage')) {
+          <button
+            type="button"
+            class="btn"
+            [disabled]="!selected().size || busy()"
+            (click)="ask({ kind: 'resend', ids: [...selected()] })"
+          >
+            Opnieuw verwerken
+          </button>
+        }
+        @if (receiverStore() && can('changeMessagesProcessState')) {
+          @for (target of targetStates(); track target) {
+            <button
+              type="button"
+              class="btn"
+              [disabled]="!selected().size || busy()"
+              (click)="ask({ kind: 'move', ids: [...selected()], target })"
+            >
+              Naar {{ stateTitle(target) }}
+            </button>
+          }
+        }
+        @if (errorStore() && can('deleteReceiverMessages') && can('deleteReceiverMessage')) {
+          <button
+            type="button"
+            class="btn btn--danger-outline"
+            [disabled]="!selected().size || busy()"
+            (click)="ask({ kind: 'delete', ids: [...selected()] })"
+          >
+            Verwijderen
+          </button>
+        }
+      </div>
+
+      <div class="table-scroll">
+        <table class="table store-table">
+          <caption class="visually-hidden">
+            {{
+              description()!.title
+            }}
+            van
+            {{
+              loc.sourceName
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" class="select">
+                <input
+                  type="checkbox"
+                  aria-label="Alle berichten op deze pagina selecteren"
+                  [checked]="allSelected()"
+                  (change)="toggleAll($any($event.target).checked)"
+                />
+              </th>
+              <th scope="col" class="num">Nr.</th>
+              @for (column of visibleColumns(); track column.property) {
+                <th scope="col">{{ column.label }}</th>
+              }
+              <th scope="col"><span class="visually-hidden">Openen</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (message of data()!.messages; track message.id) {
+              <tr [class.is-selected]="selected().has(message.id)">
+                <td class="select">
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Bericht ' + message.id + ' selecteren'"
+                    [checked]="selected().has(message.id)"
+                    (change)="toggle(message.id, $any($event.target).checked)"
+                  />
+                </td>
+                <td class="num">{{ message.position ?? '' }}</td>
+                @for (column of visibleColumns(); track column.property) {
+                  @if (column.date) {
+                    <td class="mono nowrap">
+                      @if (message[column.property]; as value) {
+                        <time>{{ $any(value) | date: 'dd-MM-yyyy HH:mm:ss' }}</time>
+                      } @else {
+                        —
+                      }
+                    </td>
+                  } @else if (column.property === 'comment') {
+                    <td class="comment" [attr.title]="truncate(message.comment, 600)">
+                      {{ truncate(message.comment) || '—' }}
+                    </td>
+                  } @else {
+                    <td class="mono">{{ truncate(cell(message, column.property), 60) }}</td>
+                  }
+                }
+                <td class="open">
+                  @if (can('downloadMessage')) {
+                    <a
+                      class="btn btn--ghost"
+                      [routerLink]="['messages', message.id]"
+                      queryParamsHandling="preserve"
+                      [attr.aria-label]="'Bericht ' + message.id + ' bekijken'"
+                      >Bekijken <wf-icon name="chevron" [size]="16"
+                    /></a>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="pager" aria-label="Paginering">
+        <button
+          type="button"
+          class="btn"
+          [disabled]="query().page <= 1 || loading()"
+          (click)="goToPage(query().page - 1)"
+        >
+          Vorige
+        </button>
+        <span>Pagina {{ query().page }} van {{ lastPage() }}</span>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="query().page >= lastPage() || loading()"
+          (click)="goToPage(query().page + 1)"
+        >
+          Volgende
+        </button>
+      </nav>
+    } @else if (data() && !loading()) {
+      <section class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
+        <h2>{{ activeFilters() ? 'Geen berichten voor deze filters' : 'Deze opslag is leeg' }}</h2>
+        @if (data()!.recordsFiltered > 0 && query().page > 1) {
+          <div class="actions">
+            <button type="button" class="btn" (click)="goToPage(1)">Naar eerste pagina</button>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <app-message-action-dialog
+    [action]="dialog()"
+    (confirmed)="confirm()"
+    (cancelled)="pending.set(null)"
+  />
+} @else {
+  <section class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
+    <h2>Onvolledig opslagadres</h2>
+    <p>Kies de opslag vanuit adapterstatus.</p>
+    <div class="actions"><a class="btn" routerLink="/status">Naar status</a></div>
+  </section>
+}

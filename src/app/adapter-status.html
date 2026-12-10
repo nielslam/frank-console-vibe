@@ -130,6 +130,14 @@
           <p class="counts">
             {{ adapter.receivers?.length ?? 0 }} receivers · Foutberichten:
             {{ adapter.messagesInError ?? 'onbekend' }}
+            @if (adapter.errorStoreMessageCount && permissions().has('browseMessages') && permissions().has('browseMessage')) {
+              @if (errorStore(adapter); as link) {
+                ·
+                <a [routerLink]="link" class="store-link store-link--error"
+                  >Foutopslag ({{ adapter.errorStoreMessageCount }})</a
+                >
+              }
+            }
           </p>
           @if (!statisticsMode()) {
             <div class="actions">
@@ -187,6 +195,7 @@
                       <th scope="col">Toestand</th>
                       <th scope="col" class="num">Ontvangen</th>
                       <th scope="col" class="num">Afgewezen</th>
+                      <th scope="col">Berichtopslag</th>
                       <th scope="col"><span class="visually-hidden">Acties</span></th>
                     </tr>
                   </thead>
@@ -201,6 +210,38 @@
                         </td>
                         <td class="num">{{ receiver.messages?.received ?? 0 }}</td>
                         <td class="num">{{ receiver.messages?.rejected ?? 0 }}</td>
+                        <td>
+                          <div class="stores">
+                            @for (store of stores(receiver); track store.name) {
+                              @if (permissions().has('browseMessages') && permissions().has('browseMessage')) {
+                                <a
+                                  class="store-link"
+                                  [class.store-link--error]="
+                                    store.name === 'Error' && store.numberOfMessages > 0
+                                  "
+                                  [routerLink]="
+                                    storeLink(adapter, 'receivers', receiver.name, store.name)
+                                  "
+                                  [attr.aria-label]="
+                                    storeLabel(store.name) +
+                                    ' van ' +
+                                    receiver.name +
+                                    ', ' +
+                                    store.numberOfMessages +
+                                    ' berichten'
+                                  "
+                                  >{{ storeLabel(store.name) }} ({{ store.numberOfMessages }})</a
+                                >
+                              } @else {
+                                <span class="store-link store-link--plain"
+                                  >{{ storeLabel(store.name) }} ({{ store.numberOfMessages }})</span
+                                >
+                              }
+                            } @empty {
+                              <span class="muted">—</span>
+                            }
+                          </div>
+                        </td>
                         <td>
                           @if (permissions().has('updateReceiver') && adapter.started) {
                             <div class="actions">
@@ -268,6 +309,29 @@
               </div>
             } @else {
               <p class="muted">Geen receivers.</p>
+            }
+            @if (loggedPipes(adapter).length) {
+              <h3>Berichtlogs van pipes</h3>
+              <ul class="pipe-logs">
+                @for (pipe of loggedPipes(adapter); track pipe.name) {
+                  <li>
+                    @if (permissions().has('browseMessages') && permissions().has('browseMessage')) {
+                      <a
+                        class="store-link"
+                        [routerLink]="storeLink(adapter, 'pipes', pipe.name, 'Done')"
+                        >{{ pipe.name }} ({{ pipe.messageLogCount ?? 0 }})</a
+                      >
+                    } @else {
+                      <span class="store-link store-link--plain"
+                        >{{ pipe.name }} ({{ pipe.messageLogCount ?? 0 }})</span
+                      >
+                    }
+                    <span class="muted">{{
+                      pipe.isSenderTransactionalStorage ? 'uitgaande wachtrij' : 'auditlog'
+                    }}</span>
+                  </li>
+                }
+              </ul>
             }
             <h3>Waarschuwingen</h3>
             @if (warnings(adapter).length) {

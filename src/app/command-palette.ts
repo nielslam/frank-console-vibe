@@ -19,7 +19,7 @@ import { GROUPS, SearchResult, SearchSource, buildIndex, search } from './search
 interface AdapterSummary {
   configuration: string;
   name: string;
-  receivers?: Array<{ name: string }>;
+  receivers?: Array<{ name: string; transactionalStores?: Record<string, { name: string }> }>;
 }
 
 @Component({
@@ -172,6 +172,12 @@ export class CommandPalette {
               configuration: adapter.configuration,
               name: adapter.name,
               receivers: (adapter.receivers ?? []).map((receiver) => receiver.name),
+              stores: (adapter.receivers ?? []).flatMap((receiver) =>
+                Object.values(receiver.transactionalStores ?? {}).map((store) => ({
+                  receiver: receiver.name,
+                  state: store.name,
+                })),
+              ),
             })),
           });
           this.loading.set(false);

@@ -45,6 +45,10 @@ import { Component, input } from '@angular/core';
         border-top: 0;
         background: none;
       }
+      .status-chip--info {
+        color: var(--color-indigo);
+        background: var(--color-indigo-tint);
+      }
       .status-chip--error {
         color: var(--color-danger-text);
         background: var(--color-danger-tint);
@@ -53,5 +57,5 @@ import { Component, input } from '@angular/core';
   ],
 })
 export class StatusChip {
-  readonly tone = input<'neutral' | 'good' | 'warn' | 'error'>('neutral');
+  readonly tone = input<'neutral' | 'good' | 'warn' | 'error' | 'info'>('neutral');
 }

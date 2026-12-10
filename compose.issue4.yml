@@ -13,3 +13,4 @@ services:
       application.security.http.authentication: "true"
       application.security.console.authentication.type: YML
       application.security.console.authentication.file: parity-users.yml
+      jdbc.migrator.active: "true"

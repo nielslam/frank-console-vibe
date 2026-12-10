@@ -1,3 +1,5 @@
+import { storePath, storeTitle } from './message-store';
+
 // Zoekindex voor het commandopalet. Puur en zonder Angular, zodat rechten en
 // indexering los te testen zijn. Alleen namen en toegestane metadata komen erin.
 
@@ -43,10 +45,17 @@ export interface SearchSource {
   permissions: ReadonlySet<string>;
   environment?: { stage: string; instance: string };
   configurations?: ReadonlyArray<{ name: string }>;
-  adapters?: ReadonlyArray<{ configuration: string; name: string; receivers?: string[] }>;
+  adapters?: ReadonlyArray<{
+    configuration: string;
+    name: string;
+    receivers?: string[];
+    /** Alleen receivernaam en opslagstatus; nooit tellingen, berichten of payloads. */
+    stores?: ReadonlyArray<{ receiver: string; state: string }>;
+  }>;
 }
 
-export type SearchGroup = "Pagina's" | 'Configuraties' | 'Adapters' | 'Geavanceerd';
+export type SearchGroup =
+  "Pagina's" | 'Configuraties' | 'Adapters' | 'Berichtopslag' | 'Geavanceerd';
 
 export interface SearchEntry {
   id: string;
@@ -64,7 +73,22 @@ export interface SearchResult extends SearchEntry {
   matched?: string;
 }
 
-export const GROUPS: SearchGroup[] = ["Pagina's", 'Configuraties', 'Adapters', 'Geavanceerd'];
+export const GROUPS: SearchGroup[] = [
+  "Pagina's",
+  'Configuraties',
+  'Adapters',
+  'Berichtopslag',
+  'Geavanceerd',
+];
+
+/** Oude consolenamen per opslagstatus, zodat bijvoorbeeld “error store” blijft werken. */
+const STORE_TERMS: Record<string, string[]> = {
+  Error: ['Error Store', 'Errorstore', 'Foutberichten', 'Foutopslag'],
+  Done: ['Message Log', 'Messagelog', 'Auditlog', 'Verwerkt'],
+  Available: ['Message Store', 'Wachtrij'],
+  InProcess: ['Message Store', 'In verwerking'],
+  Hold: ['Message Store', 'Vastgehouden'],
+};
 
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
@@ -113,6 +137,34 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       icon: '◷',
       terms: [adapter.name, ...(adapter.receivers ?? [])],
     });
+  }
+  // Opslag volgt de routeketen van de bestaande console: browseMessages + browseMessage.
+  if (!allowed('browseMessages') || !allowed('browseMessage')) return entries;
+  for (const adapter of source.adapters ?? []) {
+    for (const store of adapter.stores ?? []) {
+      const title = `${storeTitle({ source: 'receivers', processState: store.state })} · ${store.receiver}`;
+      entries.push({
+        id: `store:${adapter.configuration}/${adapter.name}/${store.receiver}/${store.state}`,
+        group: 'Berichtopslag',
+        title,
+        context: [adapter.name, adapter.configuration, environment].filter(Boolean).join(' · '),
+        url: storePath({
+          configuration: adapter.configuration,
+          adapter: adapter.name,
+          source: 'receivers',
+          sourceName: store.receiver,
+          processState: store.state,
+        }),
+        icon: '▣',
+        terms: [
+          title,
+          store.receiver,
+          adapter.name,
+          store.state,
+          ...(STORE_TERMS[store.state] ?? []),
+        ],
+      });
+    }
   }
   return entries;
 }

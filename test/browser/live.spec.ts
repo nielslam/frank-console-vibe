@@ -164,3 +164,75 @@ test.describe('synthetic adapter actions', () => {
     }
   });
 });
+
+const errorStore =
+  '/iaf/api/configurations/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error';
+const errorCount = async (page: import('@playwright/test').Page) =>
+  (await (await page.request.get(errorStore + '?max=100')).json()).recordsFiltered;
+
+test.describe('synthetic message stores as DataAdmin', () => {
+  test.use({ httpCredentials: { username: 'parity-dataadmin', password: 'local-dataadmin-only' } });
+
+  test('walks from status to the error store, one message and back with filters', async ({
+    page,
+  }) => {
+    await page.goto(path + '#/status?configuration=MessagesDemo&adapter=InvoiceProcessor');
+    await page.getByRole('link', { name: /^Foutopslag van InvoiceQueue/ }).click();
+    await expect(page.getByRole('heading', { name: 'Foutopslag', level: 1 })).toBeVisible();
+    await page.getByText('Filters', { exact: true }).click();
+    await page.getByRole('searchbox', { name: 'Opmerking' }).fill('INV-LARGE');
+    await page.getByRole('button', { name: 'Filters toepassen' }).click();
+    await expect(page).toHaveURL(/comment=INV-LARGE/);
+    await expect(page.getByText(/1–1 van 1/)).toBeVisible();
+    await page.getByRole('link', { name: /^Bericht .* bekijken$/ }).click();
+    await expect(page.getByText(/Eerste 20\.000 van 302\.072 tekens getoond/)).toBeVisible();
+    await expect(page.getByText('XML', { exact: true })).toBeVisible();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Volledig bericht downloaden' }).click();
+    expect((await download).suggestedFilename()).toMatch(/^msg-\d+\.xml$/);
+    await page.getByRole('link', { name: 'Terug naar foutopslag' }).click();
+    await expect(page).toHaveURL(/stores\/Error\?comment=INV-LARGE$/);
+    await expect(page.getByRole('searchbox', { name: 'Opmerking' })).toHaveValue('INV-LARGE');
+  });
+
+  test('confirms a resend; Frank reports the failing synthetic pipe and keeps the message', async ({
+    page,
+  }) => {
+    await page.goto(
+      path +
+        '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error?comment=INV-A',
+    );
+    const before = await errorCount(page);
+    await page.getByRole('link', { name: /^Bericht .* bekijken$/ }).click();
+    await page.getByRole('button', { name: 'Opnieuw verwerken' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bericht opnieuw verwerken' });
+    await expect(dialog.getByText('InvoiceProcessor', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('InvoiceQueue', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/volledige verwerking/)).toBeVisible();
+    const sent = page.waitForResponse((r) => r.request().method() === 'PUT');
+    await dialog.getByRole('button', { name: 'Opnieuw verwerken' }).click();
+    // De synthetische pipe faalt altijd: Frank verwerkt synchroon en meldt de fout.
+    expect((await sent).status()).toBe(500);
+    await expect(page.getByText(/unable to retry message/)).toBeVisible();
+    expect(await errorCount(page)).toBe(before);
+  });
+});
+
+test.describe('synthetic message stores as Observer', () => {
+  test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+  test('sees counts but no store links, and the direct route and API are refused', async ({
+    page,
+  }) => {
+    await page.goto(path + '#/status?configuration=MessagesDemo&adapter=InvoiceProcessor');
+    await expect(page.getByText(/Foutopslag \(\d+\)/).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /Foutopslag/ })).toHaveCount(0);
+    await page.goto(
+      path + '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error',
+    );
+    await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+    const api = await page.request.get(errorStore);
+    expect(api.ok()).toBeFalsy();
+    expect(await api.text()).toMatch(/Access Denied/i);
+  });
+});

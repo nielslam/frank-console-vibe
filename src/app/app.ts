@@ -21,6 +21,17 @@ function isStatistics(path: string): boolean {
   return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
 }
 
+const STORAGE_TITLES: Record<string, string> = { list: 'Berichtopslag', message: 'Bericht' };
+
+/** Berichtopslag: 'list' voor de lijst (en het kale ouderpad), 'message' voor één bericht. */
+export function storageRoute(path: string): 'list' | 'message' | null {
+  const match =
+    /^\/[^/]+\/adapters\/[^/]+\/(?:receivers|pipes)\/[^/]+(?:\/stores\/[^/]+(\/messages\/[^/]+)?)?$/.exec(
+      path,
+    );
+  return match ? (match[1] ? 'message' : 'list') : null;
+}
+
 @Component({
   selector: 'app-root',
   imports: [CommandPalette, DtapChip, Icon, RouterLink, RouterLinkActive, RouterOutlet, StatusChip],
@@ -47,6 +58,7 @@ export class App implements OnInit {
   readonly pageTitle = computed(
     () =>
       (isStatistics(this.currentPath()) ? 'Adapterstatistieken' : undefined) ??
+      STORAGE_TITLES[storageRoute(this.currentPath()) ?? ''] ??
       NAVIGATION.find((item) => belongsTo(this.currentPath(), item.path))?.title ??
       (
         { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
@@ -59,6 +71,13 @@ export class App implements OnInit {
   );
   readonly allowed = computed(() => {
     if (isStatistics(this.currentPath())) return this.links().has('getAdapterStatistics');
+    // Zelfde keten als upstream v10.3.0: ouder browseMessages, lijst browseMessage, bericht downloadMessage.
+    const storage = storageRoute(this.currentPath());
+    if (storage)
+      return (
+        this.links().has('browseMessages') &&
+        this.links().has(storage === 'list' ? 'browseMessage' : 'downloadMessage')
+      );
     const item = NAVIGATION.find((candidate) => belongsTo(this.currentPath(), candidate.path));
     return !item || this.links().has(item.permission);
   });
@@ -93,7 +112,8 @@ export class App implements OnInit {
     const target =
       saved &&
       (/^\/(?:status|logging|configurations)(?:[/?#]|$)/.test(saved) ||
-        isStatistics(saved.split(/[?#]/)[0]))
+        isStatistics(saved.split(/[?#]/)[0]) ||
+        !!storageRoute(saved.split(/[?#]/)[0]))
         ? saved
         : '/status';
     // A document navigation lets the existing Frank authentication challenge the browser.

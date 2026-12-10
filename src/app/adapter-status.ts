@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest, forkJoin, Subscription, timer } from 'rxjs';
 import { FrankApi } from './frank-api';
+import { StorageSource, describeStore, storePath } from './message-store';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 
@@ -19,6 +20,13 @@ interface Receiver {
   threadCount?: number;
   maxThreadCount?: number;
   threadCountControllable?: boolean;
+  transactionalStores?: Record<string, { name: string; numberOfMessages: number }>;
+}
+interface Pipe {
+  name: string;
+  hasMessageLog?: boolean;
+  messageLogCount?: string | number;
+  isSenderTransactionalStorage?: boolean;
 }
 interface Adapter {
   configuration: string;
@@ -31,6 +39,9 @@ interface Adapter {
   messages?: Array<{ level: string; message: string; date: number }>;
   messagesProcessed?: number;
   messagesInError?: number;
+  errorStoreMessageCount?: number;
+  messageLogMessageCount?: number;
+  pipes?: Pipe[];
 }
 interface Metric {
   name?: string;
@@ -192,9 +203,44 @@ export class AdapterStatus implements OnInit {
       !adapter.started ||
       adapter.state !== 'started' ||
       (adapter.messagesInError ?? 0) > 0 ||
+      (adapter.errorStoreMessageCount ?? 0) > 0 ||
       !!adapter.messages?.some((message) => ['WARN', 'ERROR'].includes(message.level)) ||
       !!adapter.receivers?.some((receiver) => receiver.state !== 'started')
     );
+  }
+
+  /** Opslag van een receiver in vaste volgorde: fouten eerst, dan wachtrijen, dan auditlog. */
+  stores(receiver: Receiver) {
+    const order = ['Error', 'Available', 'InProcess', 'Hold', 'Done'];
+    return Object.values(receiver.transactionalStores ?? {}).sort(
+      (a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99),
+    );
+  }
+
+  storeLabel(state: string): string {
+    return describeStore({ source: 'receivers', processState: state }).title;
+  }
+
+  storeLink(adapter: Adapter, source: StorageSource, name: string, state: string): string {
+    return storePath({
+      configuration: adapter.configuration,
+      adapter: adapter.name,
+      source,
+      sourceName: name,
+      processState: state,
+    });
+  }
+
+  loggedPipes(adapter: Adapter): Pipe[] {
+    return adapter.pipes?.filter((pipe) => pipe.hasMessageLog) ?? [];
+  }
+
+  /** Eerste foutopslag met berichten, voor de snelkoppeling in de adapterrij. */
+  errorStore(adapter: Adapter): string | null {
+    const receiver = adapter.receivers?.find(
+      (r) => (r.transactionalStores?.['ERROR']?.numberOfMessages ?? 0) > 0,
+    );
+    return receiver ? this.storeLink(adapter, 'receivers', receiver.name, 'Error') : null;
   }
 
   warnings(adapter: Adapter) {

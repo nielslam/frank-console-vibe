@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
 import { AdapterStatus } from './adapter-status';
+import { MessageDetail } from './message-detail';
+import { MessageStoreList } from './message-store-list';
 import { Icon } from './wearefrank/icon';
 
 @Component({
@@ -38,6 +40,22 @@ export const routes: Routes = [
     data: { title: 'Status' },
   },
   { path: ':configuration/adapter/:name/statistics', component: AdapterStatus },
+  // Berichtopslag met de hashpaden van de bestaande console (Message Log, Message Store, Error Store).
+  {
+    path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName',
+    component: MessageStoreList,
+    data: { title: 'Berichtopslag' },
+  },
+  {
+    path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName/stores/:processState',
+    component: MessageStoreList,
+    data: { title: 'Berichtopslag' },
+  },
+  {
+    path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName/stores/:processState/messages/:messageId',
+    component: MessageDetail,
+    data: { title: 'Bericht' },
+  },
   {
     path: 'logging',
     component: ConsolePage,

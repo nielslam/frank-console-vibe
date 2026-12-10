@@ -70,4 +70,36 @@ describe('search index', () => {
     const paths = routes.map((route) => '/' + route.path);
     for (const item of NAVIGATION) expect(paths).toContain(item.path);
   });
+
+  it('finds a receiver store by its old console name, only with browseMessages and browseMessage', () => {
+    const stores = {
+      ...source,
+      adapters: [
+        {
+          configuration: 'PaymentsDemo',
+          name: 'Echo',
+          receivers: ['Inbox'],
+          stores: [{ receiver: 'Inbox', state: 'Error' }],
+        },
+        {
+          configuration: 'OrdersDemo',
+          name: 'Echo',
+          receivers: ['Inbox'],
+          stores: [{ receiver: 'Inbox', state: 'Error' }],
+        },
+      ],
+    };
+    const allowed = buildIndex({
+      ...stores,
+      permissions: new Set([...all, 'browseMessages', 'browseMessage']),
+    });
+    const results = search(allowed, 'error store').filter((r) => r.group === 'Berichtopslag');
+    expect(results.map((r) => [r.title, r.url])).toEqual([
+      ['Foutopslag · Inbox', '/OrdersDemo/adapters/Echo/receivers/Inbox/stores/Error'],
+      ['Foutopslag · Inbox', '/PaymentsDemo/adapters/Echo/receivers/Inbox/stores/Error'],
+    ]);
+    expect(search(buildIndex(stores), 'error store')).toEqual([]);
+    const listOnly = buildIndex({ ...stores, permissions: new Set([...all, 'browseMessages']) });
+    expect(search(listOnly, 'error store')).toEqual([]);
+  });
 });
