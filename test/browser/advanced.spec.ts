@@ -229,6 +229,13 @@ test.describe('advanced section', () => {
       'href',
       'https://example.org/',
     );
+    // Hulpbronnen van de bestaande zijbalk (#13); Report a Bug zonder servergegevens in de URL.
+    const help = page.getByRole('region', { name: 'Hulpbronnen' });
+    await expect(help.getByRole('link')).toHaveCount(5);
+    await expect(help.getByRole('link', { name: /Fout melden/ })).toHaveAttribute(
+      'href',
+      'https://github.com/frankframework/frankframework/issues/new?template=1-bug.yml',
+    );
     await expect(
       page
         .getByRole('navigation', { name: 'Werkruimte' })

@@ -89,10 +89,68 @@ import { StatusChip } from './wearefrank/status-chip';
         </ul>
       </section>
     }
+
+    <section class="advanced-group" aria-labelledby="advanced-help">
+      <h2 class="section-title" id="advanced-help">Hulpbronnen</h2>
+      <ul class="tool-grid" role="list">
+        @for (link of helpLinks; track link.title) {
+          <li class="card tool-card">
+            <div class="tool-card__head">
+              <h3>
+                <a [href]="link.href" target="_blank" rel="noopener noreferrer"
+                  >{{ link.title
+                  }}<span class="visually-hidden"> (opent in een nieuw tabblad)</span></a
+                >
+              </h3>
+              <wf-icon name="external" [size]="14" />
+            </div>
+            <p>{{ link.summary }}</p>
+            <p class="hint">Was: {{ link.legacy }}</p>
+          </li>
+        }
+      </ul>
+    </section>
   `,
   styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
 })
 export class AdvancedHub implements OnInit {
+  /**
+   * Zijbalklinks van de bestaande console (10.3.0). Report a Bug stuurt upstream de
+   * servergegevens mee in de URL; hier niet, zodat er niets ongevraagd naar GitHub gaat.
+   */
+  readonly helpLinks = [
+    {
+      title: 'Frank!Manual',
+      href: 'https://frank-manual.readthedocs.io/',
+      legacy: 'Frank!Manual',
+      summary: 'Handleiding voor ontwikkelaars en operators.',
+    },
+    {
+      title: 'Frank!Doc',
+      href: '../frankdoc',
+      legacy: 'Frank!Doc',
+      summary: 'Naslag van alle Frank!-configuratie-elementen van deze versie.',
+    },
+    {
+      title: 'Feedback geven',
+      href: 'https://github.com/frankframework/frankframework/discussions',
+      legacy: 'Give Feedback',
+      summary: 'Discussies over het Frank!Framework op GitHub.',
+    },
+    {
+      title: 'Fout melden',
+      href: 'https://github.com/frankframework/frankframework/issues/new?template=1-bug.yml',
+      legacy: 'Report a Bug',
+      summary: 'Nieuwe melding op GitHub. Vermeld zelf de versie uit Versie-informatie.',
+    },
+    {
+      title: 'GitHub',
+      href: 'https://github.com/frankframework/frankframework',
+      legacy: 'GitHub',
+      summary: 'Broncode en releases van het Frank!Framework.',
+    },
+  ];
+
   private readonly api = inject(AdvancedApi);
   private readonly frank = inject(FrankApi);
   private readonly destroy = inject(DestroyRef);

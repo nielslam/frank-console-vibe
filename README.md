@@ -1,6 +1,6 @@
 # Frank!Console
 
-Lokale Angular-appshell voor Frank!Framework 10.3.0. De navigatie, typografie, kleuren en focusstijl volgen het [WeAreFrank-ontwerpsysteem](docs/design-system.md). Herbruikbare componenten staan in `src/app/wearefrank/`. De [functionele baseline](docs/console-parity.md) beschrijft de bestaande operatortrajecten.
+Lokale Angular-appshell voor Frank!Framework 10.3.0. De navigatie, typografie, kleuren en focusstijl volgen het [WeAreFrank-ontwerpsysteem](docs/design-system.md). Herbruikbare componenten staan in `src/app/wearefrank/`. De [functionele baseline](docs/console-parity.md) beschrijft de bestaande operatortrajecten; het [pariteitsrapport](docs/pariteitsrapport.md) toont per matrixregel het bewijs en de open afwijkingen, en het [omschakelplan](docs/omschakelplan.md) beschrijft omschakelen, terugvallen en de bouw- en licentievereisten (zie ook `NOTICE`).
 
 ## Lokaal starten
 
@@ -18,6 +18,10 @@ Open <http://127.0.0.1:4201/iaf/gui/#/status>. Frank vraagt zelf om HTTP Basic-a
 ```sh
 docker compose -p frank-console-issue4 -f compose.issue4.yml down
 ```
+
+## Upstream-console ernaast en terugvallen
+
+`npm start` levert de upstream-console van Frank ook op <http://127.0.0.1:4201/iaf/gui-upstream/>. `FRANK_CONSOLE=upstream npm start` laat `/iaf/gui/` weer de upstream-console leveren (terugval). Zie [omschakelplan](docs/omschakelplan.md).
 
 ## Controleren
 

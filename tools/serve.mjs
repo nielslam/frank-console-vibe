@@ -14,6 +14,12 @@ function localPort(name, fallback) {
 const backend = new URL(`http://127.0.0.1:${localPort('FRANK_BACKEND_PORT', 18084)}`);
 const root = resolve(process.env.FRANK_STATIC_DIR ?? 'dist/frank-console/browser');
 const base = '/iaf/gui/';
+// Proefuitrol (#13): de upstream-console van Frank blijft naast de nieuwe bereikbaar, en
+// FRANK_CONSOLE=upstream schakelt /iaf/gui/ terug naar de upstream-console (terugval).
+const upstreamBase = '/iaf/gui-upstream/';
+const consoleMode = process.env.FRANK_CONSOLE ?? 'new';
+if (consoleMode !== 'new' && consoleMode !== 'upstream')
+  throw new Error('FRANK_CONSOLE moet new of upstream zijn');
 const port = localPort('FRANK_PREVIEW_PORT', 4201);
 const mimetypes = {
   '.html': 'text/html; charset=utf-8',
@@ -37,12 +43,14 @@ function connect(req, path, callback) {
   return upstream;
 }
 
-function proxy(req, response) {
-  const upstream = connect(req, req.url, (incoming) => {
+function proxy(req, response, path = req.url) {
+  const upstream = connect(req, path, (incoming) => {
     const headers = { ...incoming.headers };
     if (headers.location?.startsWith(backend.origin + '/')) {
       headers.location = headers.location.slice(backend.origin.length);
     }
+    if (path !== req.url && headers.location?.startsWith(base))
+      headers.location = upstreamBase + headers.location.slice(base.length);
     response.writeHead(incoming.statusCode ?? 502, headers);
     incoming.pipe(response);
   });
@@ -78,6 +86,14 @@ const server = createServer((req, response) => {
   // API, de ingebedde testservlets (#11) en Frank!Doc als custom view (#12) hebben eigen rechten.
   if (/^\/iaf\/(?:api|larva|ladybug|testtool|frankdoc)(?:\/|$)/.test(path))
     return proxy(req, response);
+  // De upstream-console bepaalt zijn API-pad uit de locatie vóór "/iaf/gui", dus beide paden werken.
+  if (path === upstreamBase.slice(0, -1)) {
+    response.writeHead(302, { location: upstreamBase });
+    return response.end();
+  }
+  if (path.startsWith(upstreamBase))
+    return proxy(req, response, base + req.url.slice(upstreamBase.length));
+  if (consoleMode === 'upstream' && path.startsWith(base)) return proxy(req, response);
   if (!path.startsWith(base)) return reply(response, 404, 'Pagina niet gevonden.');
   if (req.method !== 'GET' && req.method !== 'HEAD')
     return reply(response, 405, 'Methode niet ondersteund.');
@@ -128,5 +144,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(port, '127.0.0.1', () =>
-  console.log(`Frank!Console op http://127.0.0.1:${port}${base}`),
+  console.log(
+    `Frank!Console (${consoleMode === 'new' ? 'nieuw' : 'upstream'}) op http://127.0.0.1:${port}${base}; upstream ook op ${upstreamBase}`,
+  ),
 );

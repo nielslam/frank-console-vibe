@@ -245,7 +245,20 @@ export const NAVIGATION: Destination[] = [
       'getWebServices',
       'getSecurityItems',
     ],
-    synonyms: ['Advanced', 'Beheertools', 'Specialistisch', 'Expert', 'Custom Views'],
+    synonyms: [
+      'Advanced',
+      'Beheertools',
+      'Specialistisch',
+      'Expert',
+      'Custom Views',
+      // Hulpbronnen (#13) staan onderaan Geavanceerd.
+      'Hulpbronnen',
+      'Frank!Manual',
+      'Frank!Doc',
+      'Give Feedback',
+      'Report a Bug',
+      'GitHub',
+    ],
   },
   {
     path: '/jdbc/execute-query',

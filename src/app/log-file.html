@@ -202,7 +202,7 @@
       class="log-lines"
       tabindex="0"
       [attr.aria-label]="'Regels van ' + name()"
-    ><code>@for (line of view().lines; track line.number) {<span class="log-line" [id]="'log-line-' + line.number" [class.log-line--selected]="line.number === selectedLine()" [class.log-line--error]="line.level === 'ERROR'" [class.log-line--warn]="line.level === 'WARN'"><button type="button" class="log-line__num" tabindex="-1" [attr.aria-label]="'Regel ' + line.number + ' markeren'" (click)="select(line.number)">{{ line.number }}</button><span class="log-line__text">{{ line.text }}</span></span>}</code></pre>
+    ><code>@for (line of view().lines; track line.number) {<span class="log-line" [id]="'log-line-' + line.number" [class.log-line--selected]="line.number === selectedLine()" [class.log-line--error]="line.level === 'ERROR'" [class.log-line--warn]="line.level === 'WARN'"><button type="button" class="log-line__num" tabindex="-1" data-target-equivalent="line-goto" [attr.aria-label]="'Regel ' + line.number + ' markeren'" (click)="select(line.number)">{{ line.number }}</button><span class="log-line__text">{{ line.text }}</span></span>}</code></pre>
     @if (view().after) {
       <div class="log-more">
         <span>{{ view().after }} latere regels verborgen.</span>

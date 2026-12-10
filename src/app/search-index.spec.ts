@@ -25,6 +25,12 @@ describe('search index', () => {
     expect(search(buildIndex(source), 'log files')[0].title).toBe('Logging');
   });
 
+  it('finds the old help links under Geavanceerd (#13)', () => {
+    const index = buildIndex({ ...source, permissions: new Set([...all, 'getSecurityItems']) });
+    expect(search(index, 'report a bug')[0]).toMatchObject({ url: '/advanced' });
+    expect(search(index, 'frank!manual')[0]).toMatchObject({ url: '/advanced' });
+  });
+
   it('returns nothing for an unknown term', () => {
     expect(search(buildIndex(source), 'bestaat-niet')).toEqual([]);
   });
