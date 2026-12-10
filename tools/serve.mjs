@@ -72,7 +72,8 @@ const server = createServer((req, response) => {
     response.writeHead(302, { location: base });
     return response.end();
   }
-  if (path === '/iaf/api' || path.startsWith('/iaf/api/')) return proxy(req, response);
+  // API en de ingebedde testservlets (#11): Larva, Ladybug en legacy Ladybug hebben eigen rechten.
+  if (/^\/iaf\/(?:api|larva|ladybug|testtool)(?:\/|$)/.test(path)) return proxy(req, response);
   if (!path.startsWith(base)) return reply(response, 404, 'Pagina niet gevonden.');
   if (req.method !== 'GET' && req.method !== 'HEAD')
     return reply(response, 405, 'Methode niet ondersteund.');

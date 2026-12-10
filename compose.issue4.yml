@@ -7,6 +7,7 @@ services:
       - ./test/fixtures:/opt/frank/resources:ro
       - ./test/configurations:/opt/frank/configurations:ro
       - ./test/logs:/usr/local/tomcat/logs/parity:ro
+      - ./test/larva:/opt/frank/larva:ro
     environment:
       instance.name: FrankConsoleIssue4
       dtap.stage: LOC
@@ -21,3 +22,12 @@ services:
       properties.hide: parity.secret.password
       # Synthetisch (#10): databasejobs aanmaken, wijzigen en verwijderen via de console.
       loadDatabaseSchedules.active: "true"
+      # Synthetisch (#11): Larva-scenario's voor de Testing-sectie.
+      scenariosroot1.directory: /opt/frank/larva/
+      scenariosroot1.description: Synthetisch
+      scenariosroot.default: Synthetisch
+      # Synthetisch (#11): Larva-servlet met dezelfde YML-testgebruikers; de servlet vraagt IbisTester.
+      application.security.http.authenticators: parityYml
+      application.security.http.authenticators.parityYml.type: YML
+      application.security.http.authenticators.parityYml.file: parity-users.yml
+      servlet.LarvaServlet.authenticator: parityYml

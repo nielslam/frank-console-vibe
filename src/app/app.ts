@@ -21,6 +21,12 @@ function isStatistics(path: string): boolean {
   return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
 }
 
+/** Sectie in de zijbalk; de oude testpaden staan buiten `/testing` maar horen bij Testen. */
+export function sectionOf(path: string): string {
+  const first = path.split(/[/?#]/)[1] ?? '';
+  return first === 'test-pipeline' || first === 'test-service-listener' ? 'testing' : first;
+}
+
 /** Meest specifieke bestemming: `/configurations/upload` wint van `/configurations`. */
 export function destinationFor(path: string) {
   return NAVIGATION.filter((item) => belongsTo(path, item.path)).sort(
@@ -124,11 +130,11 @@ export class App implements OnInit {
 
   /** Zijbalkitem blijft actief op alle schermen van dezelfde sectie, zoals upload en versies onder Configuraties. */
   inSection(path: string): boolean {
-    return this.currentPath().split('/')[1] === path.split('/')[1];
+    return sectionOf(this.currentPath()) === sectionOf(path);
   }
 
   iconFor(path: string): string {
-    return path.split('/')[1] || 'status';
+    return sectionOf(path) || 'status';
   }
 
   ngOnInit(): void {
@@ -156,7 +162,7 @@ export class App implements OnInit {
     const saved = sessionStorage.getItem(RETURN);
     const target =
       saved &&
-      (/^\/(?:status|logging|configurations|environment-variables|connections)(?:[/?#]|$)/.test(
+      (/^\/(?:status|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener)(?:[/?#]|$)/.test(
         saved,
       ) ||
         isStatistics(saved.split(/[?#]/)[0]) ||

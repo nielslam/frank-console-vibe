@@ -168,6 +168,66 @@ export const NAVIGATION: Destination[] = [
     advanced: true,
     synonyms: ['Add monitor', 'New monitor', 'Nieuwe monitor'],
   },
+  {
+    path: '/testing',
+    title: 'Testen',
+    icon: '⚗',
+    // Iedere consolerol mag de servicelijst lezen; Pipeline testen vraagt IbisTester.
+    permission: ['getServiceListeners', 'testPipeLine'],
+    synonyms: ['Testing', 'Testtools', 'Test tools', 'Testomgeving'],
+  },
+  {
+    path: '/test-pipeline',
+    title: 'Pipeline testen',
+    icon: '⚗',
+    permission: 'testPipeLine',
+    advanced: true,
+    synonyms: [
+      'Test a PipeLine',
+      'Test Pipeline',
+      'Adapter testen',
+      'Bericht testen',
+      'Session Keys',
+    ],
+  },
+  {
+    path: '/test-service-listener',
+    title: 'ServiceListener testen',
+    icon: '⚗',
+    permission: 'getServiceListeners',
+    advanced: true,
+    synonyms: [
+      'Test a ServiceListener',
+      'Test ServiceListener',
+      'Service testen',
+      'Listener testen',
+    ],
+  },
+  // Ingebedde servlets: de servlet toetst zelf; getServiceListeners staat voor "iedere consolerol".
+  {
+    path: '/testing/larva',
+    title: 'Larva',
+    icon: '⚗',
+    permission: 'getServiceListeners',
+    advanced: true,
+    synonyms: ['Larva Test Tool', 'Scenarios', "Scenario's", 'Testscenario'],
+  },
+  {
+    path: '/testing/ladybug',
+    title: 'Ladybug',
+    icon: '⚗',
+    permission: 'getServiceListeners',
+    advanced: true,
+    synonyms: ['Ladybug Test Tool', 'Test Tool', 'Debugger', 'Rapporten', 'Reports'],
+  },
+  {
+    path: '/testing/ladybug-legacy',
+    title: 'Ladybug (legacy)',
+    icon: '⚗',
+    permission: 'getServiceListeners',
+    advanced: true,
+    synonyms: ['Ladybug legacy', 'Echo2', 'Oude Ladybug', 'testtool'],
+  },
 ];
 
 /** Bewust smalle invoer: velden als berichten, properties of payloads bestaan hier niet. */

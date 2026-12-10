@@ -772,3 +772,117 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
     });
   });
 });
+
+test.describe('testing section (#11)', () => {
+  test.describe('as Tester', () => {
+    test.use({ httpCredentials: { username: 'parity-tester', password: 'local-tester-only' } });
+
+    test('runs the synthetic GreetingEcho pipeline with a session key and keeps the context', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=GreetingEcho');
+      await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('GreetingEcho');
+      await page.getByLabel('Tekst', { exact: true }).fill('<person><name>Ada</name></person>');
+      await page.getByRole('button', { name: 'Sessiesleutel toevoegen' }).click();
+      await page.getByLabel('Naam 1').fill('kanaal');
+      await page.getByLabel('Waarde 1').fill('console');
+      await page.getByRole('button', { name: 'Uitvoeren…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Pipeline uitvoeren' });
+      await expect(dialog).toContainText('FrankConsoleIssue4 · LOC');
+      const response = page.waitForResponse((r) => r.url().endsWith('/iaf/api/test-pipeline'));
+      await dialog.getByRole('button', { name: 'Uitvoeren' }).click();
+      expect((await response).status()).toBe(200);
+      await expect(page.getByText('Geslaagd')).toBeVisible();
+      await expect(page.getByLabel('Uitvoer van de pipeline')).toHaveText(
+        '<greeting kanaal="console">Hallo Ada</greeting>',
+      );
+      await expect(page.getByRole('link', { name: 'Adapter in Status' })).toHaveAttribute(
+        'href',
+        /configuration=TestingDemo&adapter=GreetingEcho/,
+      );
+    });
+
+    test('shows the ERROR outcome of the rejecting adapter', async ({ page }) => {
+      await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=RejectingCheck');
+      await page.getByLabel('Tekst', { exact: true }).fill('<x/>');
+      await page.getByRole('button', { name: 'Uitvoeren…' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Uitvoeren' }).click();
+      await expect(page.getByText('Mislukt')).toBeVisible();
+      await expect(page.getByLabel('Uitvoer van de pipeline')).toContainText('Reject');
+    });
+
+    test('calls the synthetic web service listener', async ({ page }) => {
+      await page.goto(path + '#/test-service-listener?service=urn:testingdemo:greeting');
+      await expect(page.getByLabel('Service', { exact: true })).toHaveValue(
+        'urn:testingdemo:greeting',
+      );
+      await page.getByLabel('Tekst', { exact: true }).fill('<person><name>Bo</name></person>');
+      await page.getByRole('button', { name: 'Aanroepen…' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Aanroepen' }).click();
+      await expect(page.getByLabel('Antwoord van de service')).toHaveText(
+        '<greeting kanaal="standaard">Hallo Bo</greeting>',
+      );
+    });
+
+    test('frames Larva and runs the synthetic scenario inside the servlet', async ({ page }) => {
+      await page.goto(path + '#/testing/larva');
+      const larva = page.frameLocator('iframe');
+      await expect(larva.locator('select[name="execute"]')).toBeVisible();
+      await larva.locator('select[name="execute"]').selectOption({ label: '/TestingDemo/' });
+      await larva.locator('#submit').click();
+      await expect(larva.getByText('All scenarios passed')).toBeVisible({ timeout: 20_000 });
+    });
+  });
+
+  test.describe('as Observer', () => {
+    test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+    test('sees the section, may not open Test a PipeLine and only views service listeners', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/testing');
+      const embedded = page.getByRole('region', { name: 'Ingebed via de bestaande servlet' });
+      await expect(embedded.getByRole('listitem').nth(1)).toContainText('Beschikbaar');
+      await expect(embedded.getByRole('listitem').nth(2)).toContainText(
+        'Uitgeschakeld op deze instantie',
+      );
+      await expect(
+        page
+          .getByRole('region', { name: 'Herontworpen in de console' })
+          .getByRole('listitem')
+          .first(),
+      ).toContainText('Geen toegang voor jouw rol');
+      await page.goto(path + '#/test-pipeline');
+      await expect(page.getByText('Geen toegang').first()).toBeVisible();
+      await page.goto(path + '#/test-service-listener');
+      await expect(page.getByRole('button', { name: 'Aanroepen…' })).toBeDisabled();
+      // De server blijft beslissen: ook buiten de UI om weigert Frank de aanroep.
+      const denied = await page.request.post('/iaf/api/test-servicelistener', {
+        multipart: {
+          service: 'urn:testingdemo:greeting',
+          message: { name: 'message', mimeType: 'text/plain', buffer: Buffer.from('<x/>') },
+        },
+      });
+      expect([403, 500]).toContain(denied.status());
+    });
+
+    test('opens Ladybug filtered on this instance', async ({ page }) => {
+      await page.goto(path + '#/testing/ladybug');
+      await expect(page.locator('iframe')).toHaveAttribute(
+        'src',
+        '/iaf/ladybug/?filter-application=FrankConsoleIssue4',
+      );
+    });
+  });
+
+  test.describe('as Administrator', () => {
+    test.use({ httpCredentials: { username: 'parity-admin', password: 'local-admin-only' } });
+
+    test('does not find Test a PipeLine: Frank reserves it for IbisTester', async ({ page }) => {
+      await page.goto(path + '#/status');
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.keyboard.type('Test a PipeLine');
+      await expect(page.getByRole('option')).toHaveCount(0);
+    });
+  });
+});

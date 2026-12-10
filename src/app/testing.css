@@ -1,0 +1,131 @@
+/* Testing-sectie: overzicht, testformulieren en ingebedde tools volgens ZWART. Aanvullend op logging.css en scheduling.css. */
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.tool-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+}
+.tool-card p {
+  margin: 0;
+}
+.tool-card .hint {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.tool-card .hint wf-icon {
+  margin-top: 2px;
+}
+.tool-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tool-card__head h3 {
+  margin: 0;
+  font: 600 1rem var(--font-heading);
+}
+.tool-card__head a {
+  color: var(--color-ink);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.message-input {
+  min-height: 10rem;
+}
+.session-keys {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.session-keys li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+}
+.form-section .hint {
+  margin: -6px 0 12px;
+}
+.form-actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.form-actions--start {
+  justify-content: flex-start;
+}
+.result-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+}
+.result-card__head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.result-card .context-strip {
+  margin: 0 0 12px;
+}
+.result-output {
+  max-height: 28rem;
+  margin: 0;
+  padding: 12px 16px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--color-surface-subtle);
+  font: 0.75rem/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.page-header--compact {
+  margin-bottom: 8px;
+}
+.embed-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 16rem);
+  min-height: 32rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.skip-frame {
+  position: absolute;
+  left: -9999px;
+}
+.skip-frame:focus {
+  position: static;
+  display: inline-block;
+  margin: 0 0 8px;
+}
+#embed-after {
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .session-keys li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .session-keys li .field:nth-child(2) {
+    grid-row: 2;
+  }
+  .embed-frame {
+    height: 70vh;
+    min-height: 24rem;
+  }
+}

@@ -1,0 +1,282 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Testen</p>
+    <h1>Pipeline testen</h1>
+    <p>Stuur een bericht rechtstreeks naar de pipeline van een adapter, zonder receiver.</p>
+  </div>
+</header>
+<p class="back">
+  <a routerLink="/testing"><wf-icon name="back" [size]="16" />Naar Testen</a>
+</p>
+
+@if (!allowed()) {
+  <div class="banner banner--warn" role="status">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>Jouw rol mag geen pipeline testen; Frank vraagt hiervoor IbisTester.</span>
+  </div>
+}
+@if (loadError()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
+  </div>
+}
+
+<form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+  <fieldset class="form-section">
+    <legend>Doel</legend>
+    <div class="settings-grid">
+      <div class="field">
+        <label for="pipeline-configuration">Configuratie</label>
+        <select
+          id="pipeline-configuration"
+          [disabled]="loading()"
+          [attr.aria-invalid]="!!shown().configuration"
+          [attr.aria-describedby]="shown().configuration ? 'pipeline-configuration-error' : null"
+          (change)="chooseConfiguration($any($event.target).value)"
+        >
+          <option value="" [selected]="!configuration()">Kies een configuratie</option>
+          @for (name of configurations(); track name) {
+            <option [value]="name" [selected]="name === configuration()">{{ name }}</option>
+          }
+          @if (configuration() && !loading() && !configurations().includes(configuration())) {
+            <option [value]="configuration()" selected>{{ configuration() }} (onbekend)</option>
+          }
+        </select>
+        @if (shown().configuration; as message) {
+          <p class="field-error" id="pipeline-configuration-error">{{ message }}</p>
+        }
+      </div>
+      <div class="field">
+        <label for="pipeline-adapter">Adapter</label>
+        <select
+          id="pipeline-adapter"
+          [disabled]="!configuration()"
+          [attr.aria-invalid]="!!shown().adapter"
+          [attr.aria-describedby]="
+            shown().adapter ? 'pipeline-adapter-error' : selected() ? 'pipeline-adapter-hint' : null
+          "
+          (change)="chooseAdapter($any($event.target).value)"
+        >
+          <option value="" [selected]="!adapter()">Kies een adapter</option>
+          @for (choice of choices(); track choice.name) {
+            <option [value]="choice.name" [selected]="choice.name === adapter()">
+              {{ choice.name }}
+            </option>
+          }
+          @if (adapter() && !loading() && !selected()) {
+            <option [value]="adapter()" selected>{{ adapter() }} (onbekend)</option>
+          }
+        </select>
+        @if (shown().adapter; as message) {
+          <p class="field-error" id="pipeline-adapter-error">{{ message }}</p>
+        } @else if (selected()?.description; as description) {
+          <p class="hint" id="pipeline-adapter-hint">{{ description }}</p>
+        }
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend>Bericht</legend>
+    <div class="settings-grid">
+      <div class="field field--wide">
+        <label for="pipeline-message">Tekst</label>
+        <textarea
+          id="pipeline-message"
+          class="message-input"
+          rows="8"
+          spellcheck="false"
+          [disabled]="!!file()"
+          [attr.aria-describedby]="file() ? 'pipeline-message-hint' : null"
+          [value]="message()"
+          (input)="message.set($any($event.target).value)"
+          (keydown.control.enter)="ask()"
+          (keydown.meta.enter)="ask()"
+        ></textarea>
+        @if (file()) {
+          <p class="hint" id="pipeline-message-hint">
+            Het gekozen bestand vervangt de tekst. Verwijder het bestand om tekst te sturen.
+          </p>
+        }
+      </div>
+      <div class="field">
+        <label for="pipeline-file">Of een bestand</label>
+        <input
+          #fileInput
+          id="pipeline-file"
+          type="file"
+          aria-describedby="pipeline-file-hint"
+          (change)="chooseFile(fileInput)"
+        />
+        <p class="hint" id="pipeline-file-hint">
+          Een ZIP-bestand voert elk bestand erin apart uit en toont de status per bestand.
+        </p>
+        @if (file()) {
+          <button type="button" class="btn btn--ghost" (click)="clearFile(fileInput)">
+            <wf-icon name="close" [size]="16" />Bestand verwijderen
+          </button>
+        }
+      </div>
+      <div class="field">
+        <label for="pipeline-encoding">Tekenset</label>
+        <input
+          id="pipeline-encoding"
+          type="text"
+          autocomplete="off"
+          placeholder="UTF-8"
+          aria-describedby="pipeline-encoding-hint"
+          [value]="encoding()"
+          (input)="encoding.set($any($event.target).value)"
+        />
+        <p class="hint" id="pipeline-encoding-hint">Leeg laten voor de standaard van Frank.</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section" aria-describedby="session-keys-hint">
+    <legend>Sessiesleutels</legend>
+    <p class="hint" id="session-keys-hint">
+      Optioneel. De pipeline leest deze waarden als sessiesleutels, zoals een receiver ze zou
+      meegeven.
+    </p>
+    @if (sessionKeys().length) {
+      <ul class="session-keys" role="list">
+        @for (row of sessionKeys(); track $index) {
+          <li>
+            <div class="field">
+              <label [for]="'session-key-' + $index">Naam {{ $index + 1 }}</label>
+              <input
+                type="text"
+                autocomplete="off"
+                [id]="'session-key-' + $index"
+                [attr.aria-invalid]="!!shown().sessionKeys && (!row.key.trim() || !row.value)"
+                [attr.aria-describedby]="shown().sessionKeys ? 'session-keys-error' : null"
+                [value]="row.key"
+                (input)="updateSessionKey($index, 'key', $any($event.target).value)"
+              />
+            </div>
+            <div class="field">
+              <label [for]="'session-value-' + $index">Waarde {{ $index + 1 }}</label>
+              <input
+                type="text"
+                autocomplete="off"
+                [id]="'session-value-' + $index"
+                [attr.aria-invalid]="!!shown().sessionKeys && !row.value"
+                [attr.aria-describedby]="shown().sessionKeys ? 'session-keys-error' : null"
+                [value]="row.value"
+                (input)="updateSessionKey($index, 'value', $any($event.target).value)"
+              />
+            </div>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              [attr.aria-label]="'Sessiesleutel ' + ($index + 1) + ' verwijderen'"
+              (click)="removeSessionKey($index)"
+            >
+              <wf-icon name="trash" [size]="16" />
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @if (shown().sessionKeys; as message) {
+      <p class="field-error" id="session-keys-error">{{ message }}</p>
+    }
+    <button type="button" class="btn" id="session-key-add" (click)="addSessionKey()">
+      <wf-icon name="plus" [size]="16" />Sessiesleutel toevoegen
+    </button>
+  </fieldset>
+
+  <div class="form-actions">
+    <button type="button" class="btn" (click)="reset(fileInput)">Leegmaken</button>
+    <button type="submit" class="btn btn--primary" [disabled]="running() || !allowed()">
+      <wf-icon name="play" [size]="16" />{{ running() ? 'Bezig…' : 'Uitvoeren…' }}
+    </button>
+  </div>
+</form>
+
+<p class="visually-hidden" aria-live="polite">
+  {{ running() ? 'Pipeline wordt uitgevoerd' : run() ? 'Resultaat ontvangen' : '' }}
+</p>
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
+  </div>
+}
+
+@if (run(); as current) {
+  <section class="card result-card" aria-labelledby="pipeline-result">
+    <div class="result-card__head">
+      <h2 id="pipeline-result" tabindex="-1">Resultaat</h2>
+      <wf-status-chip [tone]="tone(current.result.state)">{{
+        stateText[current.result.state ?? ''] ?? current.result.state ?? 'Onbekend'
+      }}</wf-status-chip>
+    </div>
+    <p class="context-strip">
+      <span
+        >Configuratie <strong>{{ current.configuration }}</strong></span
+      >
+      <span
+        >Adapter <strong>{{ current.adapter }}</strong></span
+      >
+      <span
+        >Invoer <strong>{{ current.input }}</strong></span
+      >
+    </p>
+    @if (zip(); as rows) {
+      <div class="table-scroll">
+        <table class="table">
+          <caption class="visually-hidden">
+            Status per bestand in het ZIP-bestand
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Bestand</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track $index) {
+              <tr>
+                <th scope="row">{{ row.name }}</th>
+                <td>
+                  <wf-status-chip [tone]="tone(row.state)">{{
+                    stateText[row.state] ?? row.state
+                  }}</wf-status-chip>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <pre class="result-output" tabindex="0" aria-label="Uitvoer van de pipeline">{{
+        current.result.result || '(lege uitvoer)'
+      }}</pre>
+    }
+    <div class="form-actions form-actions--start">
+      <button type="button" class="btn" (click)="copy(current.result.result ?? '')">
+        <wf-icon name="copy" [size]="16" />{{ copied() ? 'Gekopieerd' : 'Kopiëren' }}
+      </button>
+      <button type="button" class="btn" (click)="download(current)">
+        <wf-icon name="download" [size]="16" />Downloaden
+      </button>
+      <a
+        class="btn btn--ghost"
+        routerLink="/status"
+        [queryParams]="{ configuration: current.configuration, adapter: current.adapter }"
+        ><wf-icon name="status" [size]="16" />Adapter in Status</a
+      >
+      <a class="btn btn--ghost" routerLink="/testing/ladybug"
+        ><wf-icon name="external" [size]="16" />Rapporten in Ladybug</a
+      >
+    </div>
+  </section>
+}
+
+<app-confirm-dialog
+  [confirmation]="confirmation()"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>

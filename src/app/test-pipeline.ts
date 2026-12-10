@@ -1,0 +1,271 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Confirmation, ConfirmDialog } from './confirm-dialog';
+import { FrankApi, ServerInfo } from './frank-api';
+import { failureText } from './message-store-api';
+import { AdapterChoice, TestingApi } from './testing-api';
+import {
+  FieldErrors,
+  RunResult,
+  STATE_TEXT,
+  SessionKey,
+  inputSummary,
+  pipelineErrors,
+  pipelineForm,
+  stateTone,
+  zipResults,
+} from './testing';
+import { Icon } from './wearefrank/icon';
+import { StatusChip } from './wearefrank/status-chip';
+
+interface Run {
+  configuration: string;
+  adapter: string;
+  input: string;
+  result: RunResult;
+}
+
+/**
+ * `/test-pipeline` (Test a PipeLine): stuurt een bericht rechtstreeks naar de pipeline van een
+ * adapter. Configuratie en adapter staan in de URL zodat de context deelbaar is; bericht,
+ * sessiesleutels en resultaat nooit (die kunnen payload bevatten). Frank toetst IbisTester.
+ */
+@Component({
+  selector: 'app-test-pipeline',
+  imports: [ConfirmDialog, Icon, RouterLink, StatusChip],
+  templateUrl: './test-pipeline.html',
+  styleUrls: ['./logging.css', './scheduling.css', './testing.css'],
+})
+export class TestPipeline implements OnInit {
+  private readonly api = inject(TestingApi);
+  private readonly frank = inject(FrankApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+
+  readonly adapters = signal<AdapterChoice[]>([]);
+  readonly loading = signal(true);
+  readonly loadError = signal('');
+  readonly info = signal<ServerInfo | null>(null);
+  readonly configuration = signal('');
+  readonly adapter = signal('');
+  readonly message = signal('');
+  readonly encoding = signal('');
+  readonly file = signal<File | null>(null);
+  readonly sessionKeys = signal<SessionKey[]>([]);
+  readonly submitted = signal(false);
+  readonly confirmation = signal<Confirmation | null>(null);
+  readonly running = signal(false);
+  readonly error = signal('');
+  readonly run = signal<Run | null>(null);
+  readonly copied = signal(false);
+  readonly stateText = STATE_TEXT;
+  readonly tone = stateTone;
+
+  readonly allowed = computed(() => this.frank.permissions().has('testPipeLine'));
+  readonly configurations = computed(() =>
+    [...new Set(this.adapters().map((adapter) => adapter.configuration))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  );
+  readonly choices = computed(() =>
+    this.adapters().filter((adapter) => adapter.configuration === this.configuration()),
+  );
+  readonly selected = computed(() =>
+    this.choices().find((adapter) => adapter.name === this.adapter()),
+  );
+  readonly input = computed(() => ({
+    configuration: this.configuration(),
+    adapter: this.adapter(),
+    message: this.message(),
+    encoding: this.encoding(),
+    file: this.file(),
+    sessionKeys: this.sessionKeys(),
+  }));
+  readonly errors = computed<FieldErrors>(() => pipelineErrors(this.input()));
+  /** Fouten pas na verzenden tonen, zoals in de andere formulieren. */
+  readonly shown = computed<FieldErrors>(() => (this.submitted() ? this.errors() : {}));
+  readonly zip = computed(() => {
+    const run = this.run();
+    return run && run.input.startsWith('ZIP') ? zipResults(run.result.result ?? '') : null;
+  });
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
+      this.configuration.set(params.get('configuration') ?? '');
+      this.adapter.set(params.get('adapter') ?? '');
+    });
+    this.api
+      .info()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({ next: (info) => this.info.set(info), error: () => this.info.set(null) });
+    this.api
+      .adapters()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (adapters) => {
+          this.adapters.set(adapters);
+          this.loading.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loading.set(false);
+          this.loadError.set(failureText(error, 'Adapters ophalen'));
+        },
+      });
+  }
+
+  chooseConfiguration(name: string): void {
+    this.navigate({ configuration: name || null, adapter: null });
+  }
+
+  chooseAdapter(name: string): void {
+    this.navigate({ adapter: name || null });
+  }
+
+  chooseFile(input: HTMLInputElement): void {
+    this.file.set(input.files?.[0] ?? null);
+  }
+
+  clearFile(input: HTMLInputElement): void {
+    input.value = '';
+    this.file.set(null);
+  }
+
+  addSessionKey(): void {
+    this.sessionKeys.update((keys) => [...keys, { key: '', value: '' }]);
+    this.afterRender(() =>
+      document
+        .querySelector<HTMLInputElement>(`#session-key-${this.sessionKeys().length - 1}`)
+        ?.focus(),
+    );
+  }
+
+  updateSessionKey(index: number, field: keyof SessionKey, value: string): void {
+    this.sessionKeys.update((keys) =>
+      keys.map((row, position) => (position === index ? { ...row, [field]: value } : row)),
+    );
+  }
+
+  removeSessionKey(index: number): void {
+    this.sessionKeys.update((keys) => keys.filter((_, position) => position !== index));
+    this.afterRender(() => document.querySelector<HTMLButtonElement>('#session-key-add')?.focus());
+  }
+
+  reset(fileInput: HTMLInputElement): void {
+    this.message.set('');
+    this.encoding.set('');
+    this.sessionKeys.set([]);
+    this.clearFile(fileInput);
+    this.submitted.set(false);
+    this.error.set('');
+    this.run.set(null);
+  }
+
+  ask(): void {
+    if (!this.allowed()) return;
+    this.submitted.set(true);
+    this.error.set('');
+    const errors = this.errors();
+    const first = (['configuration', 'adapter', 'sessionKeys'] as const).find((key) => errors[key]);
+    if (first) {
+      const target = first === 'sessionKeys' ? '#session-key-0' : `#pipeline-${first}`;
+      document.querySelector<HTMLElement>(target)?.focus();
+      return;
+    }
+    const input = this.input();
+    const info = this.info();
+    const keys = input.sessionKeys.filter((row) => row.key.trim()).map((row) => row.key.trim());
+    this.confirmation.set({
+      title: 'Pipeline uitvoeren',
+      consequence:
+        'Frank voert de pipeline van deze adapter direct uit, zonder receiver. Senders in de pipeline kunnen berichten versturen of gegevens wijzigen.',
+      target: [
+        ...(info
+          ? [{ label: 'Omgeving', value: `${info.instance.name} · ${info['dtap.stage']}` }]
+          : []),
+        { label: 'Configuratie', value: input.configuration },
+        { label: 'Adapter', value: input.adapter },
+        { label: 'Invoer', value: inputSummary(input) },
+        ...(keys.length ? [{ label: 'Sessiesleutels', value: keys.join(', ') }] : []),
+      ],
+      warning: ['ACC', 'PRD'].includes(info?.['dtap.stage'] ?? '')
+        ? `Dit is ${info!['dtap.stage']}: neveneffecten raken echte systemen.`
+        : undefined,
+      confirmLabel: 'Uitvoeren',
+    });
+  }
+
+  confirm(): void {
+    this.confirmation.set(null);
+    if (!this.allowed()) return;
+    const input = this.input();
+    const summary = inputSummary(input);
+    this.running.set(true);
+    this.run.set(null);
+    this.api
+      .runPipeline(pipelineForm(input))
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (result) => {
+          this.running.set(false);
+          this.run.set({
+            configuration: input.configuration,
+            adapter: input.adapter,
+            input: summary,
+            result,
+          });
+          this.afterRender(() => document.querySelector<HTMLElement>('#pipeline-result')?.focus());
+        },
+        error: (error: HttpErrorResponse) => {
+          this.running.set(false);
+          this.error.set(failureText(error, 'Pipeline testen'));
+        },
+      });
+  }
+
+  async copy(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      this.copied.set(false);
+    }
+  }
+
+  download(run: Run): void {
+    const blob = new Blob([run.result.result ?? ''], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${run.adapter}-resultaat.txt`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private navigate(params: Record<string, string | null>): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Focus pas verplaatsen nadat Angular het nieuwe element heeft getekend. */
+  private afterRender(action: () => void): void {
+    afterNextRender(action, { injector: this.injector });
+  }
+}

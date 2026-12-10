@@ -13,7 +13,7 @@ npm run build
 npm start
 ```
 
-Open <http://127.0.0.1:4201/iaf/gui/#/status>. Frank vraagt zelf om HTTP Basic-aanmelding. Kies `parity-observer` met testwachtwoord `local-observer-only`, of `parity-admin` met `local-admin-only`. Deze gegevens horen uitsluitend bij de synthetische, lokaal gebonden H2-testfixture. De Frank-container luistert op `127.0.0.1:18084`; de appshell en haar API-proxy luisteren op `127.0.0.1:4201`.
+Open <http://127.0.0.1:4201/iaf/gui/#/status>. Frank vraagt zelf om HTTP Basic-aanmelding. Kies `parity-observer` met testwachtwoord `local-observer-only`, `parity-admin` met `local-admin-only`, of `parity-tester` met `local-tester-only` voor de testtools. Deze gegevens horen uitsluitend bij de synthetische, lokaal gebonden H2-testfixture. De Frank-container luistert op `127.0.0.1:18084`; de appshell en haar API-proxy luisteren op `127.0.0.1:4201`.
 
 ```sh
 docker compose -p frank-console-issue4 -f compose.issue4.yml down
@@ -81,3 +81,9 @@ Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-z
 **Scheduler** (`#/scheduler`, palet: *Schedules*) toont schedulerstatus en jobs met schema, volgende en vorige uitvoering en laatste melding. Alle tijden staan in de **servertijdzone** (`serverTimezone` uit `server/info`), met afwijking, en de pagina meldt het als de browser in een andere zone staat. Filters staan in de URL (`?group=`, `?q=`, `?state=`). Pauzeren, hervatten, nu uitvoeren, wijzigen en verwijderen (databasejobs) en de scheduler pauzeren of starten vragen eerst een bevestiging met job, groep, schema en tijdzone. **Job toevoegen** (`#/scheduler/new`) verschijnt bij `loadDatabaseSchedules.active=true`.
 
 **Monitors** (`#/monitors?configuration=…`, palet: *Monitoring*) toont per configuratie alarmstatus, bron, bestemmingen en triggers. Alarm activeren of wissen, monitor wijzigen of verwijderen, monitor en trigger toevoegen, wijzigen en verwijderen tonen vooraf configuratie en monitor. Bij een fout blijven ingevulde waarden staan. De Compose-fixture laadt de synthetische configuratie `SchedulerDemo`. Zie de [bevindingen](docs/console-parity.md#bevindingen-scheduler-monitors-en-triggers-10-live-1030).
+
+## Testen
+
+**Testen** (`#/testing`, palet: *Testing*) bundelt de testtools en toont per tool of hij herontworpen of ingebed is en of hij voor jouw rol beschikbaar is. **Pipeline testen** (`#/test-pipeline?configuration=…&adapter=…`, palet: *Test a PipeLine*) en **ServiceListener testen** (`#/test-service-listener?service=…`) zijn herontworpen: tekst of bestand (ZIP voert elk bestand apart uit), tekenset en sessiesleutels, eerst een bevestiging met omgeving en doel, daarna status en uitvoer met links naar Status en Ladybug. Bericht en resultaat komen nooit in de URL of browseropslag. **Larva**, **Ladybug** en **Ladybug (legacy)** (`#/testing/larva`, `#/testing/ladybug`, `#/testing/ladybug-legacy`) blijven de bestaande servlets in een kader met pop-out; de servlet beslist zelf over toegang.
+
+Frank reserveert testen voor IbisTester: meld je aan als `parity-tester` / `local-tester-only`. De Compose-fixture laadt `TestingDemo` (adapters `GreetingEcho` en `RejectingCheck`) en het Larva-scenario uit `test/larva/`. Zie de [bevindingen](docs/console-parity.md#bevindingen-testing-sectie-11-live-1030).

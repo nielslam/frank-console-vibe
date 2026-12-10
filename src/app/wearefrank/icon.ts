@@ -39,6 +39,7 @@ const PATHS: Record<string, string> = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   scheduler: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2M5 3 2 6M19 3l3 3',
   monitors: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  testing: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 14h9',
 };
 
 @Component({

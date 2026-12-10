@@ -122,6 +122,37 @@ export const routes: Routes = [
     loadComponent: () => import('./trigger-form').then((m) => m.TriggerFormPage),
     data: { title: 'Trigger wijzigen' },
   },
+  // Testing-sectie (#11) met de hashpaden van de bestaande console.
+  {
+    path: 'testing',
+    loadComponent: () => import('./testing-hub').then((m) => m.TestingHub),
+    data: { title: 'Testen' },
+  },
+  {
+    path: 'test-pipeline',
+    loadComponent: () => import('./test-pipeline').then((m) => m.TestPipeline),
+    data: { title: 'Pipeline testen' },
+  },
+  {
+    path: 'test-service-listener',
+    loadComponent: () => import('./test-service-listener').then((m) => m.TestServiceListener),
+    data: { title: 'ServiceListener testen' },
+  },
+  {
+    path: 'testing/larva',
+    loadComponent: () => import('./testing-embed').then((m) => m.TestingEmbed),
+    data: { title: 'Larva', tool: 'larva' },
+  },
+  {
+    path: 'testing/ladybug',
+    loadComponent: () => import('./testing-embed').then((m) => m.TestingEmbed),
+    data: { title: 'Ladybug', tool: 'ladybug' },
+  },
+  {
+    path: 'testing/ladybug-legacy',
+    loadComponent: () => import('./testing-embed').then((m) => m.TestingEmbed),
+    data: { title: 'Ladybug (legacy)', tool: 'ladybug-legacy' },
+  },
   // Configuratiebeheer met de hashpaden van de bestaande console (Show/Manage/Upload Configurations).
   { path: 'configurations', component: ConfigurationXml, data: { title: 'Configuratie-XML' } },
   {
