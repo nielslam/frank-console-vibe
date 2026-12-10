@@ -1,0 +1,301 @@
+<header class="status-header">
+  <div>
+    <h1>{{ statisticsMode() ? 'Adapterstatistieken' : 'Adapterstatus' }}</h1>
+    <p>
+      {{ configuration() || 'Alle configuraties' }}
+      @if (selected()) {
+        · <code>{{ selected() }}</code>
+      }
+    </p>
+  </div>
+  <button type="button" (click)="refreshAll()" [disabled]="refreshing()">Vernieuwen</button>
+</header>
+
+@if (statisticsMode()) {
+  <p>
+    <a routerLink="/status" [queryParams]="{ configuration: configuration(), adapter: selected() }">
+      Terug naar adapterstatus
+    </a>
+  </p>
+}
+@if (refreshing()) {
+  <p role="status">{{ loaded() ? 'Adapterstatus vernieuwen…' : 'Adapterstatus laden…' }}</p>
+}
+@if (error()) {
+  <p class="panel warning" role="alert">
+    {{ error() }}
+    @if (stale()) {
+      De laatst bekende gegevens worden getoond en kunnen verouderd zijn.
+    }
+  </p>
+}
+@if (stale() && !error()) {
+  <p class="panel warning" role="status">
+    De status is ouder dan twee minuten. Vernieuw voor je een actie uitvoert.
+  </p>
+}
+@if (notice()) {
+  <p role="status">{{ notice() }}</p>
+}
+@if (loadedAt(); as timestamp) {
+  <p class="timestamp">
+    Laatst opgehaald om <time>{{ timestamp | date: 'HH:mm:ss' }}</time>
+  </p>
+}
+
+@if (!statisticsMode()) {
+  <section class="panel filters" aria-label="Adapterfilters">
+    <div class="filter">
+      <label for="adapter-configuration">Configuratie</label>
+      <select
+        id="adapter-configuration"
+        [value]="configuration()"
+        (change)="chooseConfiguration($any($event.target).value)"
+      >
+        <option value="">Alle configuraties</option>
+        @if (configuration() && !knownConfiguration()) {
+          <option [value]="configuration()" selected>{{ configuration() }}</option>
+        }
+        @for (config of configurations(); track config.name) {
+          <option [value]="config.name" [selected]="config.name === configuration()">
+            {{ config.name }}
+          </option>
+        }
+      </select>
+    </div>
+    <div class="filter">
+      <label for="adapter-search">Zoek adapter of receiver</label>
+      <input
+        id="adapter-search"
+        type="search"
+        [value]="search()"
+        (input)="changeSearch($any($event.target).value)"
+      />
+    </div>
+    <div class="filter">
+      <label for="adapter-state">Toestand</label>
+      <select
+        id="adapter-state"
+        [value]="filter()"
+        (change)="changeFilter($any($event.target).value)"
+      >
+        <option value="">Alle toestanden</option>
+        <option value="attention">Aandacht nodig</option>
+        <option value="started">Actief</option>
+        <option value="stopped">Gestopt</option>
+      </select>
+    </div>
+  </section>
+}
+
+@if (loaded()) {
+  @if (!statisticsMode()) {
+    <p role="status">{{ filteredAdapters().length }} adapters gevonden</p>
+  }
+  @if (!visibleAdapters().length) {
+    <p class="panel">
+      {{
+        statisticsMode() ? 'Adapter niet gevonden.' : 'Geen adapters gevonden voor deze selectie.'
+      }}
+    </p>
+  }
+  <section class="results" aria-label="Adapters">
+    @for (adapter of visibleAdapters(); track adapter.configuration + '/' + adapter.name) {
+      <article class="panel adapter-card">
+        <div class="adapter-row">
+          <div>
+            <h2>{{ adapter.name }}</h2>
+            <p class="timestamp">{{ adapter.configuration }}</p>
+          </div>
+          <div class="state">
+            <wf-status-chip [tone]="stateTone(adapter.state)">{{
+              stateLabel(adapter.state)
+            }}</wf-status-chip>
+            @if (attention(adapter)) {
+              <wf-status-chip tone="warn">Aandacht nodig</wf-status-chip>
+            }
+          </div>
+          <p class="counts">
+            {{ adapter.receivers?.length ?? 0 }} receivers · Foutberichten:
+            {{ adapter.messagesInError ?? 'onbekend' }}
+          </p>
+          @if (!statisticsMode()) {
+            <div class="actions">
+              <button
+                type="button"
+                (click)="toggleDetails(adapter)"
+                [attr.aria-expanded]="selectedAdapter() === adapter"
+              >
+                {{
+                  selectedAdapter() === adapter ? 'Details sluiten' : 'Details en waarschuwingen'
+                }}
+              </button>
+              @if (permissions().has('getAdapterStatistics')) {
+                <a
+                  [routerLink]="['/', adapter.configuration, 'adapter', adapter.name, 'statistics']"
+                  queryParamsHandling="preserve"
+                  >Statistieken</a
+                >
+              }
+            </div>
+          }
+        </div>
+        @if (selectedAdapter() === adapter && !statisticsMode()) {
+          <section class="details" aria-label="Adapterdetails">
+            @if (adapter.description) {
+              <p>{{ adapter.description }}</p>
+            }
+            <p>
+              Verwerkt: {{ adapter.messagesProcessed ?? 'Onbekend' }} · Geconfigureerd:
+              {{ adapter.configured ? 'Ja' : 'Nee' }}
+            </p>
+            @if (
+              permissions().has('updateAdapter') &&
+              (adapter.state === 'started' || adapter.state === 'stopped')
+            ) {
+              <button
+                type="button"
+                [disabled]="!!activeAction() || refreshing() || stale()"
+                (click)="control(adapter, adapter.started ? 'stop' : 'start')"
+              >
+                {{ adapter.started ? 'Adapter stoppen' : 'Adapter starten' }}
+              </button>
+            }
+            <h3>Receivers</h3>
+            @for (receiver of adapter.receivers ?? []; track receiver.name) {
+              <div class="receiver">
+                <strong>{{ receiver.name }}</strong>
+                <wf-status-chip [tone]="stateTone(receiver.state)">{{
+                  stateLabel(receiver.state)
+                }}</wf-status-chip>
+                <p>
+                  {{ receiver.messages?.received ?? 0 }} ontvangen ·
+                  {{ receiver.messages?.rejected ?? 0 }} afgewezen
+                </p>
+                @if (permissions().has('updateReceiver') && adapter.started) {
+                  <div class="actions">
+                    @if (receiver.state === 'stopped' || receiver.state === 'started') {
+                      <button
+                        type="button"
+                        [disabled]="!!activeAction() || refreshing() || stale()"
+                        (click)="
+                          control(
+                            adapter,
+                            receiver.state === 'started' ? 'stop' : 'start',
+                            receiver
+                          )
+                        "
+                      >
+                        {{ receiver.state === 'started' ? 'Receiver stoppen' : 'Receiver starten' }}
+                      </button>
+                    }
+                    @if (
+                      receiver.state === 'started' &&
+                      receiver.threadCountControllable &&
+                      receiver.threadCount !== undefined
+                    ) {
+                      <span
+                        >Threads {{ receiver.threadCount }} /
+                        {{ receiver.maxThreadCount ?? '—' }}</span
+                      >
+                      <button
+                        type="button"
+                        [disabled]="
+                          !!activeAction() ||
+                          refreshing() ||
+                          stale() ||
+                          (receiver.threadCount ?? 0) <= 1
+                        "
+                        (click)="control(adapter, 'decthread', receiver)"
+                      >
+                        Minder threads
+                      </button>
+                      <button
+                        type="button"
+                        [disabled]="
+                          !!activeAction() ||
+                          refreshing() ||
+                          stale() ||
+                          (receiver.maxThreadCount !== undefined &&
+                            receiver.threadCount >= receiver.maxThreadCount)
+                        "
+                        (click)="control(adapter, 'incthread', receiver)"
+                      >
+                        Meer threads
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p>Geen receivers.</p>
+            }
+            <h3>Waarschuwingen</h3>
+            <ul>
+              @for (message of warnings(adapter); track $index) {
+                <li>
+                  <strong>{{ message.level }}</strong> · {{ message.message }} ·
+                  <time>{{ message.date | date: 'dd-MM HH:mm:ss' }}</time>
+                </li>
+              } @empty {
+                <li>Geen waarschuwingen.</li>
+              }
+            </ul>
+          </section>
+        }
+      </article>
+    }
+  </section>
+  @if (visibleAdapters().length < filteredAdapters().length) {
+    <button class="more" type="button" (click)="showMore()">Meer tonen</button>
+  }
+}
+
+@if (statisticsMode()) {
+  <section class="panel" aria-label="Verwerkingsstatistieken">
+    <h2>Verwerkingsstatistieken</h2>
+    @if (statisticsLoading()) {
+      <p role="status">Statistieken laden…</p>
+    } @else if (statisticsError()) {
+      <p role="alert">{{ statisticsError() }}</p>
+    } @else if (statistics(); as data) {
+      @if (data.totalMessageProccessingTime; as total) {
+        @if (total.count) {
+          <p>
+            {{ total.count }} metingen · gemiddeld {{ duration(total.avg) }} · minimaal
+            {{ duration(total.min) }} · maximaal {{ duration(total.max) }}
+          </p>
+        } @else {
+          <p>Er zijn nog geen verwerkingsmetingen.</p>
+        }
+      }
+      <h3>Per receiver</h3>
+      <ul>
+        @for (receiver of data.receivers ?? []; track receiver.name) {
+          <li>
+            {{ receiver.name }} · {{ receiver.messagesReceived ?? 0 }} ontvangen ·
+            {{ receiver.messagesRetried ?? 0 }} opnieuw geprobeerd
+          </li>
+        } @empty {
+          <li>Geen receiverstatistieken.</li>
+        }
+      </ul>
+      <h3>Duur per pipe</h3>
+      <ul>
+        @for (pipe of pipeStats(); track $index) {
+          <li>{{ pipe.name }} · {{ pipe.count }} metingen · gemiddeld {{ duration(pipe.avg) }}</li>
+        } @empty {
+          <li>Geen pipegegevens.</li>
+        }
+      </ul>
+      @if (data.hourly?.length) {
+        <h3>Ontvangen per uur</h3>
+        <ul>
+          @for (hour of data.hourly ?? []; track $index) {
+            <li>{{ hour.time }} · {{ hour.count }}</li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}

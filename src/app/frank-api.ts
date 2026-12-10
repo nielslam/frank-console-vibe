@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 
 export interface ServerInfo {
@@ -36,6 +36,7 @@ export function permittedLinks(items: SecurityItems, discovery: Discovery): Set<
 @Injectable({ providedIn: 'root' })
 export class FrankApi {
   private readonly http = inject(HttpClient);
+  readonly permissions = signal<Set<string>>(new Set());
   readonly consoleBase = consoleBase(window.location.pathname);
   readonly apiRoot = this.consoleBase.replace(/gui\/$/, 'api/');
 

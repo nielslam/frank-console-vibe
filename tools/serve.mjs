@@ -3,10 +3,17 @@ import { stat } from 'node:fs/promises';
 import { createServer, request as upstreamRequest } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 
-const backend = new URL('http://127.0.0.1:18084');
-const root = resolve('dist/frank-console/browser');
+function localPort(name, fallback) {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(value) || value < 1 || value > 65535)
+    throw new Error(`Ongeldige lokale poort: ${name}`);
+  return value;
+}
+
+const backend = new URL(`http://127.0.0.1:${localPort('FRANK_BACKEND_PORT', 18084)}`);
+const root = resolve(process.env.FRANK_STATIC_DIR ?? 'dist/frank-console/browser');
 const base = '/iaf/gui/';
-const port = 4201;
+const port = localPort('FRANK_PREVIEW_PORT', 4201);
 const mimetypes = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

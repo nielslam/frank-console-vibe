@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
+import { AdapterStatus } from './adapter-status';
 
 @Component({
   imports: [RouterLink],
@@ -7,18 +8,9 @@ import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
     <h1>{{ route.snapshot.data['title'] }}</h1>
     <section class="panel">
       <h2>{{ route.snapshot.data['subtitle'] }}</h2>
-      @if (route.snapshot.data['state'] === 'status') {
-        <dl>
-          <dt>Configuratie</dt>
-          <dd>{{ route.snapshot.queryParamMap.get('configuration') || 'Alle configuraties' }}</dd>
-          <dt>Adapter</dt>
-          <dd>{{ route.snapshot.queryParamMap.get('adapter') || 'Alle adapters' }}</dd>
-        </dl>
-      } @else {
-        <p>{{ route.snapshot.data['description'] }}</p>
-        @if (route.snapshot.data['state'] === 'error') {
-          <a routerLink="/status">Terug naar status</a>
-        }
+      <p>{{ route.snapshot.data['description'] }}</p>
+      @if (route.snapshot.data['state'] === 'error') {
+        <a routerLink="/status">Terug naar status</a>
       }
     </section>
   `,
@@ -34,9 +26,10 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'status' },
   {
     path: 'status',
-    component: ConsolePage,
-    data: { title: 'Status', subtitle: 'Omgevingscontext', state: 'status' },
+    component: AdapterStatus,
+    data: { title: 'Status' },
   },
+  { path: ':configuration/adapter/:name/statistics', component: AdapterStatus },
   {
     path: 'logging',
     component: ConsolePage,

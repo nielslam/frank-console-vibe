@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
 const live = process.env.FRANK_LIVE === '1';
-const url = live ? 'http://127.0.0.1:4201' : 'http://127.0.0.1:4200';
+const livePort = Number(process.env.FRANK_PREVIEW_PORT ?? 4201);
+const url = live ? `http://127.0.0.1:${livePort}` : 'http://127.0.0.1:4200';
 
 export default defineConfig({
   testDir: './test/browser',

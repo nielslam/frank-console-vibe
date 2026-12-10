@@ -13,6 +13,10 @@ function belongsTo(path: string, destination: string): boolean {
   return path === destination || path.startsWith(destination + '/');
 }
 
+function isStatistics(path: string): boolean {
+  return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
+}
+
 const NAVIGATION = [
   { path: '/status', title: 'Status', icon: '◷', permission: 'getAdapters' },
   { path: '/logging', title: 'Logging', icon: '≋', permission: 'getLogDirectory' },
@@ -38,13 +42,14 @@ export class App implements OnInit {
   readonly currentPath = signal('/status');
   readonly state = signal<Connection>('loading');
   readonly info = signal<ServerInfo | null>(null);
-  readonly links = signal<Set<string>>(new Set());
+  readonly links = this.api.permissions;
   readonly incident = signal('');
   readonly navigation = computed(() =>
     NAVIGATION.filter((item) => this.links().has(item.permission)),
   );
   readonly pageTitle = computed(
     () =>
+      (isStatistics(this.currentPath()) ? 'Adapterstatistieken' : undefined) ??
       NAVIGATION.find((item) => belongsTo(this.currentPath(), item.path))?.title ??
       (
         { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
@@ -52,6 +57,7 @@ export class App implements OnInit {
       'Pagina niet gevonden',
   );
   readonly allowed = computed(() => {
+    if (isStatistics(this.currentPath())) return this.links().has('getAdapterStatistics');
     const item = NAVIGATION.find((candidate) => belongsTo(this.currentPath(), candidate.path));
     return !item || this.links().has(item.permission);
   });
@@ -67,7 +73,8 @@ export class App implements OnInit {
   }
 
   retry(): void {
-    this.openRoute(this.router.url);
+    if (this.state() === 'ready') this.load();
+    else this.openRoute(this.router.url);
   }
 
   skip(event: Event, main: HTMLElement): void {
@@ -79,14 +86,19 @@ export class App implements OnInit {
   returnFromLogin(): void {
     const saved = sessionStorage.getItem(RETURN);
     const target =
-      saved && /^\/(?:status|logging|configurations)(?:[?#]|$)/.test(saved) ? saved : '/status';
+      saved &&
+      (/^\/(?:status|logging|configurations)(?:[/?#]|$)/.test(saved) ||
+        isStatistics(saved.split(/[?#]/)[0]))
+        ? saved
+        : '/status';
     // A document navigation lets the existing Frank authentication challenge the browser.
     window.location.assign(this.api.consoleBase + '?signin=1#' + target);
   }
 
   private openRoute(url: string): void {
-    this.pending?.unsubscribe();
     const path = url.split(/[?#]/)[0];
+    if (this.router.navigated && path === this.currentPath() && this.state() === 'ready') return;
+    this.pending?.unsubscribe();
     this.currentPath.set(path);
     if (path === '/login') {
       this.clear('login');
