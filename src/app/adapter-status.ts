@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest, forkJoin, Subscription, timer } from 'rxjs';
 import { FrankApi } from './frank-api';
+import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 
 interface Configuration {
@@ -49,7 +50,7 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
 
 @Component({
   selector: 'app-adapter-status',
-  imports: [DatePipe, RouterLink, StatusChip],
+  imports: [DatePipe, Icon, RouterLink, StatusChip],
   templateUrl: './adapter-status.html',
   styleUrl: './adapter-status.css',
 })

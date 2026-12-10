@@ -1,16 +1,24 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
 import { AdapterStatus } from './adapter-status';
+import { Icon } from './wearefrank/icon';
 
 @Component({
-  imports: [RouterLink],
+  imports: [Icon, RouterLink],
   template: `
-    <h1>{{ route.snapshot.data['title'] }}</h1>
-    <section class="panel">
+    <header class="page-header">
+      <h1>{{ route.snapshot.data['title'] }}</h1>
+    </header>
+    <section class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true">
+        <wf-icon [name]="route.snapshot.data['state'] === 'error' ? 'warn' : 'empty'" />
+      </span>
       <h2>{{ route.snapshot.data['subtitle'] }}</h2>
       <p>{{ route.snapshot.data['description'] }}</p>
       @if (route.snapshot.data['state'] === 'error') {
-        <a routerLink="/status">Terug naar status</a>
+        <div class="actions">
+          <a class="btn" routerLink="/status">Terug naar status</a>
+        </div>
       }
     </section>
   `,

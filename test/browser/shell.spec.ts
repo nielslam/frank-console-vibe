@@ -196,3 +196,110 @@ test('filters a large list by receiver and attention, bounds rendering, and reta
   await page.getByLabel('Configuratie', { exact: true }).selectOption('Leeg');
   await expect(page.getByText('Geen adapters gevonden voor deze selectie.')).toBeVisible();
 });
+
+const duplicates = {
+  configurations: [
+    { name: 'PaymentsDemo', state: 'STARTED' },
+    { name: 'OrdersDemo', state: 'STARTED' },
+  ],
+  adapters: Object.fromEntries(
+    ['PaymentsDemo', 'OrdersDemo'].map((configuration) => [
+      `${configuration}/Echo`,
+      {
+        configuration,
+        name: 'Echo',
+        state: 'started',
+        started: true,
+        configured: true,
+        receivers: [{ name: configuration + 'Receiver', state: 'started' }],
+        messages: [{ level: 'INFO', message: 'payload-geheim-123', date: 0 }],
+      },
+    ]),
+  ),
+};
+
+test('task: open an adapter in a specific configuration via keyboard search', async ({ page }) => {
+  await currentApi(page, duplicates);
+  await page.goto(path + '#/logging');
+  await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  const field = page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' });
+  await expect(field).toBeFocused();
+  await field.fill('echo');
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveCount(2);
+  await expect(options.nth(0)).toContainText('OrdersDemo · FrankTest · ACC');
+  await expect(options.nth(1)).toContainText('PaymentsDemo · FrankTest · ACC');
+  await expect(options.nth(1)).toHaveAttribute('href', /configuration=PaymentsDemo&adapter=Echo/);
+  await field.fill('payload-geheim');
+  await expect(page.getByText('Geen resultaten voor “payload-geheim”.')).toBeVisible();
+  await field.fill('echo');
+  await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+  // Adapternamen kunnen spaties bevatten; de IDREF moet daarom los staan van de naam.
+  const activeId = await options.nth(1).getAttribute('id');
+  expect(activeId).toMatch(/^palette-opt-\d+$/);
+  await expect(field).toHaveAttribute('aria-activedescendant', activeId!);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveURL(/#\/status\?configuration=PaymentsDemo&adapter=Echo$/);
+  await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
+});
+
+test('task: open an adapter in a specific configuration via normal navigation', async ({
+  page,
+}) => {
+  await currentApi(page, duplicates);
+  await page.goto(path + '#/logging');
+  await page.getByRole('link', { name: 'Status' }).click();
+  await page.getByLabel('Configuratie', { exact: true }).selectOption('PaymentsDemo');
+  await page.getByRole('button', { name: 'Details en waarschuwingen' }).click();
+  await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=Echo/);
+  await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
+});
+
+test('task: find configurations by the old name via keyboard and via the sidebar', async ({
+  page,
+}) => {
+  await currentApi(page);
+  await page.goto(path + '#/status');
+  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  const trigger = page.getByRole('button', { name: /Zoeken/ });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Show configuration');
+  const option = page.getByRole('option', { name: /Configuraties/ });
+  await expect(option).toContainText('ook bekend als “Show configuration”');
+  await expect(option).toContainText('FrankTest · ACC');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(
+    page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' }),
+  ).toBeFocused();
+  await page.keyboard.type('Show configuration');
+  await expect(
+    page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option').first(),
+  ).toContainText('Configuraties');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
+  await page.getByRole('link', { name: 'Status' }).click();
+  await page.getByRole('link', { name: 'Configuraties' }).click();
+  await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
+});
+
+test('search leaves out pages the role may not open', async ({ page }) => {
+  await currentApi(page, { denyLogging: true });
+  await page.goto(path + '#/status');
+  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(
+    page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' }),
+  ).toBeFocused();
+  await page.keyboard.type('Log Files');
+  await expect(
+    page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option'),
+  ).toHaveCount(0);
+  await expect(page.getByText('Geen resultaten voor “Log Files”.')).toBeVisible();
+});

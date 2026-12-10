@@ -1,74 +1,144 @@
 <a class="skip-link" href="#main-content" (click)="skip($event, main)">Ga naar inhoud</a>
-<div class="app-frame">
-  <aside class="sidebar" aria-label="Primaire navigatie">
-    <a class="brand" routerLink="/status" aria-label="Frank!Console startpagina">
-      <span class="brand-mark" aria-hidden="true">F</span>
-      <span class="brand-name">Frank!<b>Console</b></span>
-    </a>
-    @if (info(); as server) {
-      <div class="sidebar-instance">
-        <span class="instance-label">Instantie</span>
-        <strong>{{ server.instance.name }}</strong>
-        <span class="instance-environment"
-          >Omgeving <code>{{ server['dtap.stage'] }}</code></span
+<div class="app-frame" [class.app-frame--bare]="bare()">
+  @if (!bare()) {
+    <aside class="sidebar" aria-label="Primaire navigatie">
+      <div class="rail">
+        <a
+          class="brand"
+          routerLink="/status"
+          aria-label="Frank!Console startpagina"
+          title="Frank!Console"
         >
-      </div>
-      <nav class="nav-list" aria-label="Werkruimte">
-        @for (item of navigation(); track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
-            <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
+          <span class="brand-mark" aria-hidden="true">!</span>
+          <span class="brand-name visually-hidden">Frank!Console</span>
+        </a>
+        @if (info(); as server) {
+          <nav class="rail-nav" aria-label="Applicatie">
+            <a
+              class="rail-item active"
+              aria-current="true"
+              routerLink="/status"
+              [attr.aria-label]="'Instantie ' + server.instance.name"
+              [attr.title]="'Instantie ' + server.instance.name"
+            >
+              <wf-icon name="grid" />
+            </a>
+          </nav>
+          <a
+            class="rail-item rail-logout"
+            routerLink="/logout"
+            aria-label="Afmelden"
+            title="Afmelden"
+          >
+            <wf-icon name="logout" />
           </a>
         }
-      </nav>
-      <div class="sidebar-footer">
-        <span class="version-label">Frank!Framework</span>
-        <code>{{ server.framework.version }}</code>
-        <a class="logout-link" routerLink="/logout">Afmelden <span aria-hidden="true">↗</span></a>
       </div>
-    }
-  </aside>
-  <div class="main-column">
-    <header class="topbar">
-      <nav class="breadcrumb" aria-label="Broodkruimelpad">
-        <a routerLink="/status">Frank!Console</a>
-        <span aria-hidden="true">/</span>
-        <strong aria-current="page">{{ pageTitle() }}</strong>
-      </nav>
-      @if (state() === 'ready') {
-        <wf-status-chip tone="good">Verbonden</wf-status-chip>
+      @if (info(); as server) {
+        <div class="context-panel">
+          <div class="context-header">
+            <span class="context-tile" aria-hidden="true">!</span>
+            <div class="context-text">
+              <strong class="context-name">{{ server.instance.name }}</strong>
+              <span class="context-sub"
+                >Frank!Framework <code>{{ server.framework.version }}</code></span
+              >
+              <span class="context-stage"
+                ><span class="visually-hidden">Omgeving </span
+                ><wf-dtap-chip [stage]="server['dtap.stage']"
+              /></span>
+            </div>
+          </div>
+          <nav class="nav-list" aria-label="Werkruimte">
+            @for (item of navigation(); track item.path) {
+              <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+                <wf-icon [name]="iconFor(item.path)" [size]="18" />{{ item.title }}
+              </a>
+            }
+          </nav>
+        </div>
+      } @else if (state() === 'loading') {
+        <div class="context-panel" aria-hidden="true">
+          <div class="skeleton" style="height: 40px"></div>
+          <div class="skeleton" style="height: 28px; width: 80%"></div>
+          <div class="skeleton" style="height: 28px; width: 70%"></div>
+        </div>
       }
-    </header>
+    </aside>
+  }
+  <div class="main-column">
+    @if (!bare()) {
+      <header class="topbar">
+        <nav class="breadcrumb" aria-label="Broodkruimelpad">
+          <a routerLink="/status">Frank!Console</a>
+          <span class="breadcrumb-sep" aria-hidden="true">›</span>
+          <strong aria-current="page">{{ pageTitle() }}</strong>
+        </nav>
+        @if (state() === 'ready') {
+          <div class="topbar-tools">
+            <app-command-palette [environment]="environment()" />
+            <wf-status-chip tone="good">Verbonden</wf-status-chip>
+          </div>
+        }
+      </header>
+    }
     <main id="main-content" class="content" tabindex="-1" #main>
       @switch (state()) {
         @case ('loading') {
-          <p role="status">Frank!Console laden…</p>
+          <p role="status" class="visually-hidden">Frank!Console laden…</p>
+          <div class="loading" aria-hidden="true">
+            <div class="skeleton" style="height: 28px; width: 220px"></div>
+            <div class="skeleton" style="height: 88px"></div>
+            @for (card of [1, 2, 3, 4]; track card) {
+              <div class="skeleton" style="height: 72px"></div>
+            }
+          </div>
         }
         @case ('signing-out') {
-          <p role="status">Sessie afmelden…</p>
+          <div class="state-card">
+            <span class="brand-mark" aria-hidden="true">!</span>
+            <p role="status">Sessie afmelden…</p>
+          </div>
         }
         @case ('login') {
-          <section class="panel">
+          <section class="state-card">
+            <span class="brand-mark" aria-hidden="true">!</span>
             <h1>Aanmelden bij Frank!Console</h1>
             <p>{{ incident() || 'Meld je aan via de bestaande Frank!Framework-authenticatie.' }}</p>
-            <button type="button" (click)="returnFromLogin()">Aanmelden</button>
+            <button type="button" class="btn btn--primary" (click)="returnFromLogin()">
+              Aanmelden
+            </button>
           </section>
         }
         @case ('offline') {
-          <section class="panel" role="alert">
+          <section class="state-card" role="alert">
+            <span class="brand-mark" aria-hidden="true">!</span>
             <h1>Verbinding verbroken</h1>
-            <p>De Frank!Framework-instantie is niet bereikbaar.</p>
-            <button type="button" (click)="retry()">Opnieuw proberen</button>
+            <p class="banner banner--danger">
+              <span class="banner__icon" aria-hidden="true">!</span>
+              <span>De Frank!Framework-instantie is niet bereikbaar.</span>
+            </p>
+            <button type="button" class="btn btn--primary" (click)="retry()">
+              <wf-icon name="refresh" [size]="16" />Opnieuw proberen
+            </button>
           </section>
         }
         @case ('error') {
-          <section class="panel" role="alert">
+          <section class="state-card" role="alert">
+            <span class="brand-mark" aria-hidden="true">!</span>
             <h1>Serverfout</h1>
-            <p>De server kon het consoleoverzicht niet laden.</p>
-            <button type="button" (click)="retry()">Opnieuw proberen</button>
+            <p class="banner banner--danger">
+              <span class="banner__icon" aria-hidden="true">!</span>
+              <span>De server kon het consoleoverzicht niet laden.</span>
+            </p>
+            <button type="button" class="btn btn--primary" (click)="retry()">
+              <wf-icon name="refresh" [size]="16" />Opnieuw proberen
+            </button>
           </section>
         }
         @case ('forbidden') {
-          <section class="panel" role="alert">
+          <section class="state-card" role="alert">
+            <span class="brand-mark" aria-hidden="true">!</span>
             <h1>Geen toegang</h1>
             <p>Deze rol heeft geen toegang tot de console.</p>
           </section>
@@ -77,9 +147,13 @@
           @if (allowed()) {
             <router-outlet />
           } @else {
-            <section class="panel" role="alert">
+            <section class="empty-state" role="alert">
+              <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
               <h1>Geen toegang</h1>
               <p>Deze rol heeft geen toegang tot {{ pageTitle() }}.</p>
+              <div class="actions">
+                <a class="btn" routerLink="/status">Naar Status</a>
+              </div>
             </section>
           }
         }

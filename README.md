@@ -45,4 +45,17 @@ Administrator kan de synthetische receiver stoppen en starten na bevestiging van
 Een geaccepteerde opdracht wordt pas als nieuwe toestand getoond nadat Frank deze terugmeldt.
 De live test herstelt de receiver naar gestopt en controleert het verschil tussen de rollen.
 
+## Zoeken
+
+Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoeken** in de kopbalk. Het commandopalet vindt
+pagina's, configuraties en adapters, ook onder namen uit de bestaande console zoals
+*Adapter Status*, *Show Configurations* of *Log Files*. Resultaten zijn gegroepeerd en tonen
+configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat dezelfde adapternaam
+in meerdere configuraties apart te openen is. Pijltjestoetsen kiezen, Enter opent en Escape sluit
+en zet de focus terug.
+
+Het palet toont alleen wat de rol mag openen en indexeert alleen namen van configuraties,
+adapters en receivers. Berichten, payloads en instellingen worden niet opgevraagd.
+Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-zoekbaarheid.md).
+
 **Logging** en **Configuraties** blijven routerbestemmingen. De inhoudelijke schermen volgen in afzonderlijke issues.

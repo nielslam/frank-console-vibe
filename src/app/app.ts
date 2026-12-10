@@ -4,6 +4,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
+import { CommandPalette } from './command-palette';
+import { NAVIGATION } from './search-index';
+import { DtapChip } from './wearefrank/dtap-chip';
+import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'login' | 'signing-out';
@@ -17,20 +21,9 @@ function isStatistics(path: string): boolean {
   return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
 }
 
-const NAVIGATION = [
-  { path: '/status', title: 'Status', icon: '◷', permission: 'getAdapters' },
-  { path: '/logging', title: 'Logging', icon: '≋', permission: 'getLogDirectory' },
-  {
-    path: '/configurations',
-    title: 'Configuraties',
-    icon: '▤',
-    permission: 'getAllConfigurations',
-  },
-];
-
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, StatusChip],
+  imports: [CommandPalette, DtapChip, Icon, RouterLink, RouterLinkActive, RouterOutlet, StatusChip],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -44,8 +37,12 @@ export class App implements OnInit {
   readonly info = signal<ServerInfo | null>(null);
   readonly links = this.api.permissions;
   readonly incident = signal('');
+  readonly environment = computed(() => {
+    const server = this.info();
+    return server ? { stage: server['dtap.stage'], instance: server.instance.name } : undefined;
+  });
   readonly navigation = computed(() =>
-    NAVIGATION.filter((item) => this.links().has(item.permission)),
+    NAVIGATION.filter((item) => !item.advanced && this.links().has(item.permission)),
   );
   readonly pageTitle = computed(
     () =>
@@ -56,11 +53,19 @@ export class App implements OnInit {
       )[this.currentPath()] ??
       'Pagina niet gevonden',
   );
+  /** Zonder sessie geen rail en contextpaneel: alleen een gecentreerde kaart. */
+  readonly bare = computed(() =>
+    ['login', 'offline', 'error', 'forbidden', 'signing-out'].includes(this.state()),
+  );
   readonly allowed = computed(() => {
     if (isStatistics(this.currentPath())) return this.links().has('getAdapterStatistics');
     const item = NAVIGATION.find((candidate) => belongsTo(this.currentPath(), candidate.path));
     return !item || this.links().has(item.permission);
   });
+
+  iconFor(path: string): string {
+    return path.slice(1) || 'status';
+  }
 
   ngOnInit(): void {
     this.router.events

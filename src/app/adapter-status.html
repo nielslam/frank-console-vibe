@@ -1,4 +1,4 @@
-<header class="status-header">
+<header class="page-header status-header">
   <div>
     <h1>{{ statisticsMode() ? 'Adapterstatistieken' : 'Adapterstatus' }}</h1>
     <p>
@@ -8,34 +8,43 @@
       }
     </p>
   </div>
-  <button type="button" (click)="refreshAll()" [disabled]="refreshing()">Vernieuwen</button>
+  <button type="button" class="btn" (click)="refreshAll()" [disabled]="refreshing()">
+    <wf-icon name="refresh" [size]="16" />Vernieuwen
+  </button>
 </header>
 
 @if (statisticsMode()) {
-  <p>
+  <p class="back">
     <a routerLink="/status" [queryParams]="{ configuration: configuration(), adapter: selected() }">
       Terug naar adapterstatus
     </a>
   </p>
 }
 @if (refreshing()) {
-  <p role="status">{{ loaded() ? 'Adapterstatus vernieuwen…' : 'Adapterstatus laden…' }}</p>
+  <p class="muted" role="status">
+    {{ loaded() ? 'Adapterstatus vernieuwen…' : 'Adapterstatus laden…' }}
+  </p>
 }
 @if (error()) {
-  <p class="panel warning" role="alert">
-    {{ error() }}
+  <div class="banner banner--warn" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <strong class="banner__title">{{ error() }}</strong>
     @if (stale()) {
-      De laatst bekende gegevens worden getoond en kunnen verouderd zijn.
+      <span>De laatst bekende gegevens worden getoond en kunnen verouderd zijn.</span>
     }
-  </p>
+  </div>
 }
 @if (stale() && !error()) {
-  <p class="panel warning" role="status">
-    De status is ouder dan twee minuten. Vernieuw voor je een actie uitvoert.
-  </p>
+  <div class="banner banner--warn" role="status">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <strong class="banner__title">Verouderde status</strong>
+    <span>De status is ouder dan twee minuten. Vernieuw voor je een actie uitvoert.</span>
+  </div>
 }
 @if (notice()) {
-  <p role="status">{{ notice() }}</p>
+  <p class="banner banner--info" role="status">
+    <span class="banner__icon" aria-hidden="true">i</span><span>{{ notice() }}</span>
+  </p>
 }
 @if (loadedAt(); as timestamp) {
   <p class="timestamp">
@@ -90,22 +99,25 @@
 
 @if (loaded()) {
   @if (!statisticsMode()) {
-    <p role="status">{{ filteredAdapters().length }} adapters gevonden</p>
+    <p class="count" role="status">{{ filteredAdapters().length }} adapters gevonden</p>
   }
   @if (!visibleAdapters().length) {
-    <p class="panel">
-      {{
-        statisticsMode() ? 'Adapter niet gevonden.' : 'Geen adapters gevonden voor deze selectie.'
-      }}
-    </p>
+    <div class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
+      <p>
+        {{
+          statisticsMode() ? 'Adapter niet gevonden.' : 'Geen adapters gevonden voor deze selectie.'
+        }}
+      </p>
+    </div>
   }
   <section class="results" aria-label="Adapters">
     @for (adapter of visibleAdapters(); track adapter.configuration + '/' + adapter.name) {
-      <article class="panel adapter-card">
+      <article class="panel adapter-card" [class.open]="selectedAdapter() === adapter">
         <div class="adapter-row">
           <div>
             <h2>{{ adapter.name }}</h2>
-            <p class="timestamp">{{ adapter.configuration }}</p>
+            <p class="subtitle">{{ adapter.configuration }}</p>
           </div>
           <div class="state">
             <wf-status-chip [tone]="stateTone(adapter.state)">{{
@@ -123,18 +135,21 @@
             <div class="actions">
               <button
                 type="button"
+                class="btn toggle"
                 (click)="toggleDetails(adapter)"
                 [attr.aria-expanded]="selectedAdapter() === adapter"
               >
                 {{
                   selectedAdapter() === adapter ? 'Details sluiten' : 'Details en waarschuwingen'
                 }}
+                <wf-icon class="chevron" name="chevronDown" [size]="16" />
               </button>
               @if (permissions().has('getAdapterStatistics')) {
                 <a
                   [routerLink]="['/', adapter.configuration, 'adapter', adapter.name, 'statistics']"
                   queryParamsHandling="preserve"
-                  >Statistieken</a
+                  class="btn btn--ghost"
+                  ><wf-icon name="stats" [size]="16" />Statistieken</a
                 >
               }
             </div>
@@ -145,7 +160,7 @@
             @if (adapter.description) {
               <p>{{ adapter.description }}</p>
             }
-            <p>
+            <p class="muted">
               Verwerkt: {{ adapter.messagesProcessed ?? 'Onbekend' }} · Geconfigureerd:
               {{ adapter.configured ? 'Ja' : 'Nee' }}
             </p>
@@ -155,6 +170,7 @@
             ) {
               <button
                 type="button"
+                class="btn btn--primary"
                 [disabled]="!!activeAction() || refreshing() || stale()"
                 (click)="control(adapter, adapter.started ? 'stop' : 'start')"
               >
@@ -162,97 +178,138 @@
               </button>
             }
             <h3>Receivers</h3>
-            @for (receiver of adapter.receivers ?? []; track receiver.name) {
-              <div class="receiver">
-                <strong>{{ receiver.name }}</strong>
-                <wf-status-chip [tone]="stateTone(receiver.state)">{{
-                  stateLabel(receiver.state)
-                }}</wf-status-chip>
-                <p>
-                  {{ receiver.messages?.received ?? 0 }} ontvangen ·
-                  {{ receiver.messages?.rejected ?? 0 }} afgewezen
-                </p>
-                @if (permissions().has('updateReceiver') && adapter.started) {
-                  <div class="actions">
-                    @if (receiver.state === 'stopped' || receiver.state === 'started') {
-                      <button
-                        type="button"
-                        [disabled]="!!activeAction() || refreshing() || stale()"
-                        (click)="
-                          control(
-                            adapter,
-                            receiver.state === 'started' ? 'stop' : 'start',
-                            receiver
-                          )
-                        "
-                      >
-                        {{ receiver.state === 'started' ? 'Receiver stoppen' : 'Receiver starten' }}
-                      </button>
+            @if (adapter.receivers?.length) {
+              <div class="table-scroll">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Receiver</th>
+                      <th scope="col">Toestand</th>
+                      <th scope="col" class="num">Ontvangen</th>
+                      <th scope="col" class="num">Afgewezen</th>
+                      <th scope="col"><span class="visually-hidden">Acties</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (receiver of adapter.receivers ?? []; track receiver.name) {
+                      <tr>
+                        <th scope="row" class="mono">{{ receiver.name }}</th>
+                        <td>
+                          <wf-status-chip [tone]="stateTone(receiver.state)">{{
+                            stateLabel(receiver.state)
+                          }}</wf-status-chip>
+                        </td>
+                        <td class="num">{{ receiver.messages?.received ?? 0 }}</td>
+                        <td class="num">{{ receiver.messages?.rejected ?? 0 }}</td>
+                        <td>
+                          @if (permissions().has('updateReceiver') && adapter.started) {
+                            <div class="actions">
+                              @if (receiver.state === 'stopped' || receiver.state === 'started') {
+                                <button
+                                  type="button"
+                                  [disabled]="!!activeAction() || refreshing() || stale()"
+                                  (click)="
+                                    control(
+                                      adapter,
+                                      receiver.state === 'started' ? 'stop' : 'start',
+                                      receiver
+                                    )
+                                  "
+                                >
+                                  {{
+                                    receiver.state === 'started'
+                                      ? 'Receiver stoppen'
+                                      : 'Receiver starten'
+                                  }}
+                                </button>
+                              }
+                              @if (
+                                receiver.state === 'started' &&
+                                receiver.threadCountControllable &&
+                                receiver.threadCount !== undefined
+                              ) {
+                                <span
+                                  >Threads {{ receiver.threadCount }} /
+                                  {{ receiver.maxThreadCount ?? '—' }}</span
+                                >
+                                <button
+                                  type="button"
+                                  [disabled]="
+                                    !!activeAction() ||
+                                    refreshing() ||
+                                    stale() ||
+                                    (receiver.threadCount ?? 0) <= 1
+                                  "
+                                  (click)="control(adapter, 'decthread', receiver)"
+                                >
+                                  Minder threads
+                                </button>
+                                <button
+                                  type="button"
+                                  [disabled]="
+                                    !!activeAction() ||
+                                    refreshing() ||
+                                    stale() ||
+                                    (receiver.maxThreadCount !== undefined &&
+                                      receiver.threadCount >= receiver.maxThreadCount)
+                                  "
+                                  (click)="control(adapter, 'incthread', receiver)"
+                                >
+                                  Meer threads
+                                </button>
+                              }
+                            </div>
+                          }
+                        </td>
+                      </tr>
                     }
-                    @if (
-                      receiver.state === 'started' &&
-                      receiver.threadCountControllable &&
-                      receiver.threadCount !== undefined
-                    ) {
-                      <span
-                        >Threads {{ receiver.threadCount }} /
-                        {{ receiver.maxThreadCount ?? '—' }}</span
-                      >
-                      <button
-                        type="button"
-                        [disabled]="
-                          !!activeAction() ||
-                          refreshing() ||
-                          stale() ||
-                          (receiver.threadCount ?? 0) <= 1
-                        "
-                        (click)="control(adapter, 'decthread', receiver)"
-                      >
-                        Minder threads
-                      </button>
-                      <button
-                        type="button"
-                        [disabled]="
-                          !!activeAction() ||
-                          refreshing() ||
-                          stale() ||
-                          (receiver.maxThreadCount !== undefined &&
-                            receiver.threadCount >= receiver.maxThreadCount)
-                        "
-                        (click)="control(adapter, 'incthread', receiver)"
-                      >
-                        Meer threads
-                      </button>
-                    }
-                  </div>
-                }
+                  </tbody>
+                </table>
               </div>
-            } @empty {
-              <p>Geen receivers.</p>
+            } @else {
+              <p class="muted">Geen receivers.</p>
             }
             <h3>Waarschuwingen</h3>
-            <ul>
-              @for (message of warnings(adapter); track $index) {
-                <li>
-                  <strong>{{ message.level }}</strong> · {{ message.message }} ·
-                  <time>{{ message.date | date: 'dd-MM HH:mm:ss' }}</time>
-                </li>
-              } @empty {
-                <li>Geen waarschuwingen.</li>
-              }
-            </ul>
+            @if (warnings(adapter).length) {
+              <div class="table-scroll">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Niveau</th>
+                      <th scope="col">Tijd</th>
+                      <th scope="col">Bericht</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (message of warnings(adapter); track $index) {
+                      <tr>
+                        <td>
+                          <span class="code-chip">{{ message.level }}</span>
+                        </td>
+                        <td class="mono">
+                          <time>{{ message.date | date: 'dd-MM HH:mm:ss' }}</time>
+                        </td>
+                        <td>{{ message.message }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="muted">Geen waarschuwingen.</p>
+            }
           </section>
         }
       </article>
     }
   </section>
   @if (visibleAdapters().length < filteredAdapters().length) {
-    <button class="more" type="button" (click)="showMore()">Meer tonen</button>
+    <button class="btn more" type="button" (click)="showMore()">Meer tonen</button>
   }
 }
 
 @if (statisticsMode()) {
-  <section class="panel" aria-label="Verwerkingsstatistieken">
+  <section class="panel stats" aria-label="Verwerkingsstatistieken">
     <h2>Verwerkingsstatistieken</h2>
     @if (statisticsLoading()) {
       <p role="status">Statistieken laden…</p>
