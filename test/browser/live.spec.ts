@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { configurationZip } from './zip';
 
 const path = '/iaf/gui/';
 
@@ -46,8 +47,8 @@ test.describe('signed-in Administrator', () => {
   test('reads the real Administrator role and opens the configuration destination', async ({
     page,
   }) => {
-    await page.goto(path + '#/configurations');
-    await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
+    await page.goto(path + '#/configurations/manage');
+    await expect(page.getByRole('heading', { name: 'Configuraties', level: 1 })).toBeVisible();
     const roles = await page.request.get('/iaf/api/securityitems');
     expect(roles.ok()).toBeTruthy();
     const security = await roles.json();
@@ -234,5 +235,200 @@ test.describe('synthetic message stores as Observer', () => {
     const api = await page.request.get(errorStore);
     expect(api.ok()).toBeFalsy();
     expect(await api.text()).toMatch(/Access Denied/i);
+  });
+});
+
+/* Configuratiebeheer (#8): ParityUpload is een synthetische databaseconfiguratie. */
+const DB_CONFIG = 'ParityUpload';
+const admin = { username: 'parity-admin', password: 'local-admin-only' };
+
+test.describe('configuration management', () => {
+  test.beforeAll(async ({ playwright }, info) => {
+    // Seed: zonder databaseconfiguratie upload en laad een eerste versie (de H2-database is vluchtig).
+    const api = await playwright.request.newContext({
+      baseURL: info.project.use.baseURL,
+      httpCredentials: admin,
+    });
+    const loaded = async () =>
+      (
+        (await (await api.get('/iaf/api/server/configurations')).json()) as Array<{
+          name: string;
+          type?: string;
+          state?: string;
+        }>
+      ).find((row) => row.name === DB_CONFIG);
+    if (!(await loaded())) {
+      const upload = await api.post('/iaf/api/configurations', {
+        multipart: {
+          datasource: 'jdbc/frankconsoleissue4',
+          multiple_configs: 'false',
+          activate_config: 'true',
+          automatic_reload: 'false',
+          file: {
+            name: 'ParityUpload.zip',
+            mimeType: 'application/zip',
+            buffer: configurationZip(DB_CONFIG, '1_seed'),
+          },
+        },
+      });
+      expect(upload.ok()).toBeTruthy();
+      // Alleen deze configuratie laden; een volledige herlaadronde zou de seedjobs van MessagesDemo herhalen.
+      const reload = await api.put('/iaf/api/configurations', {
+        data: { action: 'reload', configurations: [DB_CONFIG] },
+      });
+      expect(reload.status()).toBe(202);
+      await expect.poll(async () => (await loaded())?.state, { timeout: 60_000 }).toBe('STARTED');
+    }
+    await api.dispose();
+  });
+
+  test.describe('as Administrator', () => {
+    test.use({ httpCredentials: admin });
+
+    test('uploads a new version after checks and confirmation, compares it and deletes it again', async ({
+      page,
+    }) => {
+      const version = `9_${Date.now()}`;
+      const file = {
+        name: `${DB_CONFIG}-${version}.zip`,
+        mimeType: 'application/zip',
+        buffer: configurationZip(DB_CONFIG, version, 'UploadEchoV2'),
+      };
+      await page.goto(path + '#/configurations/manage?q=parity');
+      await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
+      await page.getByRole('link', { name: 'Configuratie uploaden' }).click();
+      await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
+
+      // Bestand zonder BuildInfo: concreet geweigerd vóór verzenden.
+      await page.getByLabel('kies een bestand').setInputFiles({
+        name: 'zonder-buildinfo.zip',
+        mimeType: 'application/zip',
+        buffer: configurationZip(DB_CONFIG, 'x').subarray(0, 10),
+      });
+      await expect(page.getByRole('alert')).toContainText('geen geldig zip-archief');
+
+      await page.getByRole('checkbox', { name: /^Startversie/ }).uncheck();
+      await page.getByLabel('kies een bestand').setInputFiles(file);
+      await expect(page.getByText(`${DB_CONFIG} ${version}`)).toBeVisible();
+      await page.getByRole('button', { name: 'Controleren en uploaden' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Configuratie uploaden?' });
+      await expect(dialog).toContainText('De huidige startversie blijft ongewijzigd');
+      const sent = page.waitForResponse(
+        (r) => r.url().endsWith('/iaf/api/configurations') && r.request().method() === 'POST',
+      );
+      await dialog.getByRole('button', { name: 'Uploaden' }).click();
+      expect((await sent).status()).toBe(200);
+      await expect(page.getByRole('heading', { name: 'Configuratie opgeslagen' })).toBeVisible();
+
+      // Hetzelfde bestand opnieuw: de bestaande versie wordt als conflict herkend.
+      await page.getByRole('button', { name: 'Nog een bestand uploaden' }).click();
+      await page.getByRole('checkbox', { name: /^Startversie/ }).uncheck();
+      await page.getByLabel('kies een bestand').setInputFiles(file);
+      await expect(page.getByText('Versie bestaat al')).toBeVisible();
+      await page.getByRole('button', { name: 'Controleren en uploaden' }).click();
+      await expect(page.getByRole('alert')).toContainText(
+        `Versie ${version} van ${DB_CONFIG} bestaat al`,
+      );
+
+      // Versies: vinden, vergelijken met de draaiende versie, en verwijderen na bevestiging.
+      await page.goto(path + `#/configurations/manage/${DB_CONFIG}?q=${version}`);
+      await expect(page.getByRole('row')).toHaveCount(2);
+      await page.getByRole('button', { name: `Acties voor versie ${version}` }).click();
+      await page.getByRole('menuitem', { name: 'Vergelijken met draaiende versie' }).click();
+      await expect(page).toHaveURL(new RegExp(`compare=.+,${version}`));
+      await expect(
+        page.locator('.diff__line--add').filter({ hasText: 'UploadEchoV2' }).first(),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: `Acties voor versie ${version}` }).click();
+      await page.getByRole('menuitem', { name: 'Versie verwijderen' }).click();
+      const remove = page.getByRole('dialog', { name: 'Versie verwijderen?' });
+      await expect(remove).toContainText(version);
+      const deleted = page.waitForResponse((r) => r.request().method() === 'DELETE');
+      await remove.getByRole('button', { name: 'Verwijderen' }).click();
+      expect((await deleted).ok()).toBeTruthy();
+      await expect
+        .poll(async () =>
+          (
+            (await (
+              await page.request.get(`/iaf/api/configurations/${DB_CONFIG}/versions`)
+            ).json()) as Array<{
+              version: string;
+            }>
+          ).some((row) => row.version === version),
+        )
+        .toBe(false);
+    });
+
+    test('reloads one configuration only after confirmation', async ({ page }) => {
+      await page.goto(path + '#/configurations/manage');
+      await page.getByRole('button', { name: 'Acties voor PaymentsDemo' }).click();
+      await page.getByRole('menuitem', { name: 'Herladen' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Configuratie herladen?' });
+      await expect(dialog).toContainText('PaymentsDemo');
+      const sent = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/iaf/api/configurations/PaymentsDemo') &&
+          r.request().method() === 'PUT',
+      );
+      await dialog.getByRole('button', { name: 'Herladen' }).click();
+      expect((await sent).status()).toBe(202);
+      await expect(page.getByText(/herladen van “PaymentsDemo” geaccepteerd/)).toBeVisible();
+      const state = async () =>
+        (
+          (await (await page.request.get('/iaf/api/server/configurations')).json()) as Array<{
+            name: string;
+            state: string;
+          }>
+        ).find((row) => row.name === 'PaymentsDemo')?.state;
+      await expect.poll(state, { timeout: 30_000 }).toBe('STARTED');
+    });
+  });
+
+  test.describe('as Observer', () => {
+    test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+    test('reads configurations, versions and XML, but upload and version changes are refused', async ({
+      page,
+    }) => {
+      await page.goto(path + '#/configurations/manage');
+      await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Configuratie uploaden' })).toHaveCount(0);
+      await page.getByRole('link', { name: DB_CONFIG }).click();
+      await expect(page.getByRole('heading', { name: `Versies van ${DB_CONFIG}` })).toBeVisible();
+      await page
+        .getByRole('button', { name: /^Acties voor versie / })
+        .first()
+        .click();
+      await expect(page.getByRole('menuitem', { name: /Versie verwijderen/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      await page.keyboard.press('Escape');
+
+      await page.goto(path + '#/configurations?name=PaymentsDemo&adapter=PaymentEcho');
+      await expect(page.getByText(/gemarkeerd op regel \d+/)).toBeVisible();
+
+      await page.goto(path + '#/configurations/upload');
+      await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+      const upload = await page.request.post('/iaf/api/configurations', {
+        multipart: {
+          datasource: '',
+          multiple_configs: 'false',
+          activate_config: 'false',
+          automatic_reload: 'false',
+          file: { name: 'x.zip', mimeType: 'application/zip', buffer: configurationZip('X', '1') },
+        },
+      });
+      expect(upload.ok()).toBeFalsy();
+      expect(await upload.text()).toMatch(/Access Denied/i);
+      const versions = (await (
+        await page.request.get(`/iaf/api/configurations/${DB_CONFIG}/versions`)
+      ).json()) as Array<{ version: string }>;
+      const remove = await page.request.delete(
+        `/iaf/api/configurations/${DB_CONFIG}/versions/${encodeURIComponent(versions[0].version)}`,
+      );
+      expect(remove.ok()).toBeFalsy();
+    });
   });
 });

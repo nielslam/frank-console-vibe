@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
@@ -21,6 +21,18 @@ function isStatistics(path: string): boolean {
   return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
 }
 
+/** Meest specifieke bestemming: `/configurations/upload` wint van `/configurations`. */
+export function destinationFor(path: string) {
+  return NAVIGATION.filter((item) => belongsTo(path, item.path)).sort(
+    (a, b) => b.path.length - a.path.length,
+  )[0];
+}
+
+/** Versies van één configuratie: contextscherm onder Configuraties met eigen leesrecht. */
+export function isVersions(path: string): boolean {
+  return /^\/configurations\/manage\/[^/]+$/.test(path);
+}
+
 const STORAGE_TITLES: Record<string, string> = { list: 'Berichtopslag', message: 'Bericht' };
 
 /** Berichtopslag: 'list' voor de lijst (en het kale ouderpad), 'message' voor één bericht. */
@@ -34,7 +46,7 @@ export function storageRoute(path: string): 'list' | 'message' | null {
 
 @Component({
   selector: 'app-root',
-  imports: [CommandPalette, DtapChip, Icon, RouterLink, RouterLinkActive, RouterOutlet, StatusChip],
+  imports: [CommandPalette, DtapChip, Icon, RouterLink, RouterOutlet, StatusChip],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -59,7 +71,8 @@ export class App implements OnInit {
     () =>
       (isStatistics(this.currentPath()) ? 'Adapterstatistieken' : undefined) ??
       STORAGE_TITLES[storageRoute(this.currentPath()) ?? ''] ??
-      NAVIGATION.find((item) => belongsTo(this.currentPath(), item.path))?.title ??
+      (isVersions(this.currentPath()) ? 'Configuratieversies' : undefined) ??
+      destinationFor(this.currentPath())?.title ??
       (
         { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
       )[this.currentPath()] ??
@@ -78,12 +91,19 @@ export class App implements OnInit {
         this.links().has('browseMessages') &&
         this.links().has(storage === 'list' ? 'browseMessage' : 'downloadMessage')
       );
-    const item = NAVIGATION.find((candidate) => belongsTo(this.currentPath(), candidate.path));
+    // Server staat versies lezen toe voor alle rollen; mutaties toetsen hun eigen recht in het scherm.
+    if (isVersions(this.currentPath())) return this.links().has('getConfigurationDetailsByName');
+    const item = destinationFor(this.currentPath());
     return !item || this.links().has(item.permission);
   });
 
+  /** Zijbalkitem blijft actief op alle schermen van dezelfde sectie, zoals upload en versies onder Configuraties. */
+  inSection(path: string): boolean {
+    return this.currentPath().split('/')[1] === path.split('/')[1];
+  }
+
   iconFor(path: string): string {
-    return path.slice(1) || 'status';
+    return path.split('/')[1] || 'status';
   }
 
   ngOnInit(): void {

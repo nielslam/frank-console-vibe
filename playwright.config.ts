@@ -6,7 +6,9 @@ const url = live ? `http://127.0.0.1:${livePort}` : 'http://127.0.0.1:4200';
 
 export default defineConfig({
   testDir: './test/browser',
-  testMatch: live ? '**/live.spec.ts' : ['**/shell.spec.ts', '**/messages.spec.ts'],
+  testMatch: live
+    ? '**/live.spec.ts'
+    : ['**/shell.spec.ts', '**/messages.spec.ts', '**/configurations.spec.ts'],
   use: {
     baseURL: url,
     browserName: 'chromium',

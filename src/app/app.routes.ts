@@ -1,6 +1,10 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
 import { AdapterStatus } from './adapter-status';
+import { ConfigurationUpload } from './configuration-upload';
+import { ConfigurationVersions } from './configuration-versions';
+import { ConfigurationXml } from './configuration-xml';
+import { ConfigurationsManage } from './configurations-manage';
 import { MessageDetail } from './message-detail';
 import { MessageStoreList } from './message-store-list';
 import { Icon } from './wearefrank/icon';
@@ -65,14 +69,22 @@ export const routes: Routes = [
       description: 'Deze appshell bereidt de logbestemming voor.',
     },
   },
+  // Configuratiebeheer met de hashpaden van de bestaande console (Show/Manage/Upload Configurations).
+  { path: 'configurations', component: ConfigurationXml, data: { title: 'Configuratie-XML' } },
   {
-    path: 'configurations',
-    component: ConsolePage,
-    data: {
-      title: 'Configuraties',
-      subtitle: 'Configuratiebestemming',
-      description: 'Deze appshell bereidt de configuratiebestemming voor.',
-    },
+    path: 'configurations/manage',
+    component: ConfigurationsManage,
+    data: { title: 'Configuraties' },
+  },
+  {
+    path: 'configurations/manage/:name',
+    component: ConfigurationVersions,
+    data: { title: 'Configuratieversies' },
+  },
+  {
+    path: 'configurations/upload',
+    component: ConfigurationUpload,
+    data: { title: 'Configuratie uploaden' },
   },
   {
     path: 'logging/:directory',
@@ -90,15 +102,6 @@ export const routes: Routes = [
       title: 'Logging',
       subtitle: 'Logbestand',
       description: 'Deze appshell bewaart de bestaande directe link naar een logbestand.',
-    },
-  },
-  {
-    path: 'configurations/manage/:name',
-    component: ConsolePage,
-    data: {
-      title: 'Configuraties',
-      subtitle: 'Configuratiebeheer',
-      description: 'Deze appshell bewaart de bestaande directe link naar een configuratie.',
     },
   },
   { path: 'login', component: SessionRoute },

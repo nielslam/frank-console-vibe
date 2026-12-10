@@ -17,6 +17,17 @@ const PATHS: Record<string, string> = {
   warn: 'M12 4 2.5 20h19zM12 10v4M12 17h.01',
   stats: 'M5 20V10M12 20V4M19 20v-7',
   empty: 'M4 13h4l2 3h4l2-3h4M6 5h12l2 8v6H4v-6z',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  download: 'M12 4v12M7 11l5 5 5-5M4 16v4h16v-4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  history: 'M4 12a8 8 0 1 0 2.3-5.7L4 8M4 4v4h4M12 8v4l3 2',
+  star: 'M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  compare: 'M8 4v16M16 4v16M4 8h4M16 16h4M4 16h4M16 8h4',
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+  check: 'M5 12l5 5 9-10',
+  play: 'M7 5v14l11-7z',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4',
 };
 
 @Component({

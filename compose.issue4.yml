@@ -10,6 +10,7 @@ services:
       instance.name: FrankConsoleIssue4
       dtap.stage: LOC
       configurations.directory.autoLoad: "true"
+      configurations.database.autoLoad: "true"
       application.security.http.authentication: "true"
       application.security.console.authentication.type: YML
       application.security.console.authentication.file: parity-users.yml

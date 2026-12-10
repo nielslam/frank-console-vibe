@@ -16,7 +16,12 @@ describe('search index', () => {
   it('finds a page by its old console name', () => {
     const [result] = search(buildIndex(source), 'adapter status');
     expect(result).toMatchObject({ title: 'Status', url: '/status', matched: 'Adapter Status' });
-    expect(search(buildIndex(source), 'show configuration')[0].url).toBe('/configurations');
+    const xml = buildIndex({ ...source, permissions: new Set([...all, 'getConfigurationXML']) });
+    expect(search(xml, 'show configuration')[0]).toMatchObject({
+      url: '/configurations',
+      group: 'Geavanceerd',
+    });
+    expect(search(buildIndex(source), 'manage configurations')[0].url).toBe('/configurations/manage');
     expect(search(buildIndex(source), 'log files')[0].title).toBe('Logging');
   });
 
@@ -101,5 +106,27 @@ describe('search index', () => {
     expect(search(buildIndex(stores), 'error store')).toEqual([]);
     const listOnly = buildIndex({ ...stores, permissions: new Set([...all, 'browseMessages']) });
     expect(search(listOnly, 'error store')).toEqual([]);
+  });
+
+  it('finds upload under Geavanceerd and database versions only with their own permissions', () => {
+    const configurations = [
+      { name: 'ParityDB', type: 'DatabaseClassLoader' },
+      { name: 'ParityDir', type: 'DirectoryClassLoader' },
+    ];
+    const admin = buildIndex({
+      ...source,
+      configurations,
+      permissions: new Set([...all, 'uploadConfiguration', 'getConfigurationDetailsByName']),
+    });
+    expect(search(admin, 'upload config')[0]).toMatchObject({
+      title: 'Configuratie uploaden',
+      group: 'Geavanceerd',
+      url: '/configurations/upload',
+    });
+    const versions = search(admin, 'version history').filter((r) => r.id.startsWith('versions:'));
+    expect(versions.map((r) => r.url)).toEqual(['/configurations/manage/ParityDB']);
+    const observer = buildIndex({ ...source, configurations });
+    expect(search(observer, 'upload config')).toEqual([]);
+    expect(search(observer, 'paritydb').some((r) => r.id.startsWith('versions:'))).toBe(false);
   });
 });

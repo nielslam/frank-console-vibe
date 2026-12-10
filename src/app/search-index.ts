@@ -32,11 +32,43 @@ export const NAVIGATION: Destination[] = [
     synonyms: ['Log Files', 'Logbestanden', 'Logs'],
   },
   {
-    path: '/configurations',
+    path: '/configurations/manage',
     title: 'Configuraties',
     icon: '▤',
     permission: 'getAllConfigurations',
-    synonyms: ['Configurations', 'Show Configurations', 'Show configuration', 'Configuratie-XML'],
+    synonyms: [
+      'Configurations',
+      'Manage Configurations',
+      'Configuratiebeheer',
+      'Configuratieoverzicht',
+      'Versies',
+      'Version History',
+      'Download Active Configs',
+      'Full Reload',
+      'Herladen',
+    ],
+  },
+  {
+    path: '/configurations',
+    title: 'Configuratie-XML',
+    icon: '▤',
+    permission: 'getConfigurationXML',
+    advanced: true,
+    synonyms: [
+      'Show Configurations',
+      'Show configuration',
+      'Configuratiebron',
+      'XML',
+      'Loaded configuration',
+    ],
+  },
+  {
+    path: '/configurations/upload',
+    title: 'Configuratie uploaden',
+    icon: '▤',
+    permission: 'uploadConfiguration',
+    advanced: true,
+    synonyms: ['Upload Config', 'Upload Configuration', 'Uploaden', 'Nieuwe versie'],
   },
 ];
 
@@ -44,7 +76,8 @@ export const NAVIGATION: Destination[] = [
 export interface SearchSource {
   permissions: ReadonlySet<string>;
   environment?: { stage: string; instance: string };
-  configurations?: ReadonlyArray<{ name: string }>;
+  /** `type` alleen om databaseconfiguraties (met versies) te herkennen. */
+  configurations?: ReadonlyArray<{ name: string; type?: string }>;
   adapters?: ReadonlyArray<{
     configuration: string;
     name: string;
@@ -114,6 +147,25 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       terms: [item.title, ...item.synonyms],
     }),
   );
+  // Versiebeheer bestaat alleen voor databaseconfiguraties en volgt het eigen leesrecht.
+  if (allowed('getConfigurationDetailsByName'))
+    for (const configuration of source.configurations ?? []) {
+      if (configuration.type !== 'DatabaseClassLoader') continue;
+      entries.push({
+        id: 'versions:' + configuration.name,
+        group: 'Configuraties',
+        title: `Versies · ${configuration.name}`,
+        context: environment ? `Configuratieversies · ${environment}` : 'Configuratieversies',
+        url: '/configurations/manage/' + encodeURIComponent(configuration.name),
+        icon: '▤',
+        terms: [
+          `Versies · ${configuration.name}`,
+          configuration.name,
+          'Version History',
+          'Manage Configurations',
+        ],
+      });
+    }
   // Objecten komen uit adapterstatus en volgen daarom hetzelfde recht.
   if (!allowed('getAdapters')) return entries;
   for (const configuration of source.configurations ?? []) {

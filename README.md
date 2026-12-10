@@ -51,11 +51,17 @@ Open bij een adapter op **Status** de details en kies bij een receiver *Foutopsl
 `/iaf/gui/#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error`.
 Filters, pagina en sortering staan in de URL. Opnieuw verwerken, verwijderen en verplaatsen vragen altijd eerst een bevestiging met bron, berichten en gevolgen. De configuratie `MessagesDemo` zet bij het opstarten synthetische orders en facturen klaar (waaronder een grote en een ongeldige factuur); gebruik `parity-dataadmin` / `local-dataadmin-only` om ze als DataAdmin te bekijken. Een herstart van de container vult de in-memory opslag opnieuw.
 
+## Configuraties
+
+**Configuraties** in de zijbalk toont alle geladen configuraties met status, bron en versie; zoeken staat in de URL (`?q=`). Elke rij heeft een actiemenu met *Versies beheren*, *XML bekijken*, *Adapters bekijken* en *Herladen*; *Meer acties* bevat het downloaden van actieve configuraties, de configuratie-XML en *Alle configuraties herladen*. Acties die de rol niet mag, blijven zichtbaar met de reden. Databaseconfiguraties openen `#/configurations/manage/<naam>` met startversie, draaiende versie, Auto Reload en een vergelijking tussen twee versies (`?compare=a,b`). **Configuratie uploaden** controleert type, zip-inhoud, `BuildInfo.properties` en een bestaande versie vóór verzenden. Elke mutatie vraagt eerst een bevestiging met doel en gevolg. De oude paden `#/configurations?name=…&adapter=…&loaded=false`, `#/configurations/manage` en `#/configurations/upload` blijven werken.
+
+De Compose-fixture zet `configurations.database.autoLoad=true`; de live test uploadt zo nodig de synthetische databaseconfiguratie `ParityUpload` en laadt alleen die. Zie de [bevindingen bij de baseline](docs/console-parity.md#bevindingen-configuratiebeheer-8-live-1030).
+
 ## Zoeken
 
 Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoeken** in de kopbalk. Het commandopalet vindt
 pagina's, configuraties en adapters, ook onder namen uit de bestaande console zoals
-*Adapter Status*, *Show Configurations* of *Log Files*. Resultaten zijn gegroepeerd en tonen
+*Adapter Status*, *Show Configurations*, *Manage Configurations*, *Upload Config* of *Log Files*. Resultaten zijn gegroepeerd en tonen
 configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat dezelfde adapternaam
 in meerdere configuraties apart te openen is. Pijltjestoetsen kiezen, Enter opent en Escape sluit
 en zet de focus terug.
@@ -64,4 +70,4 @@ Het palet toont alleen wat de rol mag openen en indexeert alleen namen van confi
 adapters en receivers. Berichten, payloads en instellingen worden niet opgevraagd.
 Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-zoekbaarheid.md).
 
-**Logging** en **Configuraties** blijven routerbestemmingen. De inhoudelijke schermen volgen in afzonderlijke issues.
+**Logging** blijft een routerbestemming; het inhoudelijke scherm volgt in een afzonderlijk issue.

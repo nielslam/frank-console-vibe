@@ -51,7 +51,11 @@
           </div>
           <nav class="nav-list" aria-label="Werkruimte">
             @for (item of navigation(); track item.path) {
-              <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+              <a
+                [routerLink]="item.path"
+                [class.active]="inSection(item.path)"
+                [attr.aria-current]="inSection(item.path) ? 'page' : null"
+              >
                 <wf-icon [name]="iconFor(item.path)" [size]="18" />{{ item.title }}
               </a>
             }

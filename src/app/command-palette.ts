@@ -48,7 +48,10 @@ export class CommandPalette {
   private readonly objects = signal<Pick<SearchSource, 'configurations' | 'adapters'>>({});
   /** Koppelt de glyph uit de zoekindex aan het outline-iconenset van de navigatie. */
   protected iconName(glyph: string): string {
-    return ({ '◷': 'status', '≋': 'logging', '▤': 'configurations' } as Record<string, string>)[glyph] ?? 'grid';
+    return (
+      ({ '◷': 'status', '≋': 'logging', '▤': 'configurations' } as Record<string, string>)[glyph] ??
+      'grid'
+    );
   }
 
   readonly shortcutLabel = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
@@ -154,7 +157,7 @@ export class CommandPalette {
     this.loading.set(true);
     this.failed.set(false);
     this.request = forkJoin({
-      configurations: this.http.get<Array<{ name: string }>>(
+      configurations: this.http.get<Array<{ name: string; type?: string }>>(
         this.api.apiRoot + 'server/configurations',
       ),
       // Alleen receivers: berichten en payloads worden niet opgevraagd.
@@ -167,7 +170,7 @@ export class CommandPalette {
         next: ({ configurations, adapters }) => {
           // Neem alleen namen over, zodat overige velden nooit in de index belanden.
           this.objects.set({
-            configurations: configurations.map(({ name }) => ({ name })),
+            configurations: configurations.map(({ name, type }) => ({ name, type })),
             adapters: Object.values(adapters).map((adapter) => ({
               configuration: adapter.configuration,
               name: adapter.name,

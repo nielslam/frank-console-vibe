@@ -1,0 +1,161 @@
+<header class="page-header">
+  <div>
+    <h1>Configuraties</h1>
+    <p>
+      Overzicht van alle geladen configuraties. Versies bestaan voor configuraties uit de database
+      @if (rows()) {
+        ({{ databaseCount() }} van {{ rows()!.length }}).
+      }
+    </p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+      <wf-icon name="refresh" [size]="16" />Vernieuwen
+    </button>
+    <wf-action-menu
+      label="Meer acties"
+      ariaLabel="Meer configuratieacties"
+      [items]="pageActions()"
+      (selected)="onPageAction($event)"
+    />
+    @if (can('uploadConfiguration')) {
+      <a class="btn btn--primary" routerLink="/configurations/upload">
+        <wf-icon name="upload" [size]="16" />Configuratie uploaden
+      </a>
+    }
+  </div>
+</header>
+
+@if (notice(); as note) {
+  <div
+    class="banner banner--{{ note.tone }}"
+    [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
+  >
+    <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
+    <span>{{ note.text }}</span>
+  </div>
+}
+@if (busy()) {
+  <p class="muted" role="status">Herladen van {{ busy() }} loopt…</p>
+}
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>{{ error() }}</span>
+  </div>
+}
+
+@if (rows(); as all) {
+  @if (!all.length) {
+    <section class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
+      <h2>Nog geen configuraties</h2>
+      <p>Deze instantie heeft geen geladen configuratie. Upload een .zip of .jar om te beginnen.</p>
+      @if (can('uploadConfiguration')) {
+        <div class="actions">
+          <a class="btn btn--primary" routerLink="/configurations/upload">
+            <wf-icon name="upload" [size]="16" />Configuratie uploaden
+          </a>
+        </div>
+      }
+    </section>
+  } @else {
+    <div class="toolbar config-toolbar">
+      <label class="visually-hidden" for="config-search">Zoek configuratie</label>
+      <input
+        id="config-search"
+        type="search"
+        placeholder="Zoek op naam, versie, bron, bestand of gebruiker"
+        autocomplete="off"
+        [value]="query()"
+        (input)="search($any($event.target).value)"
+      />
+      <span class="muted" aria-live="polite">{{ visible().length }} van {{ all.length }}</span>
+    </div>
+
+    @if (!visible().length) {
+      <section class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
+        <h2>Geen configuratie gevonden</h2>
+        <p>Niets komt overeen met “{{ query() }}”.</p>
+        <div class="actions">
+          <button type="button" class="btn" (click)="search('')">Zoekterm wissen</button>
+        </div>
+      </section>
+    } @else {
+      <div class="table-scroll">
+        <table class="table config-table">
+          <caption class="visually-hidden">
+            Configuraties met status, bron en versie
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Naam</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="col-optional">Bron</th>
+              <th scope="col" class="col-optional">Versie</th>
+              <th scope="col" class="col-optional">Bestand</th>
+              <th scope="col" class="col-optional">Geüpload</th>
+              <th scope="col"><span class="visually-hidden">Acties</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visible(); track row.name) {
+              <tr [class.row--error]="row.exception">
+                <th scope="row">
+                  @if (hasVersions(row) && can('getConfigurationDetailsByName')) {
+                    <a [routerLink]="['/configurations/manage', row.name]">{{ row.name }}</a>
+                  } @else {
+                    {{ row.name }}
+                  }
+                  @if (row.exception) {
+                    <span class="row-exception">{{ truncate(row.exception, 300) }}</span>
+                  }
+                </th>
+                <td>
+                  <wf-status-chip [tone]="stateChip(row).tone">{{
+                    stateChip(row).label
+                  }}</wf-status-chip>
+                </td>
+                <td class="col-optional">
+                  <span class="code-chip">{{ loaderLabel(row.type) }}</span>
+                  @if (row.parent) {
+                    <span class="muted"> · erft van {{ row.parent }}</span>
+                  }
+                </td>
+                <td class="mono col-optional">{{ row.version || '–' }}</td>
+                <td class="mono col-optional">{{ row.filename || '–' }}</td>
+                <td class="col-optional">
+                  @if (row.created) {
+                    <span class="mono">{{ row.created.slice(0, 16) }}</span>
+                    @if (row.user) {
+                      <span class="muted"> · {{ row.user }}</span>
+                    }
+                  } @else {
+                    –
+                  }
+                </td>
+                <td class="cell-actions">
+                  <wf-action-menu
+                    [ariaLabel]="'Acties voor ' + row.name"
+                    [items]="rowActions(row)"
+                    (selected)="onRowAction(row, $event)"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 12rem" aria-label="Configuraties laden" role="status"></div>
+}
+
+<app-confirm-dialog
+  [confirmation]="dialog()"
+  (confirmed)="confirm()"
+  (cancelled)="pending.set(null)"
+/>

@@ -267,9 +267,9 @@ test('task: find configurations by the old name via keyboard and via the sidebar
   const trigger = page.getByRole('button', { name: /Zoeken/ });
   await trigger.focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.type('Show configuration');
+  await page.keyboard.type('Manage Configurations');
   const option = page.getByRole('option', { name: /Configuraties/ });
-  await expect(option).toContainText('ook bekend als “Show configuration”');
+  await expect(option).toContainText('ook bekend als “Manage Configurations”');
   await expect(option).toContainText('FrankTest · ACC');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -278,12 +278,13 @@ test('task: find configurations by the old name via keyboard and via the sidebar
   await expect(
     page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' }),
   ).toBeFocused();
-  await page.keyboard.type('Show configuration');
+  await page.keyboard.type('Manage Configurations');
   await expect(
     page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option').first(),
   ).toContainText('Configuraties');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/configurations\/manage$/);
   await page.getByRole('link', { name: 'Status' }).click();
   await page.getByRole('link', { name: 'Configuraties' }).click();
   await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
