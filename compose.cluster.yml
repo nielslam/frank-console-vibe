@@ -3,7 +3,7 @@
 # draaien zonder eigen console-toegang naar buiten; alleen de console is bereikbaar.
 #
 #   docker compose -p frank-cluster -f compose.cluster.yml up -d
-#   open http://127.0.0.1:18090/  (admin / local-only)
+#   open http://127.0.0.1:18090/  (admin / admin)
 name: frank-cluster
 services:
   console:
@@ -14,7 +14,7 @@ services:
       management.gateway.outbound.class: org.frankframework.management.gateway.HazelcastOutboundGateway
       application.security.console.authentication.type: IN_MEMORY
       application.security.console.authentication.username: admin
-      application.security.console.authentication.password: local-only
+      application.security.console.authentication.password: admin
     depends_on:
       - frank
     networks: [bus]
