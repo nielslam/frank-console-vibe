@@ -110,6 +110,8 @@ test('grouped menu: Testing, Troubleshooting and Management are one click away, 
     'Overview',
     'Testing',
     'Troubleshooting',
+    // Console Settings staat voor iedere rol onder Management.
+    'Management',
     'Other',
   ]);
   await expect(menu.getByRole('region', { name: 'Testing' }).getByRole('link')).toHaveText([
@@ -290,4 +292,51 @@ test.describe('390px', () => {
       .click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
+});
+
+test.describe('Simple view (default without saved settings)', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('Adapter Status is calmer: no charts or shortcut row, tools in a menu, tasks in details', async ({
+    page,
+  }) => {
+    await mockApi(page);
+    await page.goto(path + '#/status');
+    await expect(page.locator('html')).toHaveAttribute('data-view', 'simple');
+    const overview = page.getByRole('region', { name: 'Summary' });
+    await expect(overview.getByText('Messages processed')).toBeVisible();
+    await expect(overview.getByRole('figure', { name: 'Adapter states' })).toHaveCount(0);
+    // Er is iets mis, dus de lijst Needs attention staat er wel.
+    await expect(overview.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Shortcuts to tools' })).toHaveCount(0);
+    await expect(page.getByText(/Error messages:/)).toHaveCount(0);
+    // Tools staan in het menu.
+    await page.getByRole('button', { name: 'Tools for Adapter Status' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Test a PipeLine' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    // Secundaire taken zitten in de details, niet op elke kaart.
+    const echo = page.getByRole('article', { name: 'Echo' });
+    await expect(echo.getByRole('link', { name: 'Test Echo' })).toHaveCount(0);
+    await echo.getByRole('button', { name: 'Details and warnings' }).click();
+    await expect(echo.getByRole('link', { name: 'Test Echo' })).toBeVisible();
+  });
+
+  test('Statistics hides the chart in Simple', async ({ page }) => {
+    await mockApi(page);
+    await page.goto(path + '#/statistics');
+    await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
+    await expect(page.getByRole('figure', { name: /Most errors per adapter/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'All adapters' })).toBeVisible();
+  });
+});
+
+test('Advanced keeps charts, counts and every task on the card', async ({ page }) => {
+  await mockApi(page);
+  await page.goto(path + '#/status');
+  await expect(page.locator('html')).toHaveAttribute('data-view', 'advanced');
+  const overview = page.getByRole('region', { name: 'Summary' });
+  await expect(overview.getByRole('figure', { name: 'Adapter states' })).toBeVisible();
+  await expect(page.getByText(/Error messages:/).first()).toBeVisible();
+  await page.goto(path + '#/statistics');
+  await expect(page.getByRole('figure', { name: /Most errors per adapter/ })).toBeVisible();
 });

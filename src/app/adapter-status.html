@@ -1,20 +1,37 @@
-<header class="page-header status-header">
-  <div>
-    <h1>{{ statisticsMode() ? 'Adapter Statistics' : 'Adapter Status' }}</h1>
-    <p>
-      {{ configuration() || 'All configurations' }}
+<wf-page-header
+  [heading]="statisticsMode() ? 'Adapter Statistics' : 'Adapter Status'"
+  [actions]="statisticsMode() ? [] : menu()"
+  actionsLabel="Tools"
+  (action)="runAction($event)"
+>
+  <span context class="status-context">
+    <span>{{ configuration() || 'All configurations' }}</span>
+    @if (aggregated()) {
+      · All instances
+    }
+    @if (selected()) {
+      · <code>{{ selected() }}</code>
+    }
+    @if (loadedAt(); as timestamp) {
+      ·
+      <span class="timestamp"
+        >Last fetched at <time>{{ timestamp | date: 'HH:mm:ss' }}</time></span
+      >
       @if (aggregated()) {
-        · All instances
+        · {{ responding().length }} of {{ snapshots().length }} instances answered
       }
-      @if (selected()) {
-        · <code>{{ selected() }}</code>
-      }
-    </p>
-  </div>
-  <button type="button" class="btn" (click)="refreshAll()" [disabled]="refreshing()">
+    }
+  </span>
+  <button
+    primary
+    type="button"
+    class="btn btn--primary"
+    (click)="refreshAll()"
+    [disabled]="refreshing()"
+  >
     <wf-icon name="refresh" [size]="16" />Refresh
   </button>
-</header>
+</wf-page-header>
 
 @if (statisticsMode()) {
   <p class="back">
@@ -49,14 +66,6 @@
     <span class="banner__icon" aria-hidden="true">i</span><span>{{ notice() }}</span>
   </p>
 }
-@if (loadedAt(); as timestamp) {
-  <p class="timestamp">
-    Last fetched at <time>{{ timestamp | date: 'HH:mm:ss' }}</time>
-    @if (aggregated()) {
-      · {{ responding().length }} of {{ snapshots().length }} instances answered
-    }
-  </p>
-}
 @if (aggregated() && missingInstances()) {
   <div class="banner banner--warn" role="status" data-testid="partial-banner">
     <span class="banner__icon" aria-hidden="true">▲</span>
@@ -68,7 +77,7 @@
   </div>
 }
 
-<ng-template #tasks let-adapter>
+<ng-template #tasks let-adapter let-all="all">
   <div class="tasks" role="group" [attr.aria-label]="'Tasks for ' + adapter.name">
     @if (adapter.errorStoreMessageCount && canBrowse()) {
       @if (errorStore(adapter); as link) {
@@ -82,36 +91,41 @@
         >
       }
     }
-    @if (permissions().has('getAdapterStatistics')) {
-      <a [routerLink]="statisticsLink(adapter)" class="btn btn--ghost task"
-        ><wf-icon name="stats" [size]="16" />Statistics<span class="visually-hidden">
-          of {{ adapter.name }}</span
-        ></a
-      >
-    }
-    @if (permissions().has('testPipeLine')) {
-      <a routerLink="/test-pipeline" [queryParams]="testQuery(adapter)" class="btn btn--ghost task"
-        ><wf-icon name="testing" [size]="16" />Test<span class="visually-hidden">
-          {{ adapter.name }}</span
-        ></a
-      >
-    }
-    @if (permissions().has('getLogDirectory')) {
-      <a routerLink="/logging" [queryParams]="memberQuery(adapter)" class="btn btn--ghost task"
-        ><wf-icon name="logging" [size]="16" />Logs<span class="visually-hidden">
-          for {{ adapter.name }}</span
-        ></a
-      >
-    }
-    @if (permissions().has('getServiceListeners')) {
-      <a
-        routerLink="/testing/ladybug"
-        [queryParams]="memberQuery(adapter)"
-        class="btn btn--ghost task"
-        ><wf-icon name="search" [size]="16" />Ladybug<span class="visually-hidden">
-          for {{ adapter.name }}</span
-        ></a
-      >
+    @if (all) {
+      @if (permissions().has('getAdapterStatistics')) {
+        <a [routerLink]="statisticsLink(adapter)" class="btn btn--ghost task"
+          ><wf-icon name="stats" [size]="16" />Statistics<span class="visually-hidden">
+            of {{ adapter.name }}</span
+          ></a
+        >
+      }
+      @if (permissions().has('testPipeLine')) {
+        <a
+          routerLink="/test-pipeline"
+          [queryParams]="testQuery(adapter)"
+          class="btn btn--ghost task"
+          ><wf-icon name="testing" [size]="16" />Test<span class="visually-hidden">
+            {{ adapter.name }}</span
+          ></a
+        >
+      }
+      @if (permissions().has('getLogDirectory')) {
+        <a routerLink="/logging" [queryParams]="memberQuery(adapter)" class="btn btn--ghost task"
+          ><wf-icon name="logging" [size]="16" />Logs<span class="visually-hidden">
+            for {{ adapter.name }}</span
+          ></a
+        >
+      }
+      @if (permissions().has('getServiceListeners')) {
+        <a
+          routerLink="/testing/ladybug"
+          [queryParams]="memberQuery(adapter)"
+          class="btn btn--ghost task"
+          ><wf-icon name="search" [size]="16" />Ladybug<span class="visually-hidden">
+            for {{ adapter.name }}</span
+          ></a
+        >
+      }
     }
   </div>
 </ng-template>
@@ -152,8 +166,8 @@
         [link]="permissions().has('getIbisStoreSummary') ? '/ibisstore-summary' : null"
       />
     </div>
-    <div class="overview-grid">
-      <div class="panel overview-panel">
+    <div class="overview-grid" [class.overview-grid--single]="view.simple()">
+      <div *wfAdvancedOnly class="panel overview-panel">
         <wf-stacked-bar
           caption="Adapter states"
           [note]="
@@ -166,49 +180,53 @@
           [rows]="stateRows()"
         />
       </div>
-      <div class="panel overview-panel">
-        <h3 class="overview-heading">Needs attention</h3>
-        @if (needsAttention().length) {
-          <ul class="attention-list">
-            @for (adapter of needsAttention(); track rowKey(adapter)) {
-              <li>
-                <div class="attention-name">
-                  <a routerLink="/status" [queryParams]="attentionQuery(adapter)">{{
-                    adapter.name
-                  }}</a>
-                  <span class="muted">{{ adapter.configuration }}</span>
-                  @if (adapter.instance) {
-                    <span class="instance-tag">on {{ adapter.instance.memberLabel }}</span>
+      @if (view.advanced() || needsAttention().length) {
+        <div class="panel overview-panel">
+          <h3 class="overview-heading">Needs attention</h3>
+          @if (needsAttention().length) {
+            <ul class="attention-list">
+              @for (adapter of needsAttention(); track rowKey(adapter)) {
+                <li>
+                  <div class="attention-name">
+                    <a routerLink="/status" [queryParams]="attentionQuery(adapter)">{{
+                      adapter.name
+                    }}</a>
+                    <span class="muted">{{ adapter.configuration }}</span>
+                    @if (adapter.instance) {
+                      <span class="instance-tag">on {{ adapter.instance.memberLabel }}</span>
+                    }
+                    <wf-status-chip [tone]="stateTone(adapter.state)">{{
+                      stateLabel(adapter.state)
+                    }}</wf-status-chip>
+                  </div>
+                  <ng-container
+                    *ngTemplateOutlet="tasks; context: { $implicit: adapter, all: view.advanced() }"
+                  />
+                </li>
+              }
+            </ul>
+            @if (attentionCount() > needsAttention().length) {
+              <p class="more-link">
+                <a routerLink="/status" [queryParams]="{ state: 'attention' }">
+                  @if (attentionCount() === 1) {
+                    The 1 adapter that needs attention
+                  } @else {
+                    All {{ attentionCount() }} adapters that need attention
                   }
-                  <wf-status-chip [tone]="stateTone(adapter.state)">{{
-                    stateLabel(adapter.state)
-                  }}</wf-status-chip>
-                </div>
-                <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter }" />
-              </li>
+                </a>
+              </p>
             }
-          </ul>
-          @if (attentionCount() > needsAttention().length) {
-            <p class="more-link">
-              <a routerLink="/status" [queryParams]="{ state: 'attention' }">
-                @if (attentionCount() === 1) {
-                  The 1 adapter that needs attention
-                } @else {
-                  All {{ attentionCount() }} adapters that need attention
-                }
-              </a>
+          } @else {
+            <p class="all-good">
+              <wf-icon name="check" [size]="16" /><span
+                >Everything is running. No adapter needs attention.</span
+              >
             </p>
           }
-        } @else {
-          <p class="all-good">
-            <wf-icon name="check" [size]="16" /><span
-              >Everything is running. No adapter needs attention.</span
-            >
-          </p>
-        }
-      </div>
+        </div>
+      }
     </div>
-    @if (aggregated()) {
+    @if (aggregated() && view.advanced()) {
       <div class="overview-grid overview-grid--stack">
         <div class="panel overview-panel">
           <wf-stacked-bar
@@ -272,13 +290,6 @@
         </div>
       </div>
     }
-    <nav class="shortcuts" aria-label="Shortcuts to tools">
-      @for (shortcut of shortcuts(); track shortcut.path) {
-        <a class="btn" [routerLink]="shortcut.path"
-          ><wf-icon [name]="shortcut.icon" [size]="16" />{{ shortcut.label }}</a
-        >
-      }
-    </nav>
   </section>
 }
 
@@ -406,7 +417,7 @@
             <wf-status-chip tone="warn">Needs attention</wf-status-chip>
           }
         </div>
-        <p class="counts">
+        <p *wfAdvancedOnly class="counts">
           @if ((adapter.receivers?.length ?? 0) === 1) {
             1 receiver
           } @else {
@@ -417,7 +428,9 @@
         </p>
         @if (!statisticsMode()) {
           <div class="actions">
-            <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter }" />
+            <ng-container
+              *ngTemplateOutlet="tasks; context: { $implicit: adapter, all: view.advanced() }"
+            />
             <button
               type="button"
               class="btn toggle"
@@ -432,6 +445,9 @@
       </div>
       @if (isOpen(adapter)) {
         <section class="details" aria-label="Adapter details">
+          @if (view.simple()) {
+            <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter, all: true }" />
+          }
           @if (adapter.description) {
             <p>{{ adapter.description }}</p>
           }
@@ -656,9 +672,11 @@
               }
             </div>
             <p class="counts">
-              Processed: {{ compact(group.processed) }} · Error messages: {{ group.inError }}
+              @if (view.advanced()) {
+                Processed: {{ compact(group.processed) }} · Error messages: {{ group.inError }}
+              }
               @if (group.errorStore) {
-                · Error store: {{ group.errorStore }}
+                {{ view.advanced() ? '· ' : '' }}Error store: {{ group.errorStore }}
               }
               @if (group.missing.length) {
                 · Not on {{ group.missing.join(', ') }}

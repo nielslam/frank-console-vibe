@@ -19,7 +19,7 @@ test('lists both replicas and fetches data per member', async ({ page }) => {
   });
   await page.goto(path + '#/instances?member=all');
   await expect(page).toHaveURL(/#\/instances\?member=all/);
-  const cards = page.getByTestId('instance-card');
+  const cards = page.getByRole('table', { name: 'Instances' }).locator('tbody tr');
   await expect(cards).toHaveCount(workers.length);
   for (const worker of workers)
     await expect(page.getByText(worker.address, { exact: true }).first()).toBeVisible();
@@ -31,7 +31,8 @@ test('lists both replicas and fetches data per member', async ({ page }) => {
   );
 
   // Wisselen naar het tweede member: Adapter Status laadt met data van dat member.
-  await page.getByRole('link', { name: 'Open Adapter Status' }).nth(1).click();
+  await cards.nth(1).getByRole('button').click();
+  await page.getByRole('link', { name: 'Open Adapter Status' }).click();
   await expect(page).toHaveURL(/#\/status\?member=frank-cluster-frank-2/);
   await expect(page.getByRole('heading', { name: 'Adapter Status', level: 1 })).toBeVisible();
   await expect(page.getByTestId('instance-badge')).toContainText('frank-cluster-frank-2');

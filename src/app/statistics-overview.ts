@@ -8,6 +8,9 @@ import { Aggregator } from './aggregator';
 import { ClusterService, REACH_TEXT } from './cluster';
 import { FrankApi } from './frank-api';
 import { BarChart, BarDatum, Stat, compact, formatValue, share } from './wearefrank/chart';
+import { PageHeader } from './wearefrank/page-header';
+import { AdvancedOnly } from './wearefrank/view-only';
+import { ViewMode } from './settings/view-mode';
 import { Icon } from './wearefrank/icon';
 
 interface AdapterRow {
@@ -64,23 +67,19 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
  */
 @Component({
   selector: 'app-statistics-overview',
-  imports: [BarChart, DatePipe, Icon, RouterLink, Stat],
+  imports: [AdvancedOnly, BarChart, DatePipe, Icon, PageHeader, RouterLink, Stat],
   template: `
-    <header class="page-header status-header">
-      <div>
-        <p class="eyebrow">Overview</p>
-        <h1>Statistics</h1>
-        <p>
-          Messages and errors per adapter since each adapter started.
-          @if (aggregated()) {
-            Summed over all instances.
-          }
-        </p>
-      </div>
-      <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+    <wf-page-header
+      heading="Statistics"
+      [context]="
+        'Messages and errors per adapter since each adapter started.' +
+        (aggregated() ? ' Summed over all instances.' : '')
+      "
+    >
+      <button primary type="button" class="btn" (click)="load()" [disabled]="loading()">
         <wf-icon name="refresh" [size]="16" />Refresh
       </button>
-    </header>
+    </wf-page-header>
 
     @if (error()) {
       <div class="banner banner--warn" role="alert">
@@ -127,7 +126,7 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
         />
       </div>
 
-      <div class="panel chart-panel">
+      <div *wfAdvancedOnly class="panel chart-panel">
         <wf-bar-chart
           caption="Most errors per adapter"
           note="Top 10, messages in error since start"
@@ -138,7 +137,7 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
         />
       </div>
 
-      @if (aggregated()) {
+      @if (aggregated() && view.advanced()) {
         <section class="panel chart-panel" aria-labelledby="per-instance-title">
           <h2 id="per-instance-title">Per instance</h2>
           <p class="muted">
@@ -389,6 +388,7 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
 })
 export class StatisticsOverview implements OnInit {
   private readonly http = inject(HttpClient);
+  protected readonly view = inject(ViewMode);
   private readonly api = inject(FrankApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);

@@ -60,6 +60,7 @@ export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; items: s
       '/webservices',
       '/security-items',
       '/logging/settings',
+      '/settings',
     ],
   },
   {
@@ -97,14 +98,42 @@ export function navLabel(item: Destination): string {
   return item.navLabel ?? item.title;
 }
 
-/** Gegroepeerd menu voor deze rechten; lege groepen vallen weg. */
-export function navigation(permissions: ReadonlySet<string>): NavGroup[] {
+/**
+ * Menu-items die de weergave Simple niet toont. Ze blijven bereikbaar via zoeken, directe URL en
+ * het overzicht Advanced; rechten veranderen niet. Van de groep Other blijft in Simple alleen
+ * `/advanced` staan, zodat de specialistische tools één klik weg blijven.
+ */
+export const SIMPLE_HIDDEN: ReadonlySet<string> = new Set([
+  '/ibisstore-summary',
+  '/jdbc/execute-query',
+  '/jdbc/browse-tables',
+  '/jms/browse-queue',
+  '/jms/send-message',
+  '/webservices',
+  '/security-items',
+  '/logging/settings',
+  ...NAV_GROUPS.find((group) => group.id === 'overig')!.items.filter(
+    (path) => path !== '/advanced',
+  ),
+]);
+
+/** Gegroepeerd menu voor deze rechten en weergave; lege groepen vallen weg. */
+export function navigation(
+  permissions: ReadonlySet<string>,
+  view: 'simple' | 'advanced' = 'advanced',
+): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     id: group.id,
     label: group.label,
     items: group.items
       .map((path) => NAVIGATION.find((item) => item.path === path)!)
-      .filter((item) => item && item.primary !== false && permitted(item, permissions)),
+      .filter(
+        (item) =>
+          item &&
+          item.primary !== false &&
+          permitted(item, permissions) &&
+          (view === 'advanced' || !SIMPLE_HIDDEN.has(item.path)),
+      ),
   })).filter((group) => group.items.length);
 }
 
@@ -122,10 +151,39 @@ export function menuItemFor(path: string): string | undefined {
 /** Waar als een van de vereiste rechten aanwezig is; gedeeld door route, zijbalk en palet. */
 export function permitted(item: Pick<Destination, 'permission'>, permissions: ReadonlySet<string>) {
   const required = typeof item.permission === 'string' ? [item.permission] : item.permission;
-  return required.some((permission) => permissions.has(permission));
+  return required.some((permission) => permission === EVERYONE || permissions.has(permission));
 }
 
+/** Recht voor schermen die iedere aangemelde rol mag zien (zoals Console Settings). */
+export const EVERYONE = '*';
+
 export const NAVIGATION: Destination[] = [
+  {
+    path: '/settings',
+    title: 'Console Settings',
+    navLabel: 'Settings',
+    icon: '⚙',
+    group: 'beheer',
+    permission: EVERYONE,
+    synonyms: [
+      'Settings',
+      'Instellingen',
+      'Preferences',
+      'Voorkeuren',
+      'View',
+      'Weergave',
+      'Simple view',
+      'Advanced view',
+      'Eenvoudig',
+      'Uitgebreid',
+      'Density',
+      'Compact',
+      'Start page',
+      'Startpagina',
+      'Refresh interval',
+      'Verversen',
+    ],
+  },
   // Alleen zichtbaar met clusterleden: de shell kent dan het afgeleide recht CLUSTER_PERMISSION toe.
   {
     path: '/instances',

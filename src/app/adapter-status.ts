@@ -1,3 +1,4 @@
+import { SettingsService } from './settings/settings.service';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
@@ -41,6 +42,10 @@ import {
   formatValue,
 } from './wearefrank/chart';
 import { Icon } from './wearefrank/icon';
+import { MenuItem } from './wearefrank/action-menu';
+import { PageHeader } from './wearefrank/page-header';
+import { AdvancedOnly } from './wearefrank/view-only';
+import { ViewMode } from './settings/view-mode';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Adapter = AggAdapter;
@@ -64,7 +69,18 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
 
 @Component({
   selector: 'app-adapter-status',
-  imports: [BarChart, DatePipe, Icon, NgTemplateOutlet, RouterLink, StackedBar, Stat, StatusChip],
+  imports: [
+    AdvancedOnly,
+    BarChart,
+    DatePipe,
+    Icon,
+    NgTemplateOutlet,
+    PageHeader,
+    RouterLink,
+    StackedBar,
+    Stat,
+    StatusChip,
+  ],
   templateUrl: './adapter-status.html',
   styleUrl: './adapter-status.css',
 })
@@ -76,6 +92,8 @@ export class AdapterStatus implements OnInit {
   private readonly destroy = inject(DestroyRef);
   protected readonly cluster = inject(ClusterService);
   private readonly aggregator = inject(Aggregator);
+  private readonly settings = inject(SettingsService);
+  protected readonly view = inject(ViewMode);
   /** 'All instances': adapters van alle members samen (A7). */
   readonly aggregated = this.cluster.aggregated;
   readonly instanceFilter = signal('');
@@ -382,6 +400,10 @@ export class AdapterStatus implements OnInit {
       },
     ].filter((item) => this.permissions().has(item.permission)),
   );
+  /** Snelkoppelingen naar tools in het menu “Actions ▾” in plaats van een rij knoppen. */
+  readonly menu = computed<MenuItem[]>(() =>
+    this.shortcuts().map((item) => ({ id: item.path, label: item.label, icon: item.icon })),
+  );
   readonly compact = compact;
   readonly format = formatValue;
 
@@ -423,7 +445,8 @@ export class AdapterStatus implements OnInit {
     const aggregated = this.aggregated();
     untracked(() => {
       clearInterval(this.poll);
-      this.poll = aggregated ? setInterval(() => this.refresh(), POLL_INTERVAL) : undefined;
+      const every = this.settings.value('refresh.interval')() * 1000 || POLL_INTERVAL;
+      this.poll = aggregated ? setInterval(() => this.refresh(), every) : undefined;
     });
   });
 
@@ -645,6 +668,10 @@ export class AdapterStatus implements OnInit {
     return value == null
       ? '—'
       : `${value.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ms`;
+  }
+
+  runAction(path: string): void {
+    void this.router.navigateByUrl(path);
   }
 
   refreshAll(): void {

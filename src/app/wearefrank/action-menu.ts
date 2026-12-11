@@ -5,12 +5,14 @@ import {
   HostListener,
   Injector,
   afterNextRender,
+  computed,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
 import { Icon } from './icon';
+import { ViewMode } from '../settings/view-mode';
 
 export interface MenuItem {
   id: string;
@@ -19,6 +21,8 @@ export interface MenuItem {
   danger?: boolean;
   /** Reden waarom het item niet kan; het item blijft zichtbaar zodat de functie vindbaar blijft. */
   disabledReason?: string;
+  /** Alleen in de weergave Advanced; in Simple blijft de functie via de pagina of zoeken bereikbaar. */
+  advancedOnly?: boolean;
 }
 
 let nextId = 0;
@@ -55,7 +59,7 @@ let nextId = 0;
       [style.left.px]="place().left"
       (keydown)="onKey($event)"
     >
-      @for (item of items(); track item.id) {
+      @for (item of shown(); track item.id) {
         <li role="none">
           <button
             type="button"
@@ -144,6 +148,11 @@ export class ActionMenu {
   readonly ariaLabel = input('');
   readonly items = input.required<MenuItem[]>();
   readonly selected = output<string>();
+  private readonly view = inject(ViewMode);
+  /** Items voor de huidige weergave (Simple laat `advancedOnly` weg). */
+  readonly shown = computed(() =>
+    this.view.advanced() ? this.items() : this.items().filter((item) => !item.advancedOnly),
+  );
   readonly open = signal(false);
   readonly place = signal({ top: 0, left: 0 });
   readonly menuId = 'action-menu-' + nextId++;
@@ -170,10 +179,11 @@ export class ActionMenu {
     if (rect) {
       // Rechts uitlijnen op de knop; boven de knop openen als er onder te weinig ruimte is.
       const width = Math.min(240, window.innerWidth - 32);
-      const height = 48 * this.items().length + 8;
+      const height = 48 * this.shown().length + 8;
       const below = rect.bottom + 4;
       this.place.set({
-        top: below + height > window.innerHeight && rect.top > height ? rect.top - height - 4 : below,
+        top:
+          below + height > window.innerHeight && rect.top > height ? rect.top - height - 4 : below,
         left: Math.max(16, Math.min(rect.right - width, window.innerWidth - width - 16)),
       });
     }

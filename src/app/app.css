@@ -93,7 +93,7 @@
   background: var(--color-accent-tint);
   color: var(--color-ink);
 }
-.rail-logout {
+.rail-settings {
   margin-top: auto;
 }
 
@@ -326,7 +326,7 @@
   .rail-nav {
     display: flex;
   }
-  .rail-logout {
+  .rail-settings {
     margin: 0 0 0 auto;
   }
   .context-panel {
@@ -404,4 +404,3 @@
     padding: 12px 16px 24px;
   }
 }
-

@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { DefaultUrlSerializer, UrlTree } from '@angular/router';
 import { Observable, catchError, from, map, of, switchMap, tap, timeout } from 'rxjs';
 import { FrankApi } from './frank-api';
+import { SettingsService } from './settings/settings.service';
 
 // Clusterselectie (A7). Een losse Frank!Console (HazelcastOutboundGateway) praat met meerdere
 // Frank!Framework-instanties (workers). Frank 10.3.0 bewaart het doel-member per HTTP-sessie;
@@ -237,6 +238,7 @@ export const memberInterceptor: HttpInterceptorFn = (req, next) => {
 export class ClusterService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(FrankApi);
+  private readonly settings = inject(SettingsService);
   readonly members = signal<ClusterMember[]>([]);
   readonly selectedId = signal<string | null>(null);
   /** `?member=` die niet (meer) bestaat; de shell meldt dit en valt terug op een ander member. */
@@ -302,7 +304,10 @@ export class ClusterService {
           // Meer dan één worker: zonder (geldige) keuze toont de console alle instanties samen.
           if (
             members.length > 1 &&
-            (requested === ALL_MEMBERS || (!wanted && (!current || this.aggregated())))
+            (requested === ALL_MEMBERS ||
+              (!wanted &&
+                ((!current && this.settings.value('cluster.defaultInstance')() === 'all') ||
+                  this.aggregated())))
           ) {
             this.aggregated.set(true);
             this.selectedId.set(null);

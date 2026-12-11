@@ -24,6 +24,8 @@ import { Aggregator } from './aggregator';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
+import { SettingsService } from './settings/settings.service';
+import { ViewMode } from './settings/view-mode';
 
 type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'login' | 'signing-out';
 
@@ -39,7 +41,8 @@ function belongsTo(path: string, destination: string): boolean {
  * en vragen dan eerst expliciet welke (geen stille keuze).
  */
 export function aggregatable(path: string): boolean {
-  return ['/status', '/instances', '/statistics'].includes(path) || isStatistics(path);
+  // /settings hoort bij de viewer, niet bij een instantie: nooit eerst een instantie kiezen.
+  return ['/status', '/instances', '/statistics', '/settings'].includes(path) || isStatistics(path);
 }
 
 function isStatistics(path: string): boolean {
@@ -136,6 +139,7 @@ const ICONS: Record<string, string> = {
   '/webservices': 'external',
   '/security-items': 'settings',
   '/logging/settings': 'settings',
+  '/settings': 'advanced',
   '/configurations': 'code',
 };
 
@@ -188,7 +192,10 @@ export class App implements OnInit {
           : server.instance.name,
     };
   });
-  readonly navigation = computed(() => navigation(this.links()));
+  /** Simple/Advanced en dichtheid; injecteren zet ook data-view/data-density op <html>. */
+  readonly view = inject(ViewMode);
+  private readonly settings = inject(SettingsService);
+  readonly navigation = computed(() => navigation(this.links(), this.view.mode()));
   readonly rail = computed(() =>
     RAIL.map((path) => NAVIGATION.find((item) => item.path === path)!).filter((item) =>
       permitted(item, this.links()),
@@ -353,16 +360,19 @@ export class App implements OnInit {
       .subscribe((event) => this.openRoute(event.urlAfterRedirects));
     if (this.router.navigated) this.openRoute(this.router.url);
     // Ledenlijst verversen: nieuwe of verdwenen instanties verschijnen zonder herladen.
-    const poll = setInterval(() => {
-      if (this.cluster.active() && this.state() === 'ready')
-        this.cluster.refreshMembers().subscribe(() => {
-          // Het gekozen member verliet de cluster: een ander kiezen en dat melden.
-          if (this.cluster.lost() && !this.cluster.selectedId()) {
-            this.requestedMember = null;
-            this.load();
-          }
-        });
-    }, POLL_INTERVAL);
+    const poll = setInterval(
+      () => {
+        if (this.cluster.active() && this.state() === 'ready')
+          this.cluster.refreshMembers().subscribe(() => {
+            // Het gekozen member verliet de cluster: een ander kiezen en dat melden.
+            if (this.cluster.lost() && !this.cluster.selectedId()) {
+              this.requestedMember = null;
+              this.load();
+            }
+          });
+      },
+      this.settings.value('refresh.interval')() * 1000 || POLL_INTERVAL,
+    );
     this.destroy.onDestroy(() => clearInterval(poll));
   }
 
@@ -381,7 +391,7 @@ export class App implements OnInit {
     const saved = sessionStorage.getItem(RETURN);
     const target =
       saved &&
-      (/^\/(?:status|statistics|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener|advanced)(?:[/?#]|$)/.test(
+      (/^\/(?:status|statistics|settings|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener|advanced)(?:[/?#]|$)/.test(
         saved,
       ) ||
         sectionOf(saved) === 'advanced' ||

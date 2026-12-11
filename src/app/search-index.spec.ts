@@ -64,10 +64,12 @@ describe('search index', () => {
 
   it('follows the Frank permission names for pages and objects', () => {
     const limited = buildIndex({ ...source, permissions: new Set(['getLogDirectory']) });
-    expect(limited.map((entry) => entry.title)).toEqual(['Logging']);
+    expect(limited.map((entry) => entry.title)).toEqual(['Console Settings', 'Logging']);
     expect(search(limited, 'echo')).toEqual([]);
     expect(search(limited, 'configurations')).toEqual([]);
-    expect(buildIndex({ ...source, permissions: new Set() })).toEqual([]);
+    expect(buildIndex({ ...source, permissions: new Set() }).map((e) => e.id)).toEqual([
+      'page:/settings',
+    ]);
   });
 
   it('indexes only names, even when the API returns payloads and secrets', () => {
@@ -89,6 +91,7 @@ describe('search index', () => {
   it('shows pages without a query and only for existing routes', () => {
     expect(search(buildIndex(source), '').map((r) => r.title)).toEqual([
       'Adapter Status',
+      'Console Settings',
       'Logging',
       'Manage Configurations',
       'Statistics',
@@ -201,8 +204,10 @@ describe('search index', () => {
     expect(new Set(listed).size).toBe(listed.length);
     for (const item of NAVIGATION.filter((entry) => entry.primary !== false))
       expect(listed).toContain(item.path);
+    // Console Settings staat er voor iedere rol (recht EVERYONE).
     expect(navigation(new Set(['getLogDirectory'])).map((group) => group.id)).toEqual([
       'foutopsporing',
+      'beheer',
     ]);
   });
 

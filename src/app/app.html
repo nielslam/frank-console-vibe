@@ -23,6 +23,16 @@
             }
           </nav>
           <a
+            class="rail-item rail-settings"
+            routerLink="/settings"
+            [class.active]="inSection('/settings')"
+            [attr.aria-current]="inSection('/settings') ? 'page' : null"
+            aria-label="Console Settings"
+            data-tip="Console Settings"
+          >
+            <wf-icon name="advanced" />
+          </a>
+          <a
             class="rail-item rail-logout"
             routerLink="/logout"
             aria-label="Sign out"

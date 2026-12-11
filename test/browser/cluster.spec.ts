@@ -156,12 +156,20 @@ test('lands on All instances; a timeout stays isolated and shows partial data', 
     .click();
   await expect(page).toHaveURL(/#\/instances\?member=all$/);
   await expect(page.getByRole('heading', { name: 'Instances', level: 1 })).toBeVisible();
-  const one = page.getByRole('article', { name: 'Instance FrankCluster (frank-cluster-frank-1)' });
-  const two = page.getByRole('article', { name: 'Instance FrankCluster (frank-cluster-frank-2)' });
+  const instances = page.getByRole('table', { name: 'Instances' });
+  const one = instances.getByRole('row', { name: /FrankCluster \(frank-cluster-frank-1\)/ });
+  const two = instances.getByRole('row', { name: /FrankCluster \(frank-cluster-frank-2\)/ });
   await expect(one.getByText('Reachable')).toBeVisible();
   await expect(one.getByText('host-one')).toBeVisible();
   await expect(two.getByText('host-two')).toBeVisible();
   await expect(two.getByText('Timed out')).toBeVisible({ timeout: 20_000 });
+  // Rij kiezen opent het detailpaneel met de link naar Adapter Status van die instantie.
+  await one.getByRole('button', { name: 'FrankCluster (frank-cluster-frank-1)' }).click();
+  await expect(page.getByTestId('instance-detail')).toContainText('host-one');
+  await expect(page.getByRole('link', { name: 'Open Adapter Status' })).toHaveAttribute(
+    'href',
+    /#\/status\?member=frank-cluster-frank-1$/,
+  );
   await expect(
     page.getByText(/Partial data: FrankCluster \(frank-cluster-frank-2\)/),
   ).toBeVisible();

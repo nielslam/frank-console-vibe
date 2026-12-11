@@ -341,3 +341,9 @@
 .overview-grid--stack {
   grid-template-columns: minmax(0, 1fr);
 }
+.overview-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.status-context code {
+  font-size: 0.8125rem;
+}
