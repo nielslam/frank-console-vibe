@@ -94,8 +94,7 @@ export function describeStore(
       return {
         kind: 'hold',
         title: 'On Hold',
-        explanation:
-          'Queue: messages deliberately held that are not processed automatically.',
+        explanation: 'Queue: messages deliberately held that are not processed automatically.',
         tone: 'warn',
       };
     case 'Done':

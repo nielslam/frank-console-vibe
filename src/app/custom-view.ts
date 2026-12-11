@@ -39,9 +39,7 @@ import { StatusChip } from './wearefrank/status-chip';
             <wf-status-chip [tone]="tone(state())">{{ text[state()] }}</wf-status-chip>
           }
           <a class="btn" [href]="url()" target="_blank" rel="noopener"
-            ><wf-icon name="external" [size]="16" />Open in new tab<span
-              class="visually-hidden"
-            >
+            ><wf-icon name="external" [size]="16" />Open in new tab<span class="visually-hidden">
               (opens a new tab)</span
             ></a
           >
@@ -58,8 +56,8 @@ import { StatusChip } from './wearefrank/status-chip';
         <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
         <h2>Unknown view</h2>
         <p>
-          This instance has no custom view named <strong>{{ name }}</strong>. Custom views come
-            from <code>customViews.names</code>.
+          This instance has no custom view named <strong>{{ name }}</strong>. Custom views come from
+          <code>customViews.names</code>.
         </p>
       </section>
     } @else if (!view()!.internal) {
@@ -68,7 +66,7 @@ import { StatusChip } from './wearefrank/status-chip';
         <h2>Opens outside the console</h2>
         <p>
           This view points to <span class="mono">{{ view()!.url }}</span> and opens in its own
-            window, as in the existing console.
+          window, as in the existing console.
         </p>
       </section>
     } @else if (state() === 'available') {

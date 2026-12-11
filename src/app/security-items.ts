@@ -54,8 +54,7 @@ import { StatusChip } from './wearefrank/status-chip';
           @for (role of current.securityRoles ?? []; track role.name) {
             <li>
               <wf-status-chip [tone]="role.allowed ? 'good' : 'neutral'"
-                >{{ role.name }} ·
-                {{ role.allowed ? 'your role' : 'not granted' }}</wf-status-chip
+                >{{ role.name }} · {{ role.allowed ? 'your role' : 'not granted' }}</wf-status-chip
               >
             </li>
           }

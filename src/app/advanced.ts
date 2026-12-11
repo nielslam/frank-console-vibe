@@ -104,8 +104,7 @@ export const ADVANCED_TOOLS: readonly AdvancedTool[] = [
     group: 'integration',
     permission: 'getWebServices',
     legacy: 'Webservices',
-    summary:
-      'Services, API listeners and WSDLs of this instance, with OpenAPI and WSDL downloads.',
+    summary: 'Services, API listeners and WSDLs of this instance, with OpenAPI and WSDL downloads.',
   },
   {
     id: 'security-items',
@@ -207,7 +206,9 @@ export function readOnlyQuery(input: Pick<QueryInput, 'queryType' | 'query'>): b
   const text = input.query.toLowerCase();
   if (!text.startsWith('select') && !text.startsWith('show')) return false;
   if (/;\s*\S/.test(text)) return false;
-  return !/\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|call|exec|execute)\b/.test(text);
+  return !/\b(insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|call|exec|execute)\b/.test(
+    text,
+  );
 }
 
 export function queryErrors(input: QueryInput): Partial<Record<'datasource' | 'query', string>> {

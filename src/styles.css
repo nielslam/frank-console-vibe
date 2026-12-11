@@ -420,3 +420,95 @@ kbd {
     transition: none !important;
   }
 }
+
+/* Instantiebadge en -wisselaar (A7): welke Frank!Framework-instantie levert deze data? */
+.instance-switch {
+  position: relative;
+}
+.instance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.instance-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-success, #2e7d32);
+}
+.instance-badge--timeout .instance-dot,
+.instance-badge--error .instance-dot,
+.instance-badge--gone .instance-dot,
+.instance-dot--timeout,
+.instance-dot--error,
+.instance-dot--gone {
+  background: var(--color-danger, #c62828);
+}
+.instance-dot--loading {
+  background: var(--color-muted);
+}
+.instance-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.instance-kicker {
+  color: var(--color-muted);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.instance-meta {
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.instance-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 18rem;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.instance-menu button,
+.instance-menu a {
+  display: grid;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.instance-menu button:hover,
+.instance-menu a:hover,
+.instance-menu [aria-current='true'] {
+  background: var(--color-surface-subtle);
+}
+.instance-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

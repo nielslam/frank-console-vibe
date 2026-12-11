@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { Observable, catchError, forkJoin, of, throwError } from 'rxjs';
 
 export interface ServerInfo {
   framework: { name: string; version: string };
@@ -33,6 +33,18 @@ export function permittedLinks(items: SecurityItems, discovery: Discovery): Set<
   );
 }
 
+/**
+ * De losse clusterconsole (10.3.0) beantwoordt `securityitems` met status 503 maar wél met de
+ * volledige rollenlijst (de status van een niet-geselecteerd member lekt door). Die lijst is
+ * bruikbaar; zonder rollen blijft het een gewone fout.
+ */
+export function securityFallback(error: HttpErrorResponse): Observable<SecurityItems> {
+  const body = error.error as Partial<SecurityItems> | null;
+  if (error.status === 503 && body && Array.isArray(body.securityRoles))
+    return of(body as SecurityItems);
+  return throwError(() => error);
+}
+
 @Injectable({ providedIn: 'root' })
 export class FrankApi {
   private readonly http = inject(HttpClient);
@@ -43,7 +55,9 @@ export class FrankApi {
   shell() {
     return forkJoin({
       info: this.http.get<ServerInfo>(this.apiRoot + 'server/info'),
-      security: this.http.get<SecurityItems>(this.apiRoot + 'securityitems'),
+      security: this.http
+        .get<SecurityItems>(this.apiRoot + 'securityitems')
+        .pipe(catchError((error: HttpErrorResponse) => securityFallback(error))),
       links: this.http.get<Discovery>(this.apiRoot, { params: { allowedRoles: true } }),
     });
   }

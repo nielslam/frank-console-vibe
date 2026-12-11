@@ -42,7 +42,7 @@ Regels in de volgorde van [console-parity.md](console-parity.md#route--en-functi
 | 3 | `/login` | L *Frank itself issues a login challenge for the HTML and API*; M *401 stores a local return route and login resumes that route* | Gelijk; `uwu`-presentatie: **A6** |
 | 4 | `/logout` | L *opens the real 10.3.0 shell, maintains a direct route, and logs out* | Gelijk |
 | 5 | Applicatie- en omgevingscontext, Information | L *opens the real 10.3.0 shell…* (instantie, LOC, 10.3.0); M *version info does not call an external release feed* | Gelijk |
-| 6 | Clusterkeuze, `member-name` | Niet gebouwd; de testinstantie heeft geen workers | Afwijking **A7** |
+| 6 | Clusterkeuze, `member-name` | M *switching instance keeps the page…*, *a deep link with member…*, *lands on Instances with two same-named members…*, *single instance: no badge…*; L (cluster) *lists both replicas and fetches data per member* | Gebouwd; resterende verschillen: **A7** |
 | 7 | Waarschuwingen, configuratieberichten, notificaties | L/M adapterdetails tonen waarschuwingen (*filters a large list by receiver and attention…*) | Deels; kopnotificaties: **A8** |
 | 8 | `/status`, tabs, zoeken/filteren, adapterdetails | P; L *confirms receiver start and stop…*; M *direct URL, context, navigation…*, *filters a large list…* | Gelijk (filters in de URL i.p.v. sessie, zie #5) |
 | 9 | Eén adapter starten/stoppen | L *stops and restarts only the selected synthetic adapter after confirmation* | Gelijk |
@@ -117,7 +117,7 @@ Geen van deze afwijkingen is al geaccordeerd. Een akkoord per code (of een beslu
 | **A4** | Een onbekende route toont *Page Not Found* met een link naar Status. | Upstream stuurt stil door naar Status. Een kapotte gedeelde link wordt zo zichtbaar. | Akkoord |
 | **A5** | Geen automatische herhaling van de healthcontrole na 60 s op de foutweergave. | Operator klikt *Try again*; de directe link blijft behouden (T). | Akkoord, of 60 s-herhaling bouwen |
 | **A6** | Alternatieve presentatie `uwu` niet overgenomen. | Cosmetische easter egg; past niet bij ZWART. | Akkoord |
-| **A7** | Clusterkeuze en `member-name` ontbreken. | Testinstantie heeft geen workers; niet te verifiëren. | Bouwen in vervolgissue met een tweede worker in de fixture, of akkoord voor single-node uitrol |
+| **A7** | Clusterkeuze gebouwd: instantiebadge en -wisselaar in de kop, `?member=` in elke link (naam, of host bij dubbele namen; ook UUID, adres of containernaam werken), nieuw scherm *Instances* met matrix configuraties × instanties. Verschillen met upstream: parameter heet `member` i.p.v. `member-name` en blijft staan na selectie; wisselen herlaadt alleen de data; geen `/event/cluster`-websocket (ledenlijst elke 30 s via polling). | Getest tegen `compose.cluster.yml` (losse console 18090, 2 replica's). Frank 10.3.0 kent alleen een doel per sessie: het overzicht wisselt serieel per member en zet het doel daarna terug. Rechten per instantie bestaan nog niet (haakje `can(action, memberId)`). | Akkoord, of upstream-voorstel voor doel per request en `/cluster/overview` |
 | **A8** | Geen notificatiecentrum en live waarschuwingen in de kop. | Waarschuwingen staan bij de adapter en configuratie. | Besluit nodig |
 | **A9** | Start/Stop All (zoekresultaat, configuratie, hele instantie) ontbreekt. | Alleen per adapter en per receiver. Full Reload en herladen per configuratie zijn er wel. | **Bouwen vóór productie** aanbevolen (veelgebruikte operatoractie) |
 | **A10** | Receiverthreads verhogen/verlagen ontbreekt. | Threadtelling wordt wel getoond. | Bouwen of akkoord |

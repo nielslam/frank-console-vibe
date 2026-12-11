@@ -32,9 +32,8 @@ import { Icon } from './wearefrank/icon';
     <div class="banner banner--warn" role="note">
       <span class="banner__icon" aria-hidden="true">▲</span>
       <span
-        >A query can change or delete data, depending on the query and the database
-            permissions of the datasource. Anything other than a read query asks for
-            confirmation first.</span
+        >A query can change or delete data, depending on the query and the database permissions of
+        the datasource. Anything other than a read query asks for confirmation first.</span
       >
     </div>
     @if (loadError()) {

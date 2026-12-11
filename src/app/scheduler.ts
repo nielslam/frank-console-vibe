@@ -107,7 +107,8 @@ export class Scheduler implements OnInit {
           }
         : {
             title: 'Start scheduler',
-            consequence: 'Frank starts the scheduler. Scheduled jobs run again according to their schedule.',
+            consequence:
+              'Frank starts the scheduler. Scheduled jobs run again according to their schedule.',
             target,
             confirmLabel: 'Start',
           };
@@ -143,7 +144,8 @@ export class Scheduler implements OnInit {
       case 'resume':
         return {
           title: 'Resume job',
-          consequence: 'Frank reschedules the job according to its schedule and resumes running it.',
+          consequence:
+            'Frank reschedules the job according to its schedule and resumes running it.',
           target,
           confirmLabel: 'Resume',
         };
@@ -267,7 +269,9 @@ export class Scheduler implements OnInit {
         .pipe(takeUntilDestroyed(this.destroy))
         .subscribe({
           next: done(`Scheduler ${verb}.`),
-          error: failed(pending.action === 'pause' ? 'Pausing the scheduler' : 'Starting the scheduler'),
+          error: failed(
+            pending.action === 'pause' ? 'Pausing the scheduler' : 'Starting the scheduler',
+          ),
         });
       return;
     }

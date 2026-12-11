@@ -20,9 +20,7 @@ import { Icon } from './wearefrank/icon';
       <div>
         <p class="eyebrow">Advanced · Database</p>
         <h1>Liquibase</h1>
-        <p>
-          Download the changelogs or generate the SQL for a changelog, without running it.
-        </p>
+        <p>Download the changelogs or generate the SQL for a changelog, without running it.</p>
       </div>
     </header>
     <p class="back">
@@ -37,7 +35,7 @@ import { Icon } from './wearefrank/icon';
       <h2 id="liquibase-download" class="section-title">Download changelogs</h2>
       <p class="hint">
         A ZIP with the changelogs of all configurations with a jdbcMigrator, or of the chosen
-            configuration.
+        configuration.
       </p>
       <div class="inline-actions">
         <a class="btn" [href]="downloadUrl('')" download
@@ -88,7 +86,7 @@ import { Icon } from './wearefrank/icon';
             } @else {
               <p class="hint" id="liquibase-file-hint">
                 The file name must match the changelog of the configuration, for example
-            DatabaseChangelog.xml. Frank runs nothing.
+                DatabaseChangelog.xml. Frank runs nothing.
               </p>
             }
           </div>

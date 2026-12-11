@@ -54,8 +54,7 @@ type Mode = 'browse' | 'send';
       <div class="banner banner--info" role="status">
         <span class="banner__icon" aria-hidden="true">i</span>
         <span
-          >This instance has no JMS connection factories. There is nothing to browse or
-            send.</span
+          >This instance has no JMS connection factories. There is nothing to browse or send.</span
         >
       </div>
     }
@@ -241,7 +240,13 @@ type Mode = 'browse' | 'send';
     @if (messages(); as list) {
       <section class="card result-card" aria-labelledby="jms-result">
         <div class="result-card__head">
-          <h2 id="jms-result" tabindex="-1">@if (count() === 1) {1 message} @else { {{ count() }} messages}</h2>
+          <h2 id="jms-result" tabindex="-1">
+            @if (count() === 1) {
+              1 message
+            } @else {
+              {{ count() }} messages
+            }
+          </h2>
         </div>
         @if (list.length) {
           <div class="table-scroll">
@@ -329,7 +334,11 @@ export class Jms implements OnInit {
     type: this.target().type,
   }));
   readonly status = computed(() =>
-    this.busy() ? 'Running' : this.messages() ? `${plural(this.count(), 'message')} found` : this.sent(),
+    this.busy()
+      ? 'Running'
+      : this.messages()
+        ? `${plural(this.count(), 'message')} found`
+        : this.sent(),
   );
 
   ngOnInit(): void {

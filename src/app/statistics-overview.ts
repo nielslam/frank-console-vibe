@@ -384,9 +384,7 @@ export class StatisticsOverview implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(
-            `Statistics could not be loaded (${error.status || 'network error'}).`,
-          );
+          this.error.set(`Statistics could not be loaded (${error.status || 'network error'}).`);
         },
       });
   }

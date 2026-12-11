@@ -246,8 +246,7 @@ export class ConfigurationUpload implements OnInit {
           const outcomes = uploadOutcomes(body);
           this.outcomes.set(outcomes);
           this.phase.set(outcomes.length && outcomes.every((item) => item.ok) ? 'done' : 'failed');
-          if (!outcomes.length)
-            this.failure.set('Frank returned no result for this file.');
+          if (!outcomes.length) this.failure.set('Frank returned no result for this file.');
           this.configurations
             .list()
             .pipe(takeUntilDestroyed(this.destroy))

@@ -4,7 +4,17 @@ import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { Subscription, filter } from 'rxjs';
+import { Subscription, filter, map, switchMap } from 'rxjs';
+import {
+  REACH_TEXT,
+  ClusterMember,
+  ClusterService,
+  POLL_INTERVAL,
+  memberFromUrl,
+  memberHost,
+  memberParam,
+  resolveMember,
+} from './cluster';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
 import { NAVIGATION, RAIL, menuItemFor, navLabel, navigation, permitted } from './search-index';
@@ -15,6 +25,11 @@ import { StatusChip } from './wearefrank/status-chip';
 type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'login' | 'signing-out';
 
 const RETURN = 'frank-console:return';
+/** Afgeleid recht: alleen met clusterleden bestaat het scherm Instances. */
+export const CLUSTER_PERMISSION = 'clusterMembers';
+/** Zonder hashpad opent de console het instantieoverzicht zodra er meer dan één worker is. */
+const LANDING =
+  !window.location.hash || window.location.hash === '#/' || window.location.hash === '#';
 function belongsTo(path: string, destination: string): boolean {
   return path === destination || path.startsWith(destination + '/');
 }
@@ -121,11 +136,14 @@ const ICONS: Record<string, string> = {
   imports: [CommandPalette, DtapChip, Icon, NgTemplateOutlet, RouterLink, RouterOutlet, StatusChip],
   templateUrl: './app.html',
   styleUrl: './app.css',
+  host: { '(document:click)': 'onDocumentClick($event)' },
 })
 export class App implements OnInit {
   private readonly api = inject(FrankApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  protected readonly cluster = inject(ClusterService);
+  private landing = LANDING;
   private readonly documentTitle = inject(Title);
   /** Browsertab: '<pagina> - Frank!Console'. */
   private readonly syncTitle = effect(() => {
@@ -140,7 +158,13 @@ export class App implements OnInit {
   readonly incident = signal('');
   readonly environment = computed(() => {
     const server = this.info();
-    return server ? { stage: server['dtap.stage'], instance: server.instance.name } : undefined;
+    if (!server) return undefined;
+    // In een cluster komt de data van het gekozen member; de instantienaam van de console zegt dan niets.
+    const member = this.cluster.selected();
+    return {
+      stage: server['dtap.stage'],
+      instance: member ? this.cluster.label(member) : server.instance.name,
+    };
   });
   readonly navigation = computed(() => navigation(this.links()));
   readonly rail = computed(() =>
@@ -163,9 +187,9 @@ export class App implements OnInit {
       schedulingRoute(this.currentPath())?.title ??
       (isCustomView(this.currentPath()) ? 'Custom view' : undefined) ??
       destinationFor(this.currentPath())?.title ??
-      (
-        { '/login': 'Sign In', '/logout': 'Sign Out', '/error': 'Error' } as Record<string, string>
-      )[this.currentPath()] ??
+      ({ '/login': 'Sign In', '/logout': 'Sign Out', '/error': 'Error' } as Record<string, string>)[
+        this.currentPath()
+      ] ??
       'Page Not Found',
   );
   /** Zonder sessie geen rail en contextpaneel: alleen een gecentreerde kaart. */
@@ -192,6 +216,73 @@ export class App implements OnInit {
     return !item || permitted(item, this.links());
   });
 
+  /** Instantie waar de getoonde data vandaan komt (alleen met clusterleden). */
+  readonly instance = computed(() => {
+    const member = this.cluster.selected();
+    if (!member) return null;
+    const reach = this.cluster.reach()[member.id]?.reach;
+    return {
+      label: this.cluster.label(member),
+      host: member.attributes?.name ?? memberHost(member),
+      address: member.address,
+      version: member.attributes?.version ?? '',
+      reach: reach === 'timeout' || reach === 'error' || reach === 'gone' ? reach : 'ok',
+    };
+  });
+  readonly switchOpen = signal(false);
+
+  /** Bereikbaarheid per member, met dezelfde woorden als het overzicht. */
+  reachOf(member: ClusterMember): string {
+    return this.cluster.reach()[member.id]?.reach ?? 'ok';
+  }
+
+  reachText(reach: string): string {
+    return REACH_TEXT[reach] ?? reach;
+  }
+
+  /** Bij dubbele instantienamen (replica's) is de host het onderscheidende label. */
+  switchLabel(member: ClusterMember): string {
+    const members = this.cluster.members();
+    return members.filter((m) => m.name === member.name).length > 1
+      ? memberHost(member)
+      : member.name;
+  }
+
+  closeSwitch(focusBadge = false): void {
+    if (!this.switchOpen()) return;
+    this.switchOpen.set(false);
+    if (focusBadge)
+      (document.querySelector('[data-testid="instance-badge"]') as HTMLElement | null)?.focus();
+  }
+
+  onSwitchFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && (event.currentTarget as HTMLElement).contains(next)) return;
+    if (next) this.closeSwitch();
+  }
+
+  onDocumentClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target && !target.closest('.instance-switch')) this.closeSwitch();
+  }
+
+  memberKey(member: ClusterMember): string {
+    return this.cluster.key(member);
+  }
+
+  memberHost(member: ClusterMember): string {
+    return member.attributes?.name ?? memberHost(member);
+  }
+
+  /** Wisselt alleen het doel: het huidige scherm laadt opnieuw met data van het andere member. */
+  switchTo(member: ClusterMember): void {
+    this.switchOpen.set(false);
+    void this.router.navigate([], {
+      queryParams: { member: this.cluster.key(member) },
+      queryParamsHandling: 'merge',
+    });
+  }
+
   /** Precies één menu-item is actief: `/testing/ladybug` licht `/testing` niet ook op. */
   inSection(path: string): boolean {
     return this.activeItem() === path;
@@ -209,6 +300,18 @@ export class App implements OnInit {
       )
       .subscribe((event) => this.openRoute(event.urlAfterRedirects));
     if (this.router.navigated) this.openRoute(this.router.url);
+    // Ledenlijst verversen: nieuwe of verdwenen instanties verschijnen zonder herladen.
+    const poll = setInterval(() => {
+      if (this.cluster.active() && this.state() === 'ready')
+        this.cluster.refreshMembers().subscribe(() => {
+          // Het gekozen member verliet de cluster: een ander kiezen en dat melden.
+          if (this.cluster.lost() && !this.cluster.selectedId()) {
+            this.requestedMember = null;
+            this.load();
+          }
+        });
+    }, POLL_INTERVAL);
+    this.destroy.onDestroy(() => clearInterval(poll));
   }
 
   retry(): void {
@@ -240,7 +343,22 @@ export class App implements OnInit {
 
   private openRoute(url: string): void {
     const path = url.split(/[?#]/)[0];
-    if (this.router.navigated && path === this.currentPath() && this.state() === 'ready') return;
+    const member = memberFromUrl(url);
+    // Direct de sleutel zetten: routerLinks herberekenen hun href na deze NavigationEnd.
+    const resolved = resolveMember(this.cluster.members(), member);
+    if (resolved) memberParam.key = this.cluster.key(resolved);
+    const sameMember =
+      !member ||
+      !this.cluster.active() ||
+      resolveMember(this.cluster.members(), member)?.id === this.cluster.selectedId();
+    if (
+      this.router.navigated &&
+      path === this.currentPath() &&
+      this.state() === 'ready' &&
+      sameMember
+    )
+      return;
+    this.requestedMember = member;
     this.pending?.unsubscribe();
     this.menuOpen.set(false);
     this.currentPath.set(path);
@@ -253,19 +371,47 @@ export class App implements OnInit {
     }
   }
 
+  private requestedMember: string | null = null;
+
   private load(): void {
     this.state.set('loading');
+    this.switchOpen.set(false);
     this.pending = this.api
       .shell()
-      .pipe(takeUntilDestroyed(this.destroy))
+      .pipe(
+        // Pas na het zetten van het sessiedoel tonen schermen data: die komt dan van het gekozen member.
+        switchMap((shell) => this.cluster.sync(this.requestedMember).pipe(map(() => shell))),
+        takeUntilDestroyed(this.destroy),
+      )
       .subscribe({
         next: ({ info, security, links }) => {
           sessionStorage.removeItem(RETURN);
           this.info.set(info);
-          this.links.set(permittedLinks(security, links));
+          const permissions = permittedLinks(security, links);
+          if (this.cluster.active()) permissions.add(CLUSTER_PERMISSION);
+          this.links.set(permissions);
           this.state.set('ready');
+          this.afterSync();
         },
         error: (error: HttpErrorResponse) => this.report(error),
+      });
+  }
+
+  /** URL bijwerken met de gekozen instantie; startpagina wordt het overzicht bij >1 worker. */
+  private afterSync(): void {
+    const landing = this.landing;
+    this.landing = false;
+    if (!this.cluster.active()) return;
+    if (landing && this.cluster.members().length > 1 && this.currentPath() === '/status') {
+      void this.router.navigateByUrl('/instances', { replaceUrl: true });
+      return;
+    }
+    const selected = this.cluster.selected();
+    if (selected && this.requestedMember !== this.cluster.key(selected))
+      void this.router.navigate([], {
+        queryParams: { member: this.cluster.key(selected) },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
       });
   }
 

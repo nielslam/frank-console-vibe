@@ -118,7 +118,9 @@ export class TriggerFormPage implements OnInit {
     this.monitor.set(monitor);
     if (!configuration) {
       this.loading.set(false);
-      this.error.set('Open this trigger from Monitors; the configuration is missing from the address.');
+      this.error.set(
+        'Open this trigger from Monitors; the configuration is missing from the address.',
+      );
       return;
     }
     const id = trigger === null || trigger === 'new' ? null : Number(trigger);
@@ -141,7 +143,9 @@ export class TriggerFormPage implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
-        this.error.set(failureText(error, id === null ? 'Fetching the monitor' : 'Fetching the trigger'));
+        this.error.set(
+          failureText(error, id === null ? 'Fetching the monitor' : 'Fetching the trigger'),
+        );
       },
     });
   }

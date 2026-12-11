@@ -147,8 +147,7 @@ export function sessionKeyProblem(keys: readonly SessionKey[]): string {
   if (used.some((row) => !row.key.trim() || !row.value))
     return 'Give every session key a name and a value.';
   const names = used.map((row) => row.key.trim());
-  if (new Set(names).size !== names.length)
-    return 'Session keys must not have the same name.';
+  if (new Set(names).size !== names.length) return 'Session keys must not have the same name.';
   return '';
 }
 

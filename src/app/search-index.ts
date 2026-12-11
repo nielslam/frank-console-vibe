@@ -30,7 +30,7 @@ export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; items: s
   {
     id: 'overzicht',
     label: 'Overview',
-    items: ['/status', '/statistics', '/configurations/manage', '/configurations'],
+    items: ['/instances', '/status', '/statistics', '/configurations/manage', '/configurations'],
   },
   {
     id: 'testen',
@@ -126,6 +126,15 @@ export function permitted(item: Pick<Destination, 'permission'>, permissions: Re
 }
 
 export const NAVIGATION: Destination[] = [
+  // Alleen zichtbaar met clusterleden: de shell kent dan het afgeleide recht CLUSTER_PERMISSION toe.
+  {
+    path: '/instances',
+    title: 'Instances',
+    icon: '▦',
+    group: 'overzicht',
+    permission: 'clusterMembers',
+    synonyms: ['Cluster', 'Members', 'Instanties', 'Nodes', 'Replicas', 'Servers'],
+  },
   {
     path: '/statistics',
     title: 'Statistics',
@@ -263,7 +272,13 @@ export const NAVIGATION: Destination[] = [
     primary: false,
     parent: '/configurations/manage',
     permission: 'uploadConfiguration',
-    synonyms: ['Upload Config', 'Configuratie uploaden', 'Uploaden', 'New version', 'Nieuwe versie'],
+    synonyms: [
+      'Upload Config',
+      'Configuratie uploaden',
+      'Uploaden',
+      'New version',
+      'Nieuwe versie',
+    ],
   },
   {
     path: '/scheduler',
@@ -542,15 +557,7 @@ export const NAVIGATION: Destination[] = [
     icon: '⚿',
     group: 'beheer',
     permission: 'getSecurityItems',
-    synonyms: [
-      'Security',
-      'Beveiliging',
-      'Certificates',
-      'Certificaten',
-      'Rollen',
-      'Roles',
-      'TLS',
-    ],
+    synonyms: ['Security', 'Beveiliging', 'Certificates', 'Certificaten', 'Rollen', 'Roles', 'TLS'],
   },
   // Geen upstream-routeguard; getServiceListeners staat voor "iedere consolerol".
   {
@@ -604,10 +611,18 @@ export interface SearchSource {
   recent?: ReadonlyArray<{ configuration: string; adapter: string }>;
   /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
   jobs?: ReadonlyArray<{ group: string; name: string }>;
+  /** Clusterleden (A7): sleutel voor `?member=`, naam voor mensen, host, adres en versie. */
+  instances?: ReadonlyArray<{
+    key: string;
+    label: string;
+    host: string;
+    address: string;
+    version?: string;
+  }>;
 }
 
 export type SearchGroup =
-  'Recent' | 'Pages' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
+  'Recent' | 'Pages' | 'Instances' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
 
 export interface SearchEntry {
   id: string;
@@ -628,6 +643,7 @@ export interface SearchResult extends SearchEntry {
 export const GROUPS: SearchGroup[] = [
   'Recent',
   'Pages',
+  'Instances',
   'Configurations',
   'Adapters',
   'Message storage',
@@ -694,6 +710,18 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
         ],
       });
     }
+  // Instanties zijn console-breed zichtbaar; kiezen wisselt alleen het doel, niet de app.
+  for (const instance of source.instances ?? []) {
+    entries.push({
+      id: 'instance:' + instance.key,
+      group: 'Instances',
+      title: instance.label,
+      context: ['Instance', instance.address, instance.version].filter(Boolean).join(' · '),
+      url: link('/status', { member: instance.key }),
+      icon: '▦',
+      terms: [instance.label, instance.key, instance.host, instance.address, 'Instance'],
+    });
+  }
   // Versiebeheer bestaat alleen voor databaseconfiguraties en volgt het eigen leesrecht.
   if (allowed('getConfigurationDetailsByName'))
     for (const configuration of source.configurations ?? []) {

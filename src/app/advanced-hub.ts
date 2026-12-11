@@ -100,14 +100,13 @@ import { StatusChip } from './wearefrank/status-chip';
             <div class="tool-card__head">
               <h3>
                 <a [href]="link.href" target="_blank" rel="noopener noreferrer"
-                  >{{ link.title
-                  }}<span class="visually-hidden"> (opens in a new tab)</span></a
+                  >{{ link.title }}<span class="visually-hidden"> (opens in a new tab)</span></a
                 >
               </h3>
               <wf-icon name="external" [size]="14" />
             </div>
             <p>{{ link.summary }}</p>
-                      </li>
+          </li>
         }
       </ul>
     </section>

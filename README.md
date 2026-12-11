@@ -19,6 +19,33 @@ Open <http://127.0.0.1:4201/iaf/gui/#/status>. Frank vraagt zelf om HTTP Basic-a
 docker compose -p frank-console-issue4 -f compose.issue4.yml down
 ```
 
+## Meerdere instanties (cluster)
+
+In productie draaien meerdere Frank!Framework-instanties zonder eigen console (`HazelcastInboundGateway`) en één losse Frank!Console (`HazelcastOutboundGateway`) die ze allemaal toont. `compose.cluster.yml` bootst dat lokaal na: een losse console op poort 18090 en de service `frank` met twee replica's. Beide replica's heten `FrankCluster`; ze verschillen in member-id, adres (`frank-cluster-frank-1`, `frank-cluster-frank-2`) en containernaam.
+
+```sh
+docker compose -p frank-cluster -f compose.cluster.yml up -d
+npm run build
+FRANK_PREVIEW_PORT=4302 FRANK_BACKEND_PORT=18090 npm start
+```
+
+Open <http://localhost:4302/iaf/gui/> en meld je aan met `admin` / `admin`. Gebruik `localhost` en niet `127.0.0.1`: cookies horen bij de host en niet bij de poort, dus zo botst de sessie niet met de testinstantie op 4301. `FRANK_BACKEND_BASE=http://host:poort` kan in plaats van `FRANK_BACKEND_PORT`. De losse console levert de API net als de ingebedde onder `/iaf/api`; de upstream-console zelf staat daar op `/`.
+
+Wat je ziet:
+
+- **Instances** (startpagina bij meer dan één worker): een kaart per instantie met naam, host, adres, versie, starttijd (oudste adapter), bereikbaarheid en laatste ophaling, plus een matrix configuraties × instanties met status, adapters in fout en berichten. Een cel opent die configuratie op die instantie.
+- **Instantiebadge** in de kop: van welke instantie de getoonde data komt. Klik erop om te wisselen; de pagina blijft, alleen de data laadt opnieuw. Bevestigingsdialogen noemen de instantie.
+- **`?member=`** staat in elke link en deeplink: de naam, of bij dubbele namen de host uit het adres. UUID, volledig adres of containernaam werken ook.
+- Het zoekpalet vindt instanties; adapters tonen de instantie als context.
+
+Frank 10.3.0 kent per HTTP-sessie één doel-member (`POST /iaf/api/cluster/members {id}`, met de `XSRF-TOKEN`-cookie als `X-XSRF-TOKEN`-header). Het overzicht vraagt de members daarom na elkaar op (maximaal 8 s per member), zet het doel daarna terug en ververst elke 30 s. Een trage instantie blokkeert de rest niet en wordt als *Timed out* gemeld. Zonder workers (de ingebedde console geeft `[]`) blijft alles als vanouds: geen badge, geen Instances. Rechten gelden voor de hele console; `ClusterService.can(action, memberId)` is het haakje voor rechten per instantie.
+
+De live clustertest draait tegen deze opzet:
+
+```sh
+FRANK_LIVE=1 FRANK_CLUSTER=1 FRANK_PREVIEW_PORT=4203 npx playwright test
+```
+
 ## Upstream-console ernaast en terugvallen
 
 `npm start` levert de upstream-console van Frank ook op <http://127.0.0.1:4201/iaf/gui-upstream/>. `FRANK_CONSOLE=upstream npm start` laat `/iaf/gui/` weer de upstream-console leveren (terugval). Zie [omschakelplan](docs/omschakelplan.md).

@@ -126,9 +126,7 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
     </form>
 
     <p class="visually-hidden" aria-live="polite">
-      {{
-        loading() ? 'Reading table' : result() ? result()!.rows.length + ' rows loaded' : ''
-      }}
+      {{ loading() ? 'Reading table' : result() ? result()!.rows.length + ' rows loaded' : '' }}
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -138,7 +136,13 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
     @if (result(); as rows) {
       <section class="card result-card" aria-labelledby="browse-result-title">
         <div class="result-card__head">
-          <h2 id="browse-result-title" tabindex="-1">@if (rows.rows.length === 1) {1 row} @else { {{ rows.rows.length }} rows}</h2>
+          <h2 id="browse-result-title" tabindex="-1">
+            @if (rows.rows.length === 1) {
+              1 row
+            } @else {
+              {{ rows.rows.length }} rows
+            }
+          </h2>
         </div>
         @if (query()) {
           <p class="hint mono">{{ query() }}</p>

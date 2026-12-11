@@ -41,6 +41,11 @@ export const routes: Routes = [
     data: { title: 'Adapter Status' },
   },
   {
+    path: 'instances',
+    loadComponent: () => import('./instances').then((m) => m.Instances),
+    data: { title: 'Instances' },
+  },
+  {
     path: 'statistics',
     loadComponent: () => import('./statistics-overview').then((m) => m.StatisticsOverview),
     data: { title: 'Statistics' },

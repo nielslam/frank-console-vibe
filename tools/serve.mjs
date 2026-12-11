@@ -11,7 +11,13 @@ function localPort(name, fallback) {
   return value;
 }
 
-const backend = new URL(`http://127.0.0.1:${localPort('FRANK_BACKEND_PORT', 18084)}`);
+// Standaard de lokale testinstantie (18084, ingebedde console). FRANK_BACKEND_PORT=18090 of
+// FRANK_BACKEND_BASE=http://127.0.0.1:18090 wijst naar de losse clusterconsole (compose.cluster.yml);
+// die levert de API ook onder /iaf/api.
+const backend = process.env.FRANK_BACKEND_BASE
+  ? new URL(process.env.FRANK_BACKEND_BASE)
+  : new URL(`http://127.0.0.1:${localPort('FRANK_BACKEND_PORT', 18084)}`);
+if (backend.protocol !== 'http:') throw new Error('FRANK_BACKEND_BASE moet een http-URL zijn');
 const root = resolve(process.env.FRANK_STATIC_DIR ?? 'dist/frank-console/browser');
 const base = '/iaf/gui/';
 // Proefuitrol (#13): de upstream-console van Frank blijft naast de nieuwe bereikbaar, en
@@ -145,6 +151,6 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(port, '127.0.0.1', () =>
   console.log(
-    `Frank!Console (${consoleMode === 'new' ? 'nieuw' : 'upstream'}) op http://127.0.0.1:${port}${base}; upstream ook op ${upstreamBase}`,
+    `Frank!Console (${consoleMode === 'new' ? 'nieuw' : 'upstream'}) op http://127.0.0.1:${port}${base} tegen ${backend.origin}; upstream ook op ${upstreamBase}`,
   ),
 );

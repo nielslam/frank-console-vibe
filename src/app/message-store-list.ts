@@ -318,7 +318,10 @@ export class MessageStoreList implements OnInit {
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.notice.set({ tone: 'success', text: `${plural(ids.length, 'message')} downloaded as ZIP.` });
+          this.notice.set({
+            tone: 'success',
+            text: `${plural(ids.length, 'message')} downloaded as ZIP.`,
+          });
         },
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);

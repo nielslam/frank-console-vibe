@@ -269,8 +269,7 @@ export function validateJob(form: JobForm): Partial<Record<keyof JobForm, string
   if (!cron && !interval) errors.cron = 'Enter a cron expression or an interval.';
   else if (cron && !cronShapeValid(cron))
     errors.cron = 'A Quartz cron expression has six or seven fields, such as 0 0 3 * * ?.';
-  if (interval && !/^\d+$/.test(interval))
-    errors.interval = 'Use a whole number of milliseconds.';
+  if (interval && !/^\d+$/.test(interval)) errors.interval = 'Use a whole number of milliseconds.';
   else if (interval && Number(interval) <= 0)
     errors.interval = 'The interval must be greater than 0.';
   if (form.description.length > 255) errors.description = 'At most 255 characters.';

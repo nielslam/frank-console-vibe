@@ -12,6 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
+import { ClusterService, memberHost } from './cluster';
 import { FrankApi } from './frank-api';
 import { RecentTargets } from './recent-targets';
 import { Icon } from './wearefrank/icon';
@@ -36,6 +37,7 @@ export class CommandPalette {
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private readonly recent = inject(RecentTargets);
+  private readonly cluster = inject(ClusterService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private request?: Subscription;
@@ -77,6 +79,13 @@ export class CommandPalette {
         ...this.objects(),
         jobs: this.jobs(),
         recent: this.recent.items(),
+        instances: this.cluster.members().map((member) => ({
+          key: this.cluster.key(member),
+          label: this.cluster.label(member),
+          host: member.attributes?.name ?? memberHost(member),
+          address: member.address,
+          version: member.attributes?.version,
+        })),
       }),
       this.query(),
     ),
