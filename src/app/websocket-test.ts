@@ -18,16 +18,16 @@ type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Diagnostiek</p>
-        <h1>WebSocket-test</h1>
+        <p class="eyebrow">Advanced · Diagnostics</p>
+        <h1>WebSocket Test</h1>
         <p>
-          Controleer of live updates werken: Frank stuurt een testbericht via de WebSocket terug.
+          Check whether live updates work: Frank sends a test message back via the WebSocket.
         </p>
       </div>
       <div class="header-actions">
         <wf-status-chip [tone]="tones[state()]">{{ labels[state()] }}</wf-status-chip>
         @if (state() === 'connected') {
-          <button type="button" class="btn" (click)="disconnect()">Verbinding sluiten</button>
+          <button type="button" class="btn" (click)="disconnect()">Close connection</button>
         } @else {
           <button
             type="button"
@@ -35,17 +35,17 @@ type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
             (click)="connect()"
             [disabled]="state() === 'connecting'"
           >
-            <wf-icon name="link" [size]="16" />Verbinden
+            <wf-icon name="link" [size]="16" />Connect
           </button>
         }
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     <form class="card" novalidate (submit)="$event.preventDefault(); push()">
       <div class="field">
-        <label for="ws-message">Testbericht</label>
+        <label for="ws-message">Test message</label>
         <input
           id="ws-message"
           type="text"
@@ -60,23 +60,23 @@ type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
           class="btn btn--primary"
           [disabled]="state() !== 'connected' || !message().trim()"
         >
-          <wf-icon name="upload" [size]="16" />Versturen
+          <wf-icon name="upload" [size]="16" />Send
         </button>
       </div>
     </form>
     <section class="card result-card" aria-labelledby="ws-log">
-      <div class="result-card__head"><h2 id="ws-log">Verloop</h2></div>
+      <div class="result-card__head"><h2 id="ws-log">Log</h2></div>
       <pre
         class="result-output socket-log"
         tabindex="0"
         role="log"
         aria-live="polite"
-        aria-label="Verloop van de WebSocket"
+        aria-label="WebSocket log"
         >{{
           log().join(
             '
 '
-          ) || 'Nog geen verbinding.'
+          ) || 'No connection yet.'
         }}</pre>
     </section>
   `,
@@ -90,11 +90,11 @@ export class WebsocketTest {
   readonly message = signal('');
   readonly log = signal<string[]>([]);
   readonly labels: Record<SocketState, string> = {
-    idle: 'Niet verbonden',
-    connecting: 'Verbinden…',
-    connected: 'Verbonden',
-    closed: 'Gesloten',
-    error: 'Fout',
+    idle: 'Not connected',
+    connecting: 'Connecting…',
+    connected: 'Connected',
+    closed: 'Closed',
+    error: 'Error',
   };
   readonly tones: Record<SocketState, 'good' | 'warn' | 'error' | 'info' | 'neutral'> = {
     idle: 'neutral',
@@ -112,13 +112,13 @@ export class WebsocketTest {
     this.disconnect();
     this.state.set('connecting');
     const url = socketUrl(window.location, this.frank.apiRoot);
-    this.write('Verbinden met ' + url);
+    this.write('Connecting to ' + url);
     let socket: WebSocket;
     try {
       socket = new WebSocket(url);
     } catch {
       this.state.set('error');
-      this.write('WebSocket kon niet worden geopend.');
+      this.write('WebSocket could not be opened.');
       return;
     }
     this.socket = socket;
@@ -129,25 +129,25 @@ export class WebsocketTest {
         if (frame.command === 'CONNECTED') {
           this.state.set('connected');
           this.write(
-            'Verbonden' + (frame.headers['user-name'] ? ' als ' + frame.headers['user-name'] : ''),
+            'Connected' + (frame.headers['user-name'] ? ' as ' + frame.headers['user-name'] : ''),
           );
           socket.send(stompFrame('SUBSCRIBE', { id: 'console-test', destination: '/event/test' }));
         } else if (frame.command === 'MESSAGE') {
-          this.write('Ontvangen op ' + (frame.headers['destination'] ?? '?') + ': ' + frame.body);
+          this.write('Received on ' + (frame.headers['destination'] ?? '?') + ': ' + frame.body);
         } else if (frame.command === 'ERROR') {
-          this.write('Fout van de server: ' + (frame.headers['message'] ?? frame.body));
+          this.write('Error from the server: ' + (frame.headers['message'] ?? frame.body));
         }
       }
     };
     socket.onerror = () => {
       this.state.set('error');
-      this.write('WebSocket-fout. Controleer of de console de WebSocket mag gebruiken.');
+      this.write('WebSocket error. Check whether the console may use the WebSocket.');
     };
     socket.onclose = (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
       if (this.state() !== 'error') this.state.set('closed');
-      this.write('Verbinding gesloten (' + event.code + ')');
+      this.write('Connection closed (' + event.code + ')');
     };
   }
 
@@ -161,7 +161,7 @@ export class WebsocketTest {
         JSON.stringify({ message: text }),
       ),
     );
-    this.write('Verstuurd naar /debug: ' + text);
+    this.write('Sent to /debug: ' + text);
     this.message.set('');
   }
 
@@ -176,11 +176,11 @@ export class WebsocketTest {
       // Al gesloten.
     }
     this.state.set('closed');
-    this.write('Verbinding gesloten');
+    this.write('Connection closed');
   }
 
   private write(line: string): void {
-    const time = new Date().toLocaleTimeString('nl-NL');
+    const time = new Date().toLocaleTimeString('en-GB');
     this.log.update((lines) => [...lines.slice(-199), `${time}  ${line}`]);
   }
 }

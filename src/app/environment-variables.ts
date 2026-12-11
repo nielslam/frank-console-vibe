@@ -48,21 +48,21 @@ export class EnvironmentVariables implements OnInit {
     return [
       {
         id: 'constants',
-        title: 'Application constants',
-        context: selected === GLOBAL ? 'Globaal' : selected,
+        title: 'Application Constants',
+        context: selected === GLOBAL ? 'Global' : selected,
         rows: toProperties(data['Application Constants']?.[selected], query),
         total: Object.keys(data['Application Constants']?.[selected] ?? {}).length,
       },
       {
         id: 'environment',
-        title: 'Omgevingsvariabelen',
-        context: 'Proces',
+        title: 'Environment Variables',
+        context: 'Process',
         rows: toProperties(data['Environment Variables'], query),
         total: Object.keys(data['Environment Variables'] ?? {}).length,
       },
       {
         id: 'system',
-        title: 'Systeemproperties',
+        title: 'System Properties',
         context: 'JVM',
         rows: toProperties(data['System Properties'], query),
         total: Object.keys(data['System Properties'] ?? {}).length,
@@ -94,7 +94,7 @@ export class EnvironmentVariables implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(failureText(error, 'Omgevingsvariabelen ophalen'));
+          this.error.set(failureText(error, 'Fetching environment variables'));
         },
       });
   }

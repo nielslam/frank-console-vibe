@@ -87,14 +87,14 @@ describe('configuration helpers', () => {
   });
 
   it('labels state and lets a load exception win', () => {
-    expect(stateChip({ name: 'A', state: 'STARTED' })).toEqual({ tone: 'good', label: 'Gestart' });
+    expect(stateChip({ name: 'A', state: 'STARTED' })).toEqual({ tone: 'good', label: 'Started' });
     expect(stateChip({ name: 'A', state: 'STARTED', exception: 'boom' }).tone).toBe('error');
   });
 
-  it('searches name, version, Dutch loader label and user', () => {
+  it('searches name, version, loader label and user', () => {
     const row = { name: 'Payments', version: '1_2', type: 'DirectoryClassLoader', user: 'niels' };
     expect(matches(row, 'pay')).toBe(true);
-    expect(matches(row, 'map')).toBe(true);
+    expect(matches(row, 'directory')).toBe(true);
     expect(matches(row, 'NIELS')).toBe(true);
     expect(matches(row, 'orders')).toBe(false);
   });
@@ -123,8 +123,8 @@ describe('upload checks', () => {
 
   it('rejects a wrong file type, an empty file and a non-zip before sending', () => {
     expect(checkUpload({ name: 'gateway.yaml', size: 10 }, null).error).toContain('.yaml');
-    expect(checkUpload({ name: 'a.zip', size: 0 }, null).error).toBe('Het bestand is leeg.');
-    expect(checkUpload({ name: 'a.zip', size: 3 }, null).error).toContain('geen geldig zip');
+    expect(checkUpload({ name: 'a.zip', size: 0 }, null).error).toBe('The file is empty.');
+    expect(checkUpload({ name: 'a.zip', size: 3 }, null).error).toContain('not a valid zip');
     expect(zipEntries(new TextEncoder().encode('not a zip at all, sorry'))).toBeNull();
   });
 
@@ -147,12 +147,12 @@ describe('upload checks', () => {
   });
 
   it('parses per-configuration upload results and maps known failures', () => {
-    expect(uploadOutcomes({ 'Demo: 3_x': 'loaded', 'Other: 1': 'kapot' })).toEqual([
-      { key: 'Demo: 3_x', name: 'Demo', version: '3_x', ok: true, message: 'Opgeslagen' },
-      { key: 'Other: 1', name: 'Other', version: '1', ok: false, message: 'kapot' },
+    expect(uploadOutcomes({ 'Demo: 3_x': 'loaded', 'Other: 1': 'broken' })).toEqual([
+      { key: 'Demo: 3_x', name: 'Demo', version: '3_x', ok: true, message: 'Saved' },
+      { key: 'Other: 1', name: 'Other', version: '1', ok: false, message: 'broken' },
     ]);
     expect(uploadFailure(500, 'Unique index or primary key violation', false)).toMatch(/^Conflict/);
-    expect(uploadFailure(500, 'Access Denied', true)).toContain('geweigerd');
+    expect(uploadFailure(500, 'Access Denied', true)).toContain('refused');
     expect(
       uploadFailure(500, 'no (valid) [META-INF/MANIFEST.MF] or [BuildInfo.properties]', false),
     ).toContain('BuildInfo');
@@ -166,7 +166,7 @@ describe('version comparison', () => {
     const lines = diffLines(before, after, 1)!;
     expect(lines.filter((l) => l.kind === 'del').map((l) => l.text)).toEqual(['f']);
     expect(lines.filter((l) => l.kind === 'add').map((l) => l.text)).toEqual(['F', 'k']);
-    expect(lines[0]).toEqual({ kind: 'gap', text: '4 ongewijzigde regels' });
+    expect(lines[0]).toEqual({ kind: 'gap', text: '4 unchanged lines' });
   });
 
   it('compares two archives file by file', async () => {
@@ -184,9 +184,9 @@ describe('version comparison', () => {
 
 describe('configuration routes and XML', () => {
   it('picks the most specific destination and recognises the versions route', () => {
-    expect(destinationFor('/configurations/upload')?.title).toBe('Configuratie uploaden');
-    expect(destinationFor('/configurations')?.title).toBe('Configuratie-XML');
-    expect(destinationFor('/configurations/manage')?.title).toBe('Configuraties');
+    expect(destinationFor('/configurations/upload')?.title).toBe('Upload Configuration');
+    expect(destinationFor('/configurations')?.title).toBe('Show Configuration');
+    expect(destinationFor('/configurations/manage')?.title).toBe('Manage Configurations');
     expect(isVersions('/configurations/manage/My%20DB')).toBe(true);
     expect(isVersions('/configurations/manage')).toBe(false);
   });

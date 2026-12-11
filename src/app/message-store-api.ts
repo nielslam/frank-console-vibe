@@ -38,14 +38,14 @@ export function isDenied(error: HttpErrorResponse): boolean {
 }
 
 export function failureText(error: HttpErrorResponse, what: string): string {
-  if (isDenied(error)) return `Frank heeft ${what.toLowerCase()} geweigerd voor jouw rol.`;
-  if (error.status === 404) return `${what} is niet gevonden.`;
+  if (isDenied(error)) return `Frank refused ${what.toLowerCase()} for your role.`;
+  if (error.status === 404) return `${what} was not found.`;
   // Frank geeft bij een mislukte actie de reden mee; begrensd tonen, want die kan payload bevatten.
   const body = error.error as { error?: unknown } | string | null;
   const reason =
     typeof body === 'object' && body && typeof body.error === 'string' ? body.error : '';
   const detail = reason ? ': ' + (reason.length > 300 ? reason.slice(0, 299) + '…' : reason) : '';
-  return `${what} is mislukt (${error.status || 'netwerkfout'})${detail}`;
+  return `${what} failed (${error.status || 'network error'})${detail}`;
 }
 
 export interface MutationResult {

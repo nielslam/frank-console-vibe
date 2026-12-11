@@ -60,9 +60,9 @@ export function describeStore(
   if (location.source === 'pipes') {
     return {
       kind: 'audit',
-      title: 'Berichtlog van pipe',
+      title: 'Pipe message log',
       explanation:
-        'Auditlog: kopieën van berichten die deze pipe heeft verstuurd. Bekijken en downloaden verandert niets.',
+        'Audit log: copies of messages this pipe has sent. Viewing and downloading changes nothing.',
       tone: 'good',
     };
   }
@@ -70,47 +70,47 @@ export function describeStore(
     case 'Error':
       return {
         kind: 'error',
-        title: 'Foutopslag',
+        title: 'Error store',
         explanation:
-          'Foutopslag: berichten waarvan de verwerking is mislukt. Opnieuw verwerken voert de adapter opnieuw uit.',
+          'Error store: messages whose processing failed. Resending runs the adapter again.',
         tone: 'error',
       };
     case 'Available':
       return {
         kind: 'queue',
-        title: 'Wachtrij',
-        explanation: 'Wachtrij: berichten die klaarstaan om door deze receiver te worden verwerkt.',
+        title: 'Queue',
+        explanation: 'Queue: messages ready to be processed by this receiver.',
         tone: 'info',
       };
     case 'InProcess':
       return {
         kind: 'processing',
-        title: 'In verwerking',
+        title: 'In Process',
         explanation:
-          'Wachtrij: berichten die op dit moment worden verwerkt. Ze kunnen nog op de achtergrond actief zijn.',
+          'Queue: messages currently being processed. They may still be active in the background.',
         tone: 'warn',
       };
     case 'Hold':
       return {
         kind: 'hold',
-        title: 'Vastgehouden',
+        title: 'On Hold',
         explanation:
-          'Wachtrij: berichten die bewust zijn vastgehouden en niet automatisch worden verwerkt.',
+          'Queue: messages deliberately held that are not processed automatically.',
         tone: 'warn',
       };
     case 'Done':
       return {
         kind: 'audit',
-        title: 'Auditlog',
+        title: 'Message Log',
         explanation:
-          'Auditlog: berichten die deze receiver heeft verwerkt. Bekijken en downloaden verandert niets.',
+          'Audit log: messages this receiver has processed. Viewing and downloading changes nothing.',
         tone: 'good',
       };
     default:
       return {
         kind: 'queue',
         title: location.processState,
-        explanation: 'Berichtopslag van deze receiver.',
+        explanation: 'Message storage of this receiver.',
         tone: 'neutral',
       };
   }
@@ -166,18 +166,18 @@ export function encodeMessageId(id: string): string {
 
 /** Tekstfilters die de server ondersteunt, met hun queryparameter in de API. */
 export const TEXT_FILTERS: ReadonlyArray<{ param: string; property: string; label: string }> = [
-  { param: 'id', property: 'id', label: 'Opslag-ID' },
-  { param: 'messageId', property: 'originalId', label: 'Origineel bericht-ID' },
-  { param: 'correlationId', property: 'correlationId', label: 'Correlatie-ID' },
-  { param: 'comment', property: 'comment', label: 'Opmerking' },
+  { param: 'id', property: 'id', label: 'Storage ID' },
+  { param: 'messageId', property: 'originalId', label: 'Original message ID' },
+  { param: 'correlationId', property: 'correlationId', label: 'Correlation ID' },
+  { param: 'comment', property: 'comment', label: 'Comment' },
   { param: 'label', property: 'label', label: 'Label' },
   { param: 'host', property: 'host', label: 'Host' },
   { param: 'type', property: 'type', label: 'Type' },
-  { param: 'message', property: 'message', label: 'Inhoud bevat' },
+  { param: 'message', property: 'message', label: 'Content contains' },
 ];
 export const DATE_FILTERS = [
-  { param: 'startDate', label: 'Vanaf' },
-  { param: 'endDate', label: 'Tot en met' },
+  { param: 'startDate', label: 'From' },
+  { param: 'endDate', label: 'Up to and including' },
 ] as const;
 export const FILTER_PARAMS = [...TEXT_FILTERS.map((f) => f.param), 'startDate', 'endDate'];
 export const PAGE_SIZES = [10, 20, 50, 100];
@@ -275,10 +275,10 @@ export function detectFormat(
 const FORMAT_LABELS: Record<PayloadFormat, string> = {
   xml: 'XML',
   json: 'JSON',
-  text: 'Tekst',
-  'invalid-xml': 'Ongeldige XML',
-  'invalid-json': 'Ongeldige JSON',
-  empty: 'Geen inhoud',
+  text: 'Text',
+  'invalid-xml': 'Invalid XML',
+  'invalid-json': 'Invalid JSON',
+  empty: 'No content',
 };
 
 /** Toont hooguit `limit` tekens en maakt stuurtekens zichtbaar, zodat grote of kapotte payloads leesbaar blijven. */
@@ -320,6 +320,6 @@ export function partialFailures(body: unknown): string[] {
     .slice(0, 20)
     .map(String)
     .map((reason) => (reason.length > 300 ? reason.slice(0, 299) + '…' : reason));
-  if (body.length > 20) lines.push(`… en nog ${body.length - 20} andere fouten.`);
+  if (body.length > 20) lines.push(`… and ${body.length - 20} more errors.`);
   return lines;
 }

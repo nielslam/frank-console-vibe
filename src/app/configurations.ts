@@ -40,33 +40,33 @@ export function hasVersions(configuration: Pick<ConfigurationInfo, 'type'>): boo
 
 const LOADERS: Record<string, string> = {
   DatabaseClassLoader: 'Database',
-  DirectoryClassLoader: 'Map',
-  WebAppClassLoader: 'Applicatie',
-  JarFileClassLoader: 'JAR-bestand',
-  ScanningDirectoryClassLoader: 'Map (scan)',
+  DirectoryClassLoader: 'Directory',
+  WebAppClassLoader: 'Application',
+  JarFileClassLoader: 'JAR file',
+  ScanningDirectoryClassLoader: 'Directory (scan)',
   DummyClassLoader: 'Dummy',
 };
 
 export function loaderLabel(type: string | undefined): string {
-  return type ? (LOADERS[type] ?? type) : 'Onbekend';
+  return type ? (LOADERS[type] ?? type) : 'Unknown';
 }
 
 export type Tone = 'neutral' | 'good' | 'warn' | 'error' | 'info';
 
 /** Statuspil per runstate; `exception` wint altijd. */
 export function stateChip(configuration: ConfigurationInfo): { tone: Tone; label: string } {
-  if (configuration.exception) return { tone: 'error', label: 'Fout bij laden' };
+  if (configuration.exception) return { tone: 'error', label: 'Error while loading' };
   const states: Record<string, { tone: Tone; label: string }> = {
-    STARTED: { tone: 'good', label: 'Gestart' },
-    STARTING: { tone: 'info', label: 'Starten' },
-    STOPPED: { tone: 'neutral', label: 'Gestopt' },
-    STOPPING: { tone: 'info', label: 'Stoppen' },
-    ERROR: { tone: 'error', label: 'Fout' },
-    EXCEPTION_STARTING: { tone: 'error', label: 'Fout bij starten' },
-    EXCEPTION_STOPPING: { tone: 'error', label: 'Fout bij stoppen' },
+    STARTED: { tone: 'good', label: 'Started' },
+    STARTING: { tone: 'info', label: 'Starting' },
+    STOPPED: { tone: 'neutral', label: 'Stopped' },
+    STOPPING: { tone: 'info', label: 'Stopping' },
+    ERROR: { tone: 'error', label: 'Error' },
+    EXCEPTION_STARTING: { tone: 'error', label: 'Error while starting' },
+    EXCEPTION_STOPPING: { tone: 'error', label: 'Error while stopping' },
   };
   return (
-    states[configuration.state ?? ''] ?? { tone: 'warn', label: configuration.state ?? 'Onbekend' }
+    states[configuration.state ?? ''] ?? { tone: 'warn', label: configuration.state ?? 'Unknown' }
   );
 }
 
@@ -131,13 +131,13 @@ export function checkUpload(
   const extension = /\.[^.]+$/.exec(file.name.toLowerCase())?.[0] ?? '';
   if (!ACCEPTED_EXTENSIONS.includes(extension))
     return {
-      error: `Dit bestandstype wordt niet ondersteund (${extension || 'geen extensie'}). Kies een .zip of .jar.`,
+      error: `This file type is not supported (${extension || 'no extension'}). Choose a .zip or .jar.`,
       detected: [],
     };
-  if (file.size === 0) return { error: 'Het bestand is leeg.', detected: [] };
+  if (file.size === 0) return { error: 'The file is empty.', detected: [] };
   if (!entries)
     return {
-      error: 'Dit bestand is geen geldig zip-archief. Frank kan het niet lezen.',
+      error: 'This file is not a valid zip archive. Frank cannot read it.',
       detected: [],
     };
   const buildInfo = entries.filter((entry) => /(^|\/)BuildInfo\.properties$/i.test(entry.name));
@@ -145,7 +145,7 @@ export function checkUpload(
   if (!buildInfo.length && !manifest)
     return {
       error:
-        'In het archief staat geen BuildInfo.properties of META-INF/MANIFEST.MF. Frank heeft een van beide nodig om naam en versie te bepalen.',
+        'The archive contains no BuildInfo.properties or META-INF/MANIFEST.MF. Frank needs one of them to determine name and version.',
       detected: [],
     };
   return { detected: [], manifestOnly: !buildInfo.length };
@@ -182,21 +182,21 @@ export function uploadOutcomes(body: unknown): UploadOutcome[] {
       name: split > 0 ? key.slice(0, split) : key,
       version: split > 0 ? key.slice(split + 2) : '',
       ok: message === 'loaded',
-      message: message === 'loaded' ? 'Opgeslagen' : truncate(message, 300),
+      message: message === 'loaded' ? 'Saved' : truncate(message, 300),
     };
   });
 }
 
 /** Vertaalt bekende uploadfouten van Frank 10.3.0 naar een concrete melding. */
 export function uploadFailure(status: number, reason: string, denied: boolean): string {
-  if (denied) return 'Je rol mag geen configuraties uploaden. Frank heeft de upload geweigerd.';
+  if (denied) return 'Your role may not upload configurations. Frank refused the upload.';
   if (/unique index or primary key|already exists|duplicate/i.test(reason))
-    return 'Conflict: deze versie van de configuratie bestaat al in de database. Verhoog de versie in BuildInfo.properties en probeer het opnieuw.';
+    return 'Conflict: this version of the configuration already exists in the database. Increase the version in BuildInfo.properties and try again.';
   if (/MANIFEST\.MF|BuildInfo\.properties/.test(reason))
-    return 'Frank vond geen geldige BuildInfo.properties of META-INF/MANIFEST.MF in het archief.';
-  if (status === 413) return 'Het bestand is te groot voor de server.';
-  if (status === 400) return 'Frank heeft de upload afgewezen: het formulier is onvolledig.';
-  return `Upload mislukt (${status || 'netwerkfout'})${reason ? ': ' + truncate(reason, 300) : ''}`;
+    return 'Frank found no valid BuildInfo.properties or META-INF/MANIFEST.MF in the archive.';
+  if (status === 413) return 'The file is too large for the server.';
+  if (status === 400) return 'Frank rejected the upload: the form is incomplete.';
+  return `Upload failed (${status || 'network error'})${reason ? ': ' + truncate(reason, 300) : ''}`;
 }
 
 export function truncate(value: string, max: number): string {
@@ -205,8 +205,8 @@ export function truncate(value: string, max: number): string {
 
 export function formatBytes(size: number): string {
   if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1).replace('.', ',')} kB`;
-  return `${(size / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} kB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /* ---------- Zip lezen (alleen centrale directory en tekstbestanden) ---------- */
@@ -256,7 +256,7 @@ export function zipEntries(data: Uint8Array): ZipEntry[] | null {
 /** Pakt één bestand uit (opgeslagen of deflate). */
 export async function zipText(data: Uint8Array, entry: ZipEntry): Promise<string> {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  if (view.getUint32(entry.offset, true) !== 0x04034b50) throw new Error('Ongeldige zip-invoer');
+  if (view.getUint32(entry.offset, true) !== 0x04034b50) throw new Error('Invalid zip entry');
   const start =
     entry.offset +
     30 +
@@ -264,7 +264,7 @@ export async function zipText(data: Uint8Array, entry: ZipEntry): Promise<string
     view.getUint16(entry.offset + 28, true);
   const raw = data.slice(start, start + entry.compressedSize);
   if (entry.method === 0) return new TextDecoder().decode(raw);
-  if (entry.method !== 8) throw new Error('Niet-ondersteunde compressie');
+  if (entry.method !== 8) throw new Error('Unsupported compression');
   // De opgegeven grootte komt uit het archief zelf: lees in stukken en stop bij overschrijding (zip-bom).
   const limit = Math.min(entry.size, 1_000_000);
   const reader = new Blob([raw])
@@ -278,12 +278,12 @@ export async function zipText(data: Uint8Array, entry: ZipEntry): Promise<string
     if (done) break;
     if (total + value.length > limit) {
       await reader.cancel();
-      throw new Error('Uitgepakte grootte wijkt af van de opgegeven grootte');
+      throw new Error('Uncompressed size differs from the stated size');
     }
     out.set(value, total);
     total += value.length;
   }
-  if (total !== entry.size) throw new Error('Uitgepakte grootte wijkt af van de opgegeven grootte');
+  if (total !== entry.size) throw new Error('Uncompressed size differs from the stated size');
   return new TextDecoder().decode(out.subarray(0, total));
 }
 
@@ -361,12 +361,12 @@ export function diffLines(before: string, after: string, context = 3): DiffLine[
   let hidden = 0;
   all.forEach((line, index) => {
     if (keep[index]) {
-      if (hidden) result.push({ kind: 'gap', text: `${hidden} ongewijzigde regels` });
+      if (hidden) result.push({ kind: 'gap', text: `${hidden} unchanged lines` });
       hidden = 0;
       result.push(line);
     } else hidden++;
   });
-  if (hidden && result.length) result.push({ kind: 'gap', text: `${hidden} ongewijzigde regels` });
+  if (hidden && result.length) result.push({ kind: 'gap', text: `${hidden} unchanged lines` });
   return result;
 }
 
@@ -383,7 +383,7 @@ export async function compareArchives(
 ): Promise<FileComparison[]> {
   const left = zipEntries(before);
   const right = zipEntries(after);
-  if (!left || !right) throw new Error('Een van de versies is geen geldig zip-archief.');
+  if (!left || !right) throw new Error('One of the versions is not a valid zip archive.');
   const byName = (entries: ZipEntry[]) =>
     new Map(
       entries.filter((entry) => !entry.name.endsWith('/')).map((entry) => [entry.name, entry]),

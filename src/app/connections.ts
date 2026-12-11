@@ -82,7 +82,7 @@ export class Connections implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(failureText(error, 'Verbindingen ophalen'));
+          this.error.set(failureText(error, 'Fetching connections'));
         },
       });
   }
@@ -95,7 +95,7 @@ export class Connections implements OnInit {
 
   directionLabel(direction: string): string {
     return (
-      ({ Inbound: 'Inkomend', Outbound: 'Uitgaand' } as Record<string, string>)[direction] ??
+      ({ Inbound: 'Inbound', Outbound: 'Outbound' } as Record<string, string>)[direction] ??
       direction
     );
   }

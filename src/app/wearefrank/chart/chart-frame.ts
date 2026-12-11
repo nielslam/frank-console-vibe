@@ -6,7 +6,7 @@ let next = 0;
 
 /**
  * Omlijsting voor elke grafiek: `<figure>` met bijschrift, een samenvattend label voor
- * hulptechnologie en een knop "Toon als tabel" die dezelfde cijfers als echte tabel toont
+ * hulptechnologie en een knop "Show as table" die dezelfde cijfers als echte tabel toont
  * (WCAG 1.1.1). Ook de hover-/focus-tooltip van de grafiek in de inhoud woont hier.
  */
 @Component({
@@ -27,7 +27,7 @@ let next = 0;
             [attr.aria-pressed]="table()"
             (click)="table.set(!table())"
           >
-            Toon als tabel
+            Show as table
           </button>
         }
       </div>

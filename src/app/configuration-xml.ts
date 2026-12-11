@@ -80,9 +80,9 @@ export class ConfigurationXml implements OnInit {
   async copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.xml() ?? '');
-      this.copied.set('XML gekopieerd naar het klembord.');
+      this.copied.set('XML copied to the clipboard.');
     } catch {
-      this.copied.set('Kopiëren is niet gelukt; selecteer de tekst handmatig.');
+      this.copied.set('Copying failed; select the text manually.');
     }
   }
 
@@ -101,7 +101,7 @@ export class ConfigurationXml implements OnInit {
     this.copied.set('');
     const name = this.name();
     if (!this.can(name ? 'getConfigurationByName' : 'getConfigurationXML')) {
-      this.error.set('Je rol mag deze configuratie-XML niet bekijken.');
+      this.error.set('Your role may not view this configuration XML.');
       return;
     }
     this.request = this.configurations
@@ -117,7 +117,7 @@ export class ConfigurationXml implements OnInit {
             );
         },
         error: (error: HttpErrorResponse) =>
-          this.error.set(failureText(error, 'Configuratie-XML ophalen')),
+          this.error.set(failureText(error, 'Fetching the configuration XML')),
       });
   }
 }

@@ -25,7 +25,7 @@ async function current(page: Page, hash: string): Promise<Outcome> {
   await expect(page.locator('main h1').first()).toBeVisible();
   await page.waitForTimeout(700);
   expect(pathOf(await page.evaluate(() => location.hash))).toBe(pathOf(hash));
-  const denied = page.getByRole('heading', { name: /^Geen toegang/ });
+  const denied = page.getByRole('heading', { name: /^No access/ });
   return (await denied.count()) > 0 ? 'geweigerd' : 'open';
 }
 
@@ -41,7 +41,7 @@ for (const [role, credentials] of Object.entries(roles)) {
       for (const route of parityRoutes) before[route.hash] = await upstream(page, route.hash);
 
       await page.goto('/iaf/gui/#/status');
-      await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
       const rows = [];
       for (const route of parityRoutes) {
         const after = await current(page, route.hash);

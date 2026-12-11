@@ -21,7 +21,7 @@ describe('recent test targets', () => {
 
   it('ignores corrupt or foreign storage values', () => {
     expect(parse(null)).toEqual([]);
-    expect(parse('{niet json')).toEqual([]);
+    expect(parse('{not json')).toEqual([]);
     expect(parse('{"a":1}')).toEqual([]);
     expect(
       parse('[{"configuration":"C","adapter":"A","time":1,"message":"x"},{"adapter":2}]'),

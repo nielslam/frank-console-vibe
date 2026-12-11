@@ -20,18 +20,18 @@ import { Icon } from './wearefrank/icon';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Berichtenverkeer</p>
-        <h1>Inline stores</h1>
-        <p>Receivers met berichten in een inline store, per status. Alleen aantallen.</p>
+        <p class="eyebrow">Advanced · Messaging</p>
+        <h1>Inline Stores</h1>
+        <p>Receivers with messages in an inline store, per status. Counts only.</p>
       </div>
       <div class="header-actions">
         <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-          <wf-icon name="refresh" [size]="16" />Vernieuwen
+          <wf-icon name="refresh" [size]="16" />Refresh
         </button>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -42,7 +42,7 @@ import { Icon } from './wearefrank/icon';
       <div
         class="skeleton"
         role="status"
-        aria-label="Inline stores laden"
+        aria-label="Loading inline stores"
         style="height: 8rem"
       ></div>
     }
@@ -51,23 +51,23 @@ import { Icon } from './wearefrank/icon';
         <section class="card result-card" [attr.aria-labelledby]="'inline-' + state.state">
           <div class="result-card__head">
             <h2 [id]="'inline-' + state.state">{{ state.label }}</h2>
-            <span class="hint">{{ state.total }} berichten</span>
+            <span class="hint">{{ state.total }} messages</span>
           </div>
           @if (state.items.length) {
             <div class="table-scroll">
               <table class="table">
                 <caption class="visually-hidden">
-                  Receivers met status
+                  Receivers with status
                   {{
                     state.label
                   }}
                 </caption>
                 <thead>
                   <tr>
-                    <th scope="col">Configuratie</th>
+                    <th scope="col">Configuration</th>
                     <th scope="col">Adapter</th>
                     <th scope="col">Receiver</th>
-                    <th scope="col" class="num">Berichten</th>
+                    <th scope="col" class="num">Messages</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -83,7 +83,7 @@ import { Icon } from './wearefrank/icon';
                         @if (canBrowse()) {
                           <a [routerLink]="link(state.state, item)"
                             >{{ item.messageCount
-                            }}<span class="visually-hidden"> berichten openen</span></a
+                            }}<span class="visually-hidden"> open messages</span></a
                           >
                         } @else {
                           {{ item.messageCount }}
@@ -95,7 +95,7 @@ import { Icon } from './wearefrank/icon';
               </table>
             </div>
           } @else {
-            <p class="hint">Geen receivers met deze status.</p>
+            <p class="hint">No receivers with this status.</p>
           }
         </section>
       }
@@ -144,7 +144,7 @@ export class InlineStores implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(failureText(error, 'Inline stores ophalen'));
+          this.error.set(failureText(error, 'Fetching inline stores'));
         },
       });
   }

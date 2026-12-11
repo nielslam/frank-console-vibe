@@ -66,7 +66,7 @@ export class JobFormPage implements OnInit {
     return current && !listeners.includes(current) ? [...listeners, current] : listeners;
   });
   readonly zone = computed(() =>
-    this.context().timezone ? zoneLabel(this.context().timezone) : 'onbekend (servertijd)',
+    this.context().timezone ? zoneLabel(this.context().timezone) : 'unknown (server time)',
   );
   readonly intervalText = computed(() => {
     const value = this.form().interval.trim();
@@ -84,35 +84,35 @@ export class JobFormPage implements OnInit {
       form.interval.trim() ? `${this.intervalText()} (${form.interval.trim()} ms)` : '',
     ]
       .filter(Boolean)
-      .join(' en ');
+      .join(' and ');
     const target = [
       { label: 'Job', value: form.name.trim() },
-      { label: 'Groep', value: form.group.trim() },
-      { label: 'Configuratie', value: form.configuration },
+      { label: 'Group', value: form.group.trim() },
+      { label: 'Configuration', value: form.configuration },
       { label: 'Adapter', value: form.adapter },
       { label: 'Listener', value: form.listener },
-      { label: 'Schema', value: schedule },
+      { label: 'Schedule', value: schedule },
     ];
     if (form.locker)
       target.push({ label: 'Locker', value: form.lockkey.trim() || `lock4[${form.name.trim()}]` });
     return this.edit()
       ? {
-          title: 'Job wijzigen',
+          title: 'Edit Job',
           consequence:
-            'Frank vervangt deze databasejob in de scheduler en in IBISSCHEDULES. De volgende uitvoering volgt het nieuwe schema.',
+            'Frank replaces this database job in the scheduler and in IBISSCHEDULES. The next run follows the new schedule.',
           target,
-          confirmLabel: 'Wijzigen',
+          confirmLabel: 'Save',
         }
       : {
-          title: 'Job toevoegen',
+          title: 'Add Job',
           consequence:
-            'Frank plant de job direct in en slaat hem op in IBISSCHEDULES. Hij stuurt het bericht volgens het schema naar de listener.',
+            'Frank schedules the job right away and stores it in IBISSCHEDULES. It sends the message to the listener according to the schedule.',
           target,
           warning:
             form.cron.trim() && form.interval.trim()
-              ? 'Je vult zowel cron als interval in. Frank krijgt beide; controleer na opslaan welk schema de job meldt.'
+              ? 'You entered both cron and interval. Frank receives both; check after saving which schedule the job reports.'
               : undefined,
-          confirmLabel: 'Toevoegen',
+          confirmLabel: 'Add',
         };
   });
 
@@ -142,13 +142,13 @@ export class JobFormPage implements OnInit {
             this.loading.set(false);
             if (detail.type !== 'DATABASE')
               this.notEditable.set(
-                'Deze job staat in de configuratie-XML. Alleen databasejobs zijn hier te wijzigen.',
+                'This job is defined in the configuration XML. Only database jobs can be edited here.',
               );
             this.form.set(jobToForm(detail));
           },
           error: (error: HttpErrorResponse) => {
             this.loading.set(false);
-            this.error.set(failureText(error, 'Job ophalen'));
+            this.error.set(failureText(error, 'Fetching the job'));
           },
         });
     } else {
@@ -206,7 +206,7 @@ export class JobFormPage implements OnInit {
         }),
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
-        this.error.set(failureText(error, this.edit() ? 'Job wijzigen' : 'Job toevoegen'));
+        this.error.set(failureText(error, this.edit() ? 'Editing the job' : 'Adding the job'));
       },
     });
   }

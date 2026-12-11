@@ -1,26 +1,26 @@
 <header class="page-header">
   <div>
-    <h1>Configuraties</h1>
+    <h1>Manage Configurations</h1>
     <p>
-      Overzicht van alle geladen configuraties. Versies bestaan voor configuraties uit de database
+      Overview of all loaded configurations. Versions exist for configurations from the database
       @if (rows()) {
-        ({{ databaseCount() }} van {{ rows()!.length }}).
+        ({{ databaseCount() }} of {{ rows()!.length }}).
       }
     </p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
     <wf-action-menu
-      label="Meer acties"
-      ariaLabel="Meer configuratieacties"
+      label="More actions"
+      ariaLabel="More configuration actions"
       [items]="pageActions()"
       (selected)="onPageAction($event)"
     />
     @if (can('uploadConfiguration')) {
       <a class="btn btn--primary" routerLink="/configurations/upload">
-        <wf-icon name="upload" [size]="16" />Configuratie uploaden
+        <wf-icon name="upload" [size]="16" />Upload Configuration
       </a>
     }
   </div>
@@ -36,7 +36,7 @@
   </div>
 }
 @if (busy()) {
-  <p class="muted" role="status">Herladen van {{ busy() }} loopt…</p>
+  <p class="muted" role="status">Reloading {{ busy() }}…</p>
 }
 
 @if (error()) {
@@ -50,54 +50,54 @@
   @if (!all.length) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-      <h2>Nog geen configuraties</h2>
-      <p>Deze instantie heeft geen geladen configuratie. Upload een .zip of .jar om te beginnen.</p>
+      <h2>No configurations yet</h2>
+      <p>This instance has no loaded configuration. Upload a .zip or .jar to get started.</p>
       @if (can('uploadConfiguration')) {
         <div class="actions">
           <a class="btn btn--primary" routerLink="/configurations/upload">
-            <wf-icon name="upload" [size]="16" />Configuratie uploaden
+            <wf-icon name="upload" [size]="16" />Upload Configuration
           </a>
         </div>
       }
     </section>
   } @else {
     <div class="toolbar config-toolbar">
-      <label class="visually-hidden" for="config-search">Zoek configuratie</label>
+      <label class="visually-hidden" for="config-search">Search configuration</label>
       <input
         id="config-search"
         type="search"
-        placeholder="Zoek op naam, versie, bron, bestand of gebruiker"
+        placeholder="Search by name, version, source, file or user"
         autocomplete="off"
         [value]="query()"
         (input)="search($any($event.target).value)"
       />
-      <span class="muted" aria-live="polite">{{ visible().length }} van {{ all.length }}</span>
+      <span class="muted" aria-live="polite">{{ visible().length }} of {{ all.length }}</span>
     </div>
 
     @if (!visible().length) {
       <section class="empty-state">
         <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-        <h2>Geen configuratie gevonden</h2>
-        <p>Niets komt overeen met “{{ query() }}”.</p>
+        <h2>No configuration found</h2>
+        <p>Nothing matches “{{ query() }}”.</p>
         <div class="actions">
-          <button type="button" class="btn" (click)="search('')">Zoekterm wissen</button>
+          <button type="button" class="btn" (click)="search('')">Clear search term</button>
         </div>
       </section>
     } @else {
       <div class="table-scroll">
         <table class="table config-table">
           <caption class="visually-hidden">
-            Configuraties met status, bron en versie
+            Configurations with status, source and version
           </caption>
           <thead>
             <tr>
-              <th scope="col">Naam</th>
+              <th scope="col">Name</th>
               <th scope="col">Status</th>
-              <th scope="col" class="col-optional">Bron</th>
-              <th scope="col" class="col-optional">Versie</th>
-              <th scope="col" class="col-optional">Bestand</th>
-              <th scope="col" class="col-optional">Geüpload</th>
-              <th scope="col"><span class="visually-hidden">Acties</span></th>
+              <th scope="col" class="col-optional">Source</th>
+              <th scope="col" class="col-optional">Version</th>
+              <th scope="col" class="col-optional">File</th>
+              <th scope="col" class="col-optional">Uploaded</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -121,7 +121,7 @@
                 <td class="col-optional">
                   <span class="code-chip">{{ loaderLabel(row.type) }}</span>
                   @if (row.parent) {
-                    <span class="muted"> · erft van {{ row.parent }}</span>
+                    <span class="muted"> · inherits from {{ row.parent }}</span>
                   }
                 </td>
                 <td class="mono col-optional">{{ row.version || '–' }}</td>
@@ -138,7 +138,7 @@
                 </td>
                 <td class="cell-actions">
                   <wf-action-menu
-                    [ariaLabel]="'Acties voor ' + row.name"
+                    [ariaLabel]="'Actions for ' + row.name"
                     [items]="rowActions(row)"
                     (selected)="onRowAction(row, $event)"
                   />
@@ -151,7 +151,7 @@
     }
   }
 } @else if (!error()) {
-  <div class="skeleton" style="height: 12rem" aria-label="Configuraties laden" role="status"></div>
+  <div class="skeleton" style="height: 12rem" aria-label="Loading configurations" role="status"></div>
 }
 
 <app-confirm-dialog

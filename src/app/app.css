@@ -10,7 +10,17 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .sidebar {
+  /* Full-height column: the panel background spans long pages; rail and panel stay sticky. */
   display: flex;
+  align-items: flex-start;
+  align-self: stretch;
+  border-right: 1px solid var(--color-border);
+  background:
+    linear-gradient(var(--color-border), var(--color-border)) 63px 0 / 1px 100% no-repeat,
+    var(--color-surface);
+}
+.sidebar > .rail,
+.sidebar > .context-panel {
   position: sticky;
   top: 0;
   height: 100vh;
@@ -94,7 +104,6 @@
   gap: 16px;
   width: 248px;
   padding: 20px 16px;
-  border-right: 1px solid var(--color-border);
   background: var(--color-surface);
   overflow-y: auto;
 }
@@ -146,16 +155,6 @@
   font: 700 0.6875rem/1.4 var(--font-heading);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-.nav-group--other summary {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.nav-group--other summary:hover {
-  color: var(--color-ink);
 }
 .nav-list a {
   display: flex;
@@ -298,9 +297,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .sidebar {
-    position: static;
     flex-direction: column;
+    align-items: stretch;
+    border-right: 0;
+    background: var(--color-surface);
+  }
+  .sidebar > .rail,
+  .sidebar > .context-panel {
+    position: static;
+  }
+  .sidebar > .context-panel {
     height: auto;
+  }
+  .sidebar > .rail {
+    height: 60px;
   }
   .rail {
     flex-direction: row;
@@ -373,8 +383,7 @@
   .nav-list.open {
     display: grid;
   }
-  .nav-list a,
-  .nav-group--other summary {
+  .nav-list a {
     min-height: 44px;
   }
   .topbar {

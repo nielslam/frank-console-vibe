@@ -48,8 +48,8 @@ export function sortRows(
 }
 
 const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string }> = {
-  fouten: { key: 'inError', descending: true, label: 'Meeste fouten' },
-  verwerkt: { key: 'processed', descending: true, label: 'Meest verwerkt' },
+  errors: { key: 'inError', descending: true, label: 'Most errors' },
+  processed: { key: 'processed', descending: true, label: 'Most processed' },
 };
 
 /**
@@ -62,12 +62,12 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
   template: `
     <header class="page-header status-header">
       <div>
-        <p class="eyebrow">Overzicht</p>
-        <h1>Statistieken</h1>
-        <p>Berichten en fouten per adapter sinds de start van elke adapter.</p>
+        <p class="eyebrow">Overview</p>
+        <h1>Statistics</h1>
+        <p>Messages and errors per adapter since each adapter started.</p>
       </div>
       <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-        <wf-icon name="refresh" [size]="16" />Vernieuwen
+        <wf-icon name="refresh" [size]="16" />Refresh
       </button>
     </header>
 
@@ -78,46 +78,46 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
       </div>
     }
     @if (loading() && !rows().length) {
-      <p role="status">Statistieken laden…</p>
+      <p role="status">Loading statistics…</p>
     }
 
     @if (rows().length) {
       <div class="kpis">
-        <wf-stat label="Adapters" [value]="rows().length" hint="met berichttellingen" />
+        <wf-stat label="Adapters" [value]="rows().length" hint="with message counts" />
         <wf-stat
-          label="Berichten verwerkt"
+          label="Messages processed"
           [value]="compact(sum('messagesProcessed'))"
-          hint="sinds start"
+          hint="since start"
         />
         <wf-stat
-          label="Berichten in fout"
+          label="Messages in error"
           [value]="compact(sum('messagesInError'))"
-          [hint]="sum('messagesInError') ? 'sinds start' : 'geen fouten sinds start'"
+          [hint]="sum('messagesInError') ? 'since start' : 'no errors since start'"
           [tone]="sum('messagesInError') ? 'error' : 'ok'"
         />
         <wf-stat
-          label="In foutopslag"
+          label="In error store"
           [value]="compact(sum('errorStoreMessageCount'))"
-          [hint]="sum('errorStoreMessageCount') ? 'wachten op afhandeling' : 'foutopslag leeg'"
+          [hint]="sum('errorStoreMessageCount') ? 'awaiting handling' : 'error store empty'"
           [tone]="sum('errorStoreMessageCount') ? 'warn' : 'ok'"
         />
       </div>
 
       <div class="panel chart-panel">
         <wf-bar-chart
-          caption="Meeste fouten per adapter"
-          note="Top 10, berichten in fout sinds start"
+          caption="Most errors per adapter"
+          note="Top 10, messages in error since start"
           labelHeader="Adapter"
-          valueHeader="In fout"
+          valueHeader="In error"
           [data]="errorBars()"
-          empty="Geen berichten in fout. Alles is zonder fouten verwerkt."
+          empty="No messages in error. Everything was processed without errors."
         />
       </div>
 
       <section class="panel" aria-labelledby="stats-table-title">
         <div class="table-head">
-          <h2 id="stats-table-title">Alle adapters</h2>
-          <div class="segmented" role="group" aria-label="Snel sorteren">
+          <h2 id="stats-table-title">All adapters</h2>
+          <div class="segmented" role="group" aria-label="Quick sort">
             @for (preset of presets; track preset.id) {
               <button
                 type="button"
@@ -307,9 +307,9 @@ export class StatisticsOverview implements OnInit {
   readonly presets = Object.entries(PRESETS).map(([id, preset]) => ({ id, ...preset }));
   readonly columns: Array<{ key: SortKey; label: string }> = [
     { key: 'name', label: 'Adapter' },
-    { key: 'processed', label: 'Verwerkt' },
-    { key: 'inError', label: 'In fout' },
-    { key: 'errorStore', label: 'Foutopslag' },
+    { key: 'processed', label: 'Processed' },
+    { key: 'inError', label: 'In error' },
+    { key: 'errorStore', label: 'Error store' },
   ];
   readonly canOpen = computed(() => this.api.permissions().has('getAdapterStatistics'));
   readonly sorted = computed(() => sortRows(this.rows(), this.sort().key, this.sort().descending));
@@ -323,7 +323,7 @@ export class StatisticsOverview implements OnInit {
       .map((row) => ({
         label: row.name,
         value: row.messagesInError ?? 0,
-        detail: `${row.configuration} · ${formatValue(row.messagesProcessed)} verwerkt`,
+        detail: `${row.configuration} · ${formatValue(row.messagesProcessed)} processed`,
       })),
   );
   readonly compact = compact;
@@ -385,7 +385,7 @@ export class StatisticsOverview implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
           this.error.set(
-            `Statistieken konden niet worden geladen (${error.status || 'netwerkfout'}).`,
+            `Statistics could not be loaded (${error.status || 'network error'}).`,
           );
         },
       });

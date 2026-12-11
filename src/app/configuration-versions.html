@@ -1,20 +1,20 @@
 <header class="page-header">
   <div>
-    <p class="eyebrow">Configuratie · database</p>
-    <h1>Versies van {{ name() }}</h1>
+    <p class="eyebrow">Configuration · database</p>
+    <h1>Versions of {{ name() }}</h1>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
     @if (canReload()) {
       <button type="button" class="btn" (click)="askReload()" [disabled]="busy()">
-        <wf-icon name="refresh" [size]="16" />{{ running() ? 'Herladen' : 'Nu laden' }}
+        <wf-icon name="refresh" [size]="16" />{{ running() ? 'Reload' : 'Load now' }}
       </button>
     }
     @if (can('uploadConfiguration')) {
       <a class="btn btn--primary" routerLink="/configurations/upload">
-        <wf-icon name="upload" [size]="16" />Nieuwe versie uploaden
+        <wf-icon name="upload" [size]="16" />Upload new version
       </a>
     }
   </div>
@@ -22,7 +22,7 @@
 
 <p class="back">
   <a routerLink="/configurations/manage"
-    ><wf-icon name="back" [size]="16" />Terug naar configuraties</a
+    ><wf-icon name="back" [size]="16" />Back to Manage Configurations</a
   >
 </p>
 
@@ -36,7 +36,7 @@
       {{ note.text }}
       @if (note.reload) {
         <button type="button" class="btn btn--ghost" (click)="askReload()">
-          {{ running() ? 'Nu herladen' : 'Nu laden' }}
+          {{ running() ? 'Reload now' : 'Load now' }}
         </button>
       }
     </span>
@@ -46,27 +46,27 @@
 @if (error()) {
   <section class="empty-state">
     <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-    <h2>{{ missing() ? 'Configuratie niet gevonden' : 'Versies niet beschikbaar' }}</h2>
+    <h2>{{ missing() ? 'Configuration not found' : 'Versions not available' }}</h2>
     <p role="alert">{{ error() }}</p>
     <div class="actions">
-      <a class="btn" routerLink="/configurations/manage">Naar configuraties</a>
+      <a class="btn" routerLink="/configurations/manage">To Manage Configurations</a>
     </div>
   </section>
 } @else if (versions(); as all) {
-  <dl class="version-legend" aria-label="Versiestatus">
+  <dl class="version-legend" aria-label="Version status">
     <div>
-      <dt>Draait nu</dt>
-      <dd class="mono">{{ running()?.version ?? 'geen' }}</dd>
+      <dt>Running now</dt>
+      <dd class="mono">{{ running()?.version ?? 'none' }}</dd>
       @if (versions() && !running()) {
-        <dd class="muted">Deze configuratie is niet geladen.</dd>
+        <dd class="muted">This configuration is not loaded.</dd>
       }
     </div>
     <div>
-      <dt>Startversie</dt>
-      <dd class="mono">{{ startup()?.version ?? 'geen' }}</dd>
+      <dt>Active version</dt>
+      <dd class="mono">{{ startup()?.version ?? 'none' }}</dd>
     </div>
     <div>
-      <dt>Versies</dt>
+      <dt>Versions</dt>
       <dd>{{ all.length }}</dd>
     </div>
   </dl>
@@ -74,8 +74,8 @@
     <div class="banner banner--warn" role="status">
       <span class="banner__icon" aria-hidden="true">▲</span>
       <span>
-        Startversie {{ startup()!.version }} draait nog niet; nu draait {{ running()!.version }}.
-        Herlaad de configuratie om de startversie te laden.
+        Active version {{ startup()!.version }} is not running yet; {{ running()!.version }} is running now.
+        Reload the configuration to load the active version.
       </span>
     </div>
   }
@@ -83,38 +83,38 @@
   @if (!all.length) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-      <h2>Nog geen versies</h2>
-      <p>Er staat voor {{ name() }} nog geen versie in de configuratiedatabase.</p>
+      <h2>No versions yet</h2>
+      <p>There is no version of {{ name() }} in the configuration database yet.</p>
     </section>
   } @else {
     <div class="toolbar">
-      <label class="visually-hidden" for="version-search">Zoek versie</label>
+      <label class="visually-hidden" for="version-search">Search version</label>
       <input
         id="version-search"
         type="search"
-        placeholder="Zoek op versie, bestand of gebruiker"
+        placeholder="Search by version, file or user"
         autocomplete="off"
         [value]="query()"
         (input)="search($any($event.target).value)"
       />
-      <span class="muted" aria-live="polite">{{ visible().length }} van {{ all.length }}</span>
+      <span class="muted" aria-live="polite">{{ visible().length }} of {{ all.length }}</span>
     </div>
 
     <div class="table-scroll">
       <table class="table config-table">
         <caption class="visually-hidden">
-          Versies van
+          Versions of
           {{
             name()
-          }}, nieuwste eerst
+          }}, newest first
         </caption>
         <thead>
           <tr>
-            <th scope="col">Versie</th>
+            <th scope="col">Version</th>
             <th scope="col">Status</th>
-            <th scope="col" class="col-optional">Bestand</th>
-            <th scope="col" class="col-optional">Geüpload</th>
-            <th scope="col"><span class="visually-hidden">Acties</span></th>
+            <th scope="col" class="col-optional">File</th>
+            <th scope="col" class="col-optional">Uploaded</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -124,16 +124,16 @@
               <td>
                 <span class="flags">
                   @if (version.loaded) {
-                    <wf-status-chip tone="good">Draait</wf-status-chip>
+                    <wf-status-chip tone="good">Running</wf-status-chip>
                   }
                   @if (version.active) {
-                    <wf-status-chip tone="info">Startversie</wf-status-chip>
+                    <wf-status-chip tone="info">Active version</wf-status-chip>
                   }
                   @if (version.autoreload) {
                     <wf-status-chip tone="warn">Auto Reload</wf-status-chip>
                   }
                   @if (!version.loaded && !version.active && !version.autoreload) {
-                    <span class="muted">Opgeslagen</span>
+                    <span class="muted">Stored</span>
                   }
                 </span>
               </td>
@@ -146,7 +146,7 @@
               </td>
               <td class="cell-actions">
                 <wf-action-menu
-                  [ariaLabel]="'Acties voor versie ' + version.version"
+                  [ariaLabel]="'Actions for version ' + version.version"
                   [items]="rowActions(version)"
                   (selected)="onRowAction(version, $event)"
                 />
@@ -154,7 +154,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="5" class="muted">Geen versie komt overeen met “{{ query() }}”.</td>
+              <td colspan="5" class="muted">No version matches “{{ query() }}”.</td>
             </tr>
           }
         </tbody>
@@ -164,46 +164,46 @@
     @if (all.length > 1) {
       <section class="compare" aria-labelledby="compare-title">
         <div class="section-header">
-          <h2 id="compare-title">Versies vergelijken</h2>
+          <h2 id="compare-title">Compare versions</h2>
           <p>
-            Vergelijkt de bestanden in beide archieven regel voor regel. De keuze staat in de URL en
-            is te delen.
+            Compares the files in both archives line by line. The choice is kept in the URL and can be
+            shared.
           </p>
         </div>
         <form
           class="compare-bar"
           (submit)="$event.preventDefault(); chooseCompare(left.value, right.value)"
         >
-          <label for="compare-left">Van</label>
+          <label for="compare-left">From</label>
           <select id="compare-left" #left [value]="compare()?.[0] ?? ''">
-            <option value="">Kies versie</option>
+            <option value="">Choose version</option>
             @for (version of all; track version.version) {
               <option [value]="version.version" [selected]="compare()?.[0] === version.version">
-                {{ version.version }}{{ version.loaded ? ' (draait)' : '' }}
+                {{ version.version }}{{ version.loaded ? ' (running)' : '' }}
               </option>
             }
           </select>
-          <label for="compare-right">naar</label>
+          <label for="compare-right">to</label>
           <select id="compare-right" #right [value]="compare()?.[1] ?? ''">
-            <option value="">Kies versie</option>
+            <option value="">Choose version</option>
             @for (version of all; track version.version) {
               <option [value]="version.version" [selected]="compare()?.[1] === version.version">
-                {{ version.version }}{{ version.loaded ? ' (draait)' : '' }}
+                {{ version.version }}{{ version.loaded ? ' (running)' : '' }}
               </option>
             }
           </select>
           <button type="submit" class="btn btn--primary">
-            <wf-icon name="compare" [size]="16" />Vergelijken
+            <wf-icon name="compare" [size]="16" />Compare
           </button>
           @if (compare()) {
             <button type="button" class="btn btn--ghost" (click)="chooseCompare('', '')">
-              Sluiten
+              Close
             </button>
           }
         </form>
 
         @if (compareLoading()) {
-          <p class="muted" role="status">Versies ophalen en vergelijken…</p>
+          <p class="muted" role="status">Fetching and comparing versions…</p>
         }
         @if (compareError()) {
           <div class="banner banner--danger" role="alert">
@@ -214,9 +214,9 @@
           <p role="status">
             {{ compare()![0] }} → {{ compare()![1] }}:
             @if (changedFiles()) {
-              {{ changedFiles() }} {{ changedFiles() === 1 ? 'bestand' : 'bestanden' }} gewijzigd.
+              {{ changedFiles() }} {{ changedFiles() === 1 ? 'file' : 'files' }} changed.
             } @else {
-              geen verschillen in de bestanden.
+              no differences in the files.
             }
           </p>
           @for (file of files; track file.path) {
@@ -244,7 +244,7 @@
                       class="diff"
                       tabindex="0"
                       role="table"
-                      [attr.aria-label]="'Verschillen in ' + file.path"
+                      [attr.aria-label]="'Differences in ' + file.path"
                     >
                       @for (line of file.lines; track $index) {
                         <div class="diff__line diff__line--{{ line.kind }}" role="row">
@@ -253,9 +253,9 @@
                           <span role="cell" aria-hidden="true">{{ mark(line.kind) }}</span>
                           <span role="cell">
                             @if (line.kind === 'add') {
-                              <span class="visually-hidden">Toegevoegd: </span>
+                              <span class="visually-hidden">Added: </span>
                             } @else if (line.kind === 'del') {
-                              <span class="visually-hidden">Verwijderd: </span>
+                              <span class="visually-hidden">Removed: </span>
                             }
                             {{ line.text }}
                           </span>
@@ -263,7 +263,7 @@
                       }
                     </div>
                   } @else {
-                    <p class="muted diff">Te groot om regel voor regel te vergelijken.</p>
+                    <p class="muted diff">Too large to compare line by line.</p>
                   }
                 }
               </details>
@@ -274,7 +274,7 @@
     }
   }
 } @else {
-  <div class="skeleton" style="height: 12rem" aria-label="Versies laden" role="status"></div>
+  <div class="skeleton" style="height: 12rem" aria-label="Loading versions" role="status"></div>
 }
 
 <app-confirm-dialog

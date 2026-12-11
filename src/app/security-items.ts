@@ -20,13 +20,13 @@ import { StatusChip } from './wearefrank/status-chip';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Beveiliging</p>
+        <p class="eyebrow">Advanced · Security</p>
         <h1>Security Items</h1>
-        <p>Rollen, certificaten, resources en endpointrechten van deze instantie. Alleen lezen.</p>
+        <p>Roles, certificates, resources and endpoint permissions of this instance. Read-only.</p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -38,24 +38,24 @@ import { StatusChip } from './wearefrank/status-chip';
         <div class="banner banner--warn" role="status" id="certificates">
           <span class="banner__icon" aria-hidden="true">▲</span>
           <span>
-            <strong class="banner__title">Certificaten verlopen binnenkort</strong>
+            <strong class="banner__title">Certificates expiring soon</strong>
             @for (item of current.expiringCertificates; track item.name) {
               <span class="mono">{{ item.name }}: {{ (item.certificates ?? []).join(', ') }}</span>
             }
           </span>
         </div>
       } @else {
-        <p class="hint" id="certificates">Geen certificaten die binnenkort verlopen.</p>
+        <p class="hint" id="certificates">No certificates expiring soon.</p>
       }
 
       <section class="card result-card" aria-labelledby="sec-roles">
-        <div class="result-card__head"><h2 id="sec-roles">Rollen</h2></div>
+        <div class="result-card__head"><h2 id="sec-roles">Roles</h2></div>
         <ul class="chip-list" role="list">
           @for (role of current.securityRoles ?? []; track role.name) {
             <li>
               <wf-status-chip [tone]="role.allowed ? 'good' : 'neutral'"
                 >{{ role.name }} ·
-                {{ role.allowed ? 'jouw rol' : 'niet toegekend' }}</wf-status-chip
+                {{ role.allowed ? 'your role' : 'not granted' }}</wf-status-chip
               >
             </li>
           }
@@ -75,9 +75,9 @@ import { StatusChip } from './wearefrank/status-chip';
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Naam</th>
+                  <th scope="col">Name</th>
                   <th scope="col">Info</th>
-                  <th scope="col">Poolinstellingen</th>
+                  <th scope="col">Pool settings</th>
                 </tr>
               </thead>
               <tbody>
@@ -89,29 +89,29 @@ import { StatusChip } from './wearefrank/status-chip';
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="3">Geen resources.</td>
+                    <td colspan="3">No resources.</td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
         } @empty {
-          <p class="hint">Geen resources.</p>
+          <p class="hint">No resources.</p>
         }
       </section>
 
       <section class="card result-card" aria-labelledby="sec-auth">
-        <div class="result-card__head"><h2 id="sec-auth">Authenticatie-aliassen</h2></div>
+        <div class="result-card__head"><h2 id="sec-auth">Authentication aliases</h2></div>
         @if (current.authEntries?.length) {
           <div class="table-scroll">
             <table class="table">
               <caption class="visually-hidden">
-                Authenticatie-aliassen, zonder wachtwoorden
+                Authentication aliases, without passwords
               </caption>
               <thead>
                 <tr>
                   <th scope="col">Alias</th>
-                  <th scope="col">Gebruikersnaam</th>
+                  <th scope="col">Username</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,19 +124,19 @@ import { StatusChip } from './wearefrank/status-chip';
               </tbody>
             </table>
           </div>
-          <p class="hint">Wachtwoorden worden in de console nooit getoond.</p>
+          <p class="hint">Passwords are never shown in the console.</p>
         } @else {
-          <p class="hint">Geen authenticatie-aliassen.</p>
+          <p class="hint">No authentication aliases.</p>
         }
       </section>
 
       <section class="card result-card" aria-labelledby="sec-jms">
-        <div class="result-card__head"><h2 id="sec-jms">JMS-realms en SAP-systemen</h2></div>
+        <div class="result-card__head"><h2 id="sec-jms">JMS realms and SAP systems</h2></div>
         @if (realms().length || current.sapSystems?.length) {
           <dl class="facts">
             @for (realm of realms(); track realm[0]) {
               <div>
-                <dt>JMS-realm {{ realm[0] }}</dt>
+                <dt>JMS realm {{ realm[0] }}</dt>
                 <dd class="mono">{{ realm[1] }}</dd>
               </div>
             }
@@ -148,15 +148,15 @@ import { StatusChip } from './wearefrank/status-chip';
             }
           </dl>
         } @else {
-          <p class="hint">Geen JMS-realms of SAP-systemen.</p>
+          <p class="hint">No JMS realms or SAP systems.</p>
         }
       </section>
 
       <section class="card result-card" aria-labelledby="sec-tls">
-        <div class="result-card__head"><h2 id="sec-tls">TLS en XML</h2></div>
+        <div class="result-card__head"><h2 id="sec-tls">TLS and XML</h2></div>
         <details>
           <summary>
-            Protocollen ({{ current.supportedConnectionOptions?.protocols?.length ?? 0 }})
+            Protocols ({{ current.supportedConnectionOptions?.protocols?.length ?? 0 }})
           </summary>
           <p class="mono">{{ (current.supportedConnectionOptions?.protocols ?? []).join(', ') }}</p>
         </details>
@@ -167,7 +167,7 @@ import { StatusChip } from './wearefrank/status-chip';
           <p class="mono">{{ (current.supportedConnectionOptions?.cyphers ?? []).join(', ') }}</p>
         </details>
         <details>
-          <summary>XML-componenten ({{ xml().length }})</summary>
+          <summary>XML components ({{ xml().length }})</summary>
           <dl class="facts">
             @for (item of xml(); track item[0]) {
               <div>
@@ -182,18 +182,18 @@ import { StatusChip } from './wearefrank/status-chip';
       <div
         class="skeleton"
         role="status"
-        aria-label="Security Items laden"
+        aria-label="Loading Security Items"
         style="height: 8rem"
       ></div>
     }
 
     <section class="card result-card" aria-labelledby="sec-endpoints">
       <div class="result-card__head">
-        <h2 id="sec-endpoints">Endpoints en rollen</h2>
-        <span class="hint">{{ endpoints().length }} van {{ links().length }}</span>
+        <h2 id="sec-endpoints">Endpoints and roles</h2>
+        <span class="hint">{{ endpoints().length }} of {{ links().length }}</span>
       </div>
       <div class="field">
-        <label for="sec-filter">Filter op naam, methode, pad of rol</label>
+        <label for="sec-filter">Filter by name, method, path or role</label>
         <input
           id="sec-filter"
           type="search"
@@ -205,14 +205,14 @@ import { StatusChip } from './wearefrank/status-chip';
       <div class="table-scroll">
         <table class="table">
           <caption class="visually-hidden">
-            Endpoints van de console-API met toegestane rollen
+            Endpoints of the console API with allowed roles
           </caption>
           <thead>
             <tr>
-              <th scope="col">Naam</th>
-              <th scope="col">Methode</th>
-              <th scope="col">Pad</th>
-              <th scope="col">Rollen</th>
+              <th scope="col">Name</th>
+              <th scope="col">Method</th>
+              <th scope="col">Path</th>
+              <th scope="col">Roles</th>
             </tr>
           </thead>
           <tbody>
@@ -221,11 +221,11 @@ import { StatusChip } from './wearefrank/status-chip';
                 <th scope="row">{{ link.name }}</th>
                 <td>{{ link.type }}</td>
                 <td class="mono">{{ link.href }}</td>
-                <td>{{ link.roles?.join(', ') ?? 'Geen rolcontrole' }}</td>
+                <td>{{ link.roles?.join(', ') ?? 'No role check' }}</td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="4">Geen endpoints gevonden.</td>
+                <td colspan="4">No endpoints found.</td>
               </tr>
             }
           </tbody>
@@ -261,7 +261,7 @@ export class SecurityItemsPage implements OnInit {
           this.links.set(links);
         },
         error: (error: HttpErrorResponse) =>
-          this.error.set(failureText(error, 'Security Items ophalen')),
+          this.error.set(failureText(error, 'Fetching Security Items')),
       });
   }
 

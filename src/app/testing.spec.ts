@@ -65,22 +65,22 @@ describe('testing tools', () => {
   it('validates session keys: complete pairs and unique names', () => {
     expect(sessionKeyProblem([])).toBe('');
     expect(sessionKeyProblem([{ key: '', value: '' }])).toBe('');
-    expect(sessionKeyProblem([{ key: 'a', value: '' }])).toMatch(/naam en een waarde/);
+    expect(sessionKeyProblem([{ key: 'a', value: '' }])).toMatch(/a name and a value/);
     expect(
       sessionKeyProblem([
         { key: 'a', value: '1' },
         { key: ' a ', value: '2' },
       ]),
-    ).toMatch(/dezelfde naam/);
+    ).toMatch(/the same name/);
   });
 
   it('requires configuration and adapter, and a message or file for a service', () => {
     expect(pipelineErrors({ ...base, configuration: '', adapter: '', sessionKeys: [] })).toEqual({
-      configuration: 'Kies een configuratie.',
-      adapter: 'Kies een adapter.',
+      configuration: 'Choose a configuration.',
+      adapter: 'Choose an adapter.',
     });
     expect(serviceErrors({ ...base, service: 'svc' })).toEqual({
-      message: 'Geef een bericht of kies een bestand.',
+      message: 'Enter a message or choose a file.',
     });
   });
 
@@ -123,9 +123,9 @@ describe('testing tools', () => {
   });
 
   it('summarises input without its content and parses ZIP results', () => {
-    expect(inputSummary({ ...base, message: 'geheim' })).toBe('Tekst · 6 tekens');
-    expect(inputSummary({ ...base, file: new File([''], 'a.ZIP') })).toMatch(/^ZIP-bestand a\.ZIP/);
-    expect(inputSummary(base)).toBe('Leeg bericht');
+    expect(inputSummary({ ...base, message: 'geheim' })).toBe('Text · 6 characters');
+    expect(inputSummary({ ...base, file: new File([''], 'a.ZIP') })).toMatch(/^ZIP file a\.ZIP/);
+    expect(inputSummary(base)).toBe('Empty message');
     expect(zipResults('a.xml: SUCCESS\nb.xml: ERROR\n')).toEqual([
       { name: 'a.xml', state: 'SUCCESS' },
       { name: 'b.xml', state: 'ERROR' },
@@ -146,7 +146,7 @@ describe('testing navigation and search', () => {
   it('finds the old console names and hides Test a PipeLine without IbisTester', () => {
     expect(search(buildIndex({ permissions: tester }), 'test a pipeline')[0]).toMatchObject({
       url: '/test-pipeline',
-      group: "Pagina's",
+      group: 'Pages',
     });
     expect(search(buildIndex({ permissions: observer }), 'test a pipeline')).toEqual([]);
     expect(search(buildIndex({ permissions: observer }), 'test a servicelistener')[0].url).toBe(
@@ -155,17 +155,17 @@ describe('testing navigation and search', () => {
     expect(search(buildIndex({ permissions: observer }), 'larva')[0].url).toBe('/testing/larva');
     expect(search(buildIndex({ permissions: observer }), 'testing')[0]).toMatchObject({
       url: '/testing',
-      group: 'Geavanceerd',
+      group: 'Advanced',
     });
     expect(search(buildIndex({ permissions: new Set(['getAdapters']) }), 'ladybug')).toEqual([]);
   });
 
-  it('keeps the old test paths in the Testen section and picks the specific destination', () => {
+  it('keeps the old test paths in the Testing section and picks the specific destination', () => {
     expect(sectionOf('/test-pipeline')).toBe('testing');
     expect(sectionOf('/test-service-listener?service=x')).toBe('testing');
     expect(sectionOf('/testing/larva')).toBe('testing');
     expect(destinationFor('/testing/ladybug-legacy')?.title).toBe('Ladybug (legacy)');
-    expect(destinationFor('/testing')?.title).toBe('Testen');
+    expect(destinationFor('/testing')?.title).toBe('Testing');
   });
 });
 

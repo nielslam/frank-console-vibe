@@ -1,9 +1,9 @@
 <header class="page-header">
   <div>
-    <h1>Testen</h1>
+    <h1>Testing</h1>
     <p>
-      Alle testtools van deze instantie op één plek. Herontworpen schermen werken op de console-API;
-      ingebedde tools blijven hun eigen servlet met eigen rechten en opties.
+      All test tools of this instance in one place. Redesigned screens work on the console API;
+      embedded tools keep their own servlet with their own permissions and options.
     </p>
   </div>
 </header>
@@ -11,15 +11,15 @@
 <div class="banner banner--warn" role="note">
   <span class="banner__icon" aria-hidden="true">▲</span>
   <span
-    >Testen voert echte adapters en scenario's uit. Senders kunnen berichten versturen of gegevens
-    wijzigen, ook op deze omgeving.</span
+    >Testing runs real adapters and scenarios. Senders can send messages or change data, also
+    in this environment.</span
   >
 </div>
 
 @for (group of [redesigned, embedded]; track $index) {
   <section [attr.aria-labelledby]="'testing-group-' + $index">
     <h2 class="section-title" [id]="'testing-group-' + $index">
-      {{ $index === 0 ? 'Herontworpen in de console' : 'Ingebed via de bestaande servlet' }}
+      {{ $index === 0 ? 'Redesigned in the console' : 'Embedded via the existing servlet' }}
     </h2>
     <ul class="tool-grid" role="list">
       @for (tool of group; track tool.id) {
@@ -33,7 +33,7 @@
             <span [id]="'tool-' + tool.id + '-state'">
               <wf-status-chip [tone]="tone(availability()[tool.id])">{{
                 tool.id === 'test-service-listener' && serviceReadOnly()
-                  ? 'Alleen bekijken'
+                  ? 'View only'
                   : text[availability()[tool.id]]
               }}</wf-status-chip>
             </span>
@@ -53,10 +53,10 @@
 }
 
 <section aria-labelledby="testing-inspect">
-  <h2 class="section-title" id="testing-inspect">Resultaten inspecteren</h2>
+  <h2 class="section-title" id="testing-inspect">Inspecting results</h2>
   <p class="muted">
-    Een run vanuit Pipeline testen of ServiceListener testen toont de uitkomst direct en verwijst
-    naar de adapter in Status. Als de Ladybug-debugger aanstaat (<code>testtool.enabled</code>),
-    staat dezelfde run als rapport in Ladybug, gefilterd op deze instantie.
+    A run from Test a PipeLine or Test Service Listener shows the outcome immediately and links
+    to the adapter in Adapter Status. When the Ladybug debugger is on (<code>testtool.enabled</code>),
+    the same run appears as a report in Ladybug, filtered on this instance.
   </p>
 </section>

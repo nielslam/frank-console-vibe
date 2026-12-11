@@ -18,15 +18,15 @@ import { Icon } from './wearefrank/icon';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Database</p>
+        <p class="eyebrow">Advanced · Database</p>
         <h1>Liquibase</h1>
         <p>
-          Download de changelogs of genereer de SQL voor een changelog, zonder die uit te voeren.
+          Download the changelogs or generate the SQL for a changelog, without running it.
         </p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
       <div class="banner banner--danger" role="alert">
@@ -34,18 +34,18 @@ import { Icon } from './wearefrank/icon';
       </div>
     }
     <section class="card" aria-labelledby="liquibase-download">
-      <h2 id="liquibase-download" class="section-title">Changelogs downloaden</h2>
+      <h2 id="liquibase-download" class="section-title">Download changelogs</h2>
       <p class="hint">
-        Een ZIP met de changelogs van alle configuraties met een jdbcMigrator, of van de gekozen
-        configuratie.
+        A ZIP with the changelogs of all configurations with a jdbcMigrator, or of the chosen
+            configuration.
       </p>
       <div class="inline-actions">
         <a class="btn" [href]="downloadUrl('')" download
-          ><wf-icon name="download" [size]="16" />Alle changelogs</a
+          ><wf-icon name="download" [size]="16" />All changelogs</a
         >
         @if (configuration()) {
           <a class="btn btn--ghost" [href]="downloadUrl(configuration())" download
-            ><wf-icon name="download" [size]="16" />Alleen {{ configuration() }}</a
+            ><wf-icon name="download" [size]="16" />Only {{ configuration() }}</a
           >
         }
       </div>
@@ -53,10 +53,10 @@ import { Icon } from './wearefrank/icon';
 
     <form class="card" novalidate (submit)="$event.preventDefault(); generate(fileInput)">
       <fieldset class="form-section">
-        <legend>SQL genereren</legend>
+        <legend>Generate SQL</legend>
         <div class="settings-grid">
           <div class="field">
-            <label for="liquibase-configuration">Configuratie</label>
+            <label for="liquibase-configuration">Configuration</label>
             <select
               id="liquibase-configuration"
               [attr.aria-describedby]="configurations().length ? null : 'liquibase-none'"
@@ -67,7 +67,7 @@ import { Icon } from './wearefrank/icon';
               }
             </select>
             @if (!loading() && !configurations().length) {
-              <p class="hint" id="liquibase-none">Geen configuratie met een jdbcMigrator.</p>
+              <p class="hint" id="liquibase-none">No configuration with a jdbcMigrator.</p>
             }
           </div>
           <div class="field">
@@ -84,11 +84,11 @@ import { Icon } from './wearefrank/icon';
               (change)="file.set(fileInput.files?.[0] ?? null)"
             />
             @if (submitted() && !file()) {
-              <p class="field-error" id="liquibase-file-error">Kies een changelogbestand.</p>
+              <p class="field-error" id="liquibase-file-error">Choose a changelog file.</p>
             } @else {
               <p class="hint" id="liquibase-file-hint">
-                De bestandsnaam moet gelijk zijn aan de changelog van de configuratie, bijvoorbeeld
-                DatabaseChangelog.xml. Frank voert niets uit.
+                The file name must match the changelog of the configuration, for example
+            DatabaseChangelog.xml. Frank runs nothing.
               </p>
             }
           </div>
@@ -100,12 +100,12 @@ import { Icon } from './wearefrank/icon';
           class="btn btn--primary"
           [disabled]="running() || !canGenerate() || !configuration()"
         >
-          <wf-icon name="code" [size]="16" />{{ running() ? 'Bezig…' : 'SQL genereren' }}
+          <wf-icon name="code" [size]="16" />{{ running() ? 'Running…' : 'Generate SQL' }}
         </button>
       </div>
     </form>
     <p class="visually-hidden" aria-live="polite">
-      {{ running() ? 'SQL wordt gegenereerd' : result() !== null ? 'SQL gegenereerd' : '' }}
+      {{ running() ? 'Generating SQL' : result() !== null ? 'SQL generated' : '' }}
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -115,10 +115,10 @@ import { Icon } from './wearefrank/icon';
     @if (result() !== null) {
       <section class="card result-card" aria-labelledby="liquibase-result">
         <div class="result-card__head">
-          <h2 id="liquibase-result" tabindex="-1">Gegenereerde SQL</h2>
+          <h2 id="liquibase-result" tabindex="-1">Generated SQL</h2>
         </div>
-        <pre class="result-output" tabindex="0" aria-label="Gegenereerde SQL">{{
-          result() || '(geen SQL nodig)'
+        <pre class="result-output" tabindex="0" aria-label="Generated SQL">{{
+          result() || '(no SQL needed)'
         }}</pre>
       </section>
     }
@@ -155,7 +155,7 @@ export class Liquibase implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.loadError.set(failureText(error, 'Configuraties ophalen'));
+          this.loadError.set(failureText(error, 'Fetching configurations'));
         },
       });
   }
@@ -194,7 +194,7 @@ export class Liquibase implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.running.set(false);
-          this.error.set(failureText(error, 'SQL genereren'));
+          this.error.set(failureText(error, 'Generating SQL'));
         },
       });
   }

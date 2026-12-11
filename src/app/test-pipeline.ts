@@ -127,7 +127,7 @@ export class TestPipeline implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.loadError.set(failureText(error, 'Adapters ophalen'));
+          this.loadError.set(failureText(error, 'Fetching adapters'));
         },
       });
   }
@@ -194,22 +194,22 @@ export class TestPipeline implements OnInit {
     const info = this.info();
     const keys = input.sessionKeys.filter((row) => row.key.trim()).map((row) => row.key.trim());
     this.confirmation.set({
-      title: 'Pipeline uitvoeren',
+      title: 'Run pipeline',
       consequence:
-        'Frank voert de pipeline van deze adapter direct uit, zonder receiver. Senders in de pipeline kunnen berichten versturen of gegevens wijzigen.',
+        'Frank runs the pipeline of this adapter directly, bypassing the receiver. Senders in the pipeline can send messages or change data.',
       target: [
         ...(info
-          ? [{ label: 'Omgeving', value: `${info.instance.name} · ${info['dtap.stage']}` }]
+          ? [{ label: 'Environment', value: `${info.instance.name} · ${info['dtap.stage']}` }]
           : []),
-        { label: 'Configuratie', value: input.configuration },
+        { label: 'Configuration', value: input.configuration },
         { label: 'Adapter', value: input.adapter },
-        { label: 'Invoer', value: inputSummary(input) },
-        ...(keys.length ? [{ label: 'Sessiesleutels', value: keys.join(', ') }] : []),
+        { label: 'Input', value: inputSummary(input) },
+        ...(keys.length ? [{ label: 'Session keys', value: keys.join(', ') }] : []),
       ],
       warning: ['ACC', 'PRD'].includes(info?.['dtap.stage'] ?? '')
-        ? `Dit is ${info!['dtap.stage']}: neveneffecten raken echte systemen.`
+        ? `This is ${info!['dtap.stage']}: side effects reach real systems.`
         : undefined,
-      confirmLabel: 'Uitvoeren',
+      confirmLabel: 'Run',
     });
   }
 
@@ -238,7 +238,7 @@ export class TestPipeline implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.running.set(false);
-          this.error.set(failureText(error, 'Pipeline testen'));
+          this.error.set(failureText(error, 'Testing the pipeline'));
         },
       });
   }
@@ -258,7 +258,7 @@ export class TestPipeline implements OnInit {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `${run.adapter}-resultaat.txt`;
+    anchor.download = `${run.adapter}-result.txt`;
     anchor.click();
     URL.revokeObjectURL(url);
   }

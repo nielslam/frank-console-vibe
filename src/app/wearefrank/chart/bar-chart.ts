@@ -117,11 +117,11 @@ export class BarChart {
   readonly note = input('');
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
   readonly unit = input<ChartUnit>('count');
-  readonly labelHeader = input('Naam');
-  readonly valueHeader = input('Waarde');
+  readonly labelHeader = input('Name');
+  readonly valueHeader = input('Value');
   /** Staand: alleen elke n-de categorie krijgt een asetiket (bijvoorbeeld elke 3 uur). */
   readonly labelEvery = input(1);
-  readonly empty = input('Nog geen gegevens.');
+  readonly empty = input('No data yet.');
 
   /** Waar: elke datum is een meting, ook met waarde 0 (bijv. gemiddelde onder 0,05 ms). */
   readonly zeroIsData = input(false);
@@ -180,13 +180,13 @@ export class BarChart {
   readonly summary = computed(() => {
     const data = this.data();
     const peak = data.reduce((best, datum) => (datum.value > best.value ? datum : best), data[0]);
-    return `${this.caption()}: ${data.length} ${data.length === 1 ? 'waarde' : 'waarden'}; hoogste ${peak?.label} met ${formatValue(peak?.value, this.unit())}.`;
+    return `${this.caption()}: ${data.length} ${data.length === 1 ? 'value' : 'values'}; highest ${peak?.label} at ${formatValue(peak?.value, this.unit())}.`;
   });
   readonly columns = computed(() => [
     this.labelHeader(),
     this.valueHeader(),
     ...(this.ranged() ? ['Minimum', 'Maximum'] : []),
-    ...(this.data().some((datum) => datum.detail) ? ['Toelichting'] : []),
+    ...(this.data().some((datum) => datum.detail) ? ['Details'] : []),
   ]);
   readonly rows = computed(() =>
     this.data().map((datum) => [

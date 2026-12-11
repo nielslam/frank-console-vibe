@@ -25,10 +25,10 @@ const location = {
 describe('message store helpers', () => {
   it('names every kind of store so audit log, queue and error store are distinguishable', () => {
     expect(describeStore({ source: 'receivers', processState: 'Error' }).kind).toBe('error');
-    expect(describeStore({ source: 'receivers', processState: 'Done' }).title).toBe('Auditlog');
+    expect(describeStore({ source: 'receivers', processState: 'Done' }).title).toBe('Message Log');
     expect(describeStore({ source: 'receivers', processState: 'Available' }).kind).toBe('queue');
     expect(describeStore({ source: 'pipes', processState: 'Done' }).title).toBe(
-      'Berichtlog van pipe',
+      'Pipe message log',
     );
   });
 
@@ -102,6 +102,6 @@ describe('message store helpers', () => {
     const many = partialFailures(Array.from({ length: 25 }, () => 'y'.repeat(400)));
     expect(many).toHaveLength(21);
     expect(many[0]).toHaveLength(300);
-    expect(many[20]).toBe('… en nog 5 andere fouten.');
+    expect(many[20]).toBe('… and 5 more errors.');
   });
 });

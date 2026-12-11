@@ -84,28 +84,28 @@ export class TriggerFormPage implements OnInit {
           : payload.sources,
     });
     return {
-      title: this.edit() ? 'Trigger wijzigen' : 'Trigger toevoegen',
+      title: this.edit() ? 'Edit Trigger' : 'Add Trigger',
       consequence: this.edit()
-        ? 'Frank past de trigger in de draaiende configuratie aan; vanaf nu tellen deze events en bronnen voor de monitor.'
-        : 'Frank voegt de trigger toe aan de monitor; vanaf nu doen deze events de monitor afgaan of herstellen.',
+        ? 'Frank changes the trigger in the running configuration; from now on these events and sources count for the monitor.'
+        : 'Frank adds the trigger to the monitor; from now on these events make the monitor go off or clear.',
       target: [
-        { label: 'Configuratie', value: this.configuration() },
+        { label: 'Configuration', value: this.configuration() },
         { label: 'Monitor', value: this.monitor() },
         ...(this.edit() ? [{ label: 'Trigger', value: '#' + this.id() }] : []),
         {
-          label: 'Type en ernst',
+          label: 'Type and severity',
           value: `${TRIGGER_TYPE_LABELS[form.type] ?? form.type} · ${form.severity}`,
         },
         { label: 'Events', value: form.events.join(', ') },
         {
-          label: 'Drempel',
-          value: form.threshold > 0 ? `${form.threshold}× binnen ${form.period} s` : 'Elke melding',
+          label: 'Threshold',
+          value: form.threshold > 0 ? `${form.threshold}× within ${form.period} s` : 'Every event',
         },
         { label: 'Filter', value: scope },
       ],
       warning:
-        'Wijzigingen gelden tot herladen of herstarten; daarna geldt de configuratie-XML weer.',
-      confirmLabel: this.edit() ? 'Wijzigen' : 'Toevoegen',
+        'Changes apply until reload or restart; after that the configuration XML applies again.',
+      confirmLabel: this.edit() ? 'Save' : 'Add',
     };
   });
 
@@ -118,13 +118,13 @@ export class TriggerFormPage implements OnInit {
     this.monitor.set(monitor);
     if (!configuration) {
       this.loading.set(false);
-      this.error.set('Open deze trigger vanaf Monitors; de configuratie ontbreekt in het adres.');
+      this.error.set('Open this trigger from Monitors; the configuration is missing from the address.');
       return;
     }
     const id = trigger === null || trigger === 'new' ? null : Number(trigger);
     if (id !== null && !Number.isInteger(id)) {
       this.loading.set(false);
-      this.error.set('Onbekende trigger.');
+      this.error.set('Unknown trigger.');
       return;
     }
     this.id.set(id);
@@ -141,7 +141,7 @@ export class TriggerFormPage implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.loading.set(false);
-        this.error.set(failureText(error, id === null ? 'Monitor ophalen' : 'Trigger ophalen'));
+        this.error.set(failureText(error, id === null ? 'Fetching the monitor' : 'Fetching the trigger'));
       },
     });
   }
@@ -200,7 +200,7 @@ export class TriggerFormPage implements OnInit {
       error: (error: HttpErrorResponse) => {
         // Ingevulde waarden blijven staan; Frank meldt de reden (bijvoorbeeld periode bij drempel).
         this.busy.set(false);
-        this.error.set(failureText(error, this.edit() ? 'Trigger wijzigen' : 'Trigger toevoegen'));
+        this.error.set(failureText(error, this.edit() ? 'Edit Trigger' : 'Add Trigger'));
       },
     });
   }

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -71,15 +72,15 @@ export function isLogFile(path: string): boolean {
  */
 export function schedulingRoute(path: string): { title: string; permission: string } | null {
   if (/^\/scheduler\/edit\/[^/]+\/[^/]+$/.test(path))
-    return { title: 'Job wijzigen', permission: 'updateSchedule' };
+    return { title: 'Edit Job', permission: 'updateSchedule' };
   if (/^\/monitors\/[^/]+\/triggers\/new$/.test(path))
-    return { title: 'Trigger toevoegen', permission: 'addTrigger' };
+    return { title: 'Add Trigger', permission: 'addTrigger' };
   if (/^\/monitors\/[^/]+\/triggers\/[^/]+$/.test(path))
-    return { title: 'Trigger wijzigen', permission: 'updateTrigger' };
+    return { title: 'Edit Trigger', permission: 'updateTrigger' };
   return null;
 }
 
-const STORAGE_TITLES: Record<string, string> = { list: 'Berichtopslag', message: 'Bericht' };
+const STORAGE_TITLES: Record<string, string> = { list: 'Message storage', message: 'Message' };
 
 /** Berichtopslag: 'list' voor de lijst (en het kale ouderpad), 'message' voor één bericht. */
 export function storageRoute(path: string): 'list' | 'message' | null {
@@ -125,6 +126,12 @@ export class App implements OnInit {
   private readonly api = inject(FrankApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly documentTitle = inject(Title);
+  /** Browsertab: '<pagina> - Frank!Console'. */
+  private readonly syncTitle = effect(() => {
+    const page = this.pageTitle();
+    this.documentTitle.setTitle(page ? `${page} - Frank!Console` : 'Frank!Console');
+  });
   private pending?: Subscription;
   readonly currentPath = signal('/status');
   readonly state = signal<Connection>('loading');
@@ -146,24 +153,20 @@ export class App implements OnInit {
   readonly menuOpen = signal(false);
   /** Het ene menu-item dat bij dit scherm hoort (langste overeenkomst, ouder voor subschermen). */
   readonly activeItem = computed(() => activeMenuItem(this.currentPath()));
-  readonly otherOpen = computed(() =>
-    this.navigation()
-      .find((group) => group.id === 'overig')
-      ?.items.some((item) => item.path === this.activeItem()),
-  );
+
   readonly pageTitle = computed(
     () =>
-      (isStatistics(this.currentPath()) ? 'Adapterstatistieken' : undefined) ??
+      (isStatistics(this.currentPath()) ? 'Adapter Statistics' : undefined) ??
       STORAGE_TITLES[storageRoute(this.currentPath()) ?? ''] ??
-      (isVersions(this.currentPath()) ? 'Configuratieversies' : undefined) ??
-      (isLogFile(this.currentPath()) ? 'Logbestand' : undefined) ??
+      (isVersions(this.currentPath()) ? 'Configuration Versions' : undefined) ??
+      (isLogFile(this.currentPath()) ? 'Log File' : undefined) ??
       schedulingRoute(this.currentPath())?.title ??
       (isCustomView(this.currentPath()) ? 'Custom view' : undefined) ??
       destinationFor(this.currentPath())?.title ??
       (
-        { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
+        { '/login': 'Sign In', '/logout': 'Sign Out', '/error': 'Error' } as Record<string, string>
       )[this.currentPath()] ??
-      'Pagina niet gevonden',
+      'Page Not Found',
   );
   /** Zonder sessie geen rail en contextpaneel: alleen een gecentreerde kaart. */
   readonly bare = computed(() =>
@@ -284,7 +287,7 @@ export class App implements OnInit {
   private report(error: HttpErrorResponse): void {
     if (error.status === 401) {
       sessionStorage.setItem(RETURN, this.router.url);
-      this.incident.set('Je sessie is verlopen of je bent nog niet aangemeld.');
+      this.incident.set('Your session has expired or you are not signed in yet.');
       this.clear('login');
       void this.router.navigateByUrl('/login', { replaceUrl: true });
     } else if (error.status === 403) {

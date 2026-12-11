@@ -23,9 +23,9 @@ export interface AdvancedTool {
 
 export const GROUP_TITLES: Record<AdvancedGroup, string> = {
   database: 'Database',
-  messaging: 'Berichtenverkeer',
-  integration: 'Integraties en beveiliging',
-  diagnostics: 'Diagnostiek en versie',
+  messaging: 'Messaging',
+  integration: 'Integrations and security',
+  diagnostics: 'Diagnostics and version',
 };
 
 /** Recht dat iedere consolerol heeft; voor schermen zonder upstream routeguard. */
@@ -34,31 +34,31 @@ export const ANY_ROLE = 'getServiceListeners';
 export const ADVANCED_TOOLS: readonly AdvancedTool[] = [
   {
     id: 'jdbc-query',
-    title: 'Query uitvoeren',
+    title: 'Execute Query',
     path: '/jdbc/execute-query',
     group: 'database',
     permission: 'executeJdbcQuery',
     legacy: 'Execute JDBC Query',
-    summary: 'Voer een SQL-query uit op een datasource. Kan gegevens wijzigen.',
+    summary: 'Run an SQL query on a datasource. Can change data.',
     mutates: true,
   },
   {
     id: 'jdbc-browse',
-    title: 'Tabellen bekijken',
+    title: 'Browse Tables',
     path: '/jdbc/browse-tables',
     group: 'database',
     permission: 'browseJdbcTable',
     legacy: 'Browse JDBC Tables',
-    summary: 'Blader door de rijen van één tabel, met filter, sortering en rijbereik.',
+    summary: 'Browse the rows of one table, with filter, sort order and row range.',
   },
   {
     id: 'ibisstore',
-    title: 'Ibisstore-overzicht',
+    title: 'Ibisstore Summary',
     path: '/ibisstore-summary',
     group: 'database',
     permission: 'getIbisStoreSummary',
     legacy: 'Ibisstore Summary',
-    summary: 'Aantallen in de IBISSTORE per type, slot en datum, met links naar de berichtopslag.',
+    summary: 'Counts in the IBISSTORE per type, slot and date, with links to the message storage.',
   },
   {
     id: 'liquibase',
@@ -67,35 +67,35 @@ export const ADVANCED_TOOLS: readonly AdvancedTool[] = [
     group: 'database',
     permission: 'generateSQL',
     legacy: 'Liquibase Script',
-    summary: 'Download de changelogs of genereer de SQL die een changelog zou uitvoeren.',
+    summary: 'Download the changelogs or generate the SQL a changelog would run.',
   },
   {
     id: 'jms-browse',
-    title: 'JMS-queue bekijken',
+    title: 'Browse Queue',
     path: '/jms/browse-queue',
     group: 'messaging',
     permission: 'browseQueue',
     legacy: 'Browse JMS Queue',
-    summary: 'Bekijk de berichten op een queue of topic zonder ze te verwerken.',
+    summary: 'View the messages on a queue or topic without processing them.',
   },
   {
     id: 'jms-send',
-    title: 'JMS-bericht versturen',
+    title: 'Send Message',
     path: '/jms/send-message',
     group: 'messaging',
     permission: 'putJmsMessage',
     legacy: 'Send JMS Message',
-    summary: 'Zet een nieuw bericht op een queue of topic.',
+    summary: 'Put a new message on a queue or topic.',
     mutates: true,
   },
   {
     id: 'inline-stores',
-    title: 'Inline stores',
+    title: 'Inline Stores',
     path: '/inlinestores/overview',
     group: 'messaging',
     permission: 'getMessageBrowsers',
     legacy: 'InlineStore Overview',
-    summary: 'Receivers met berichten in een inline store, per status, met links naar de lijst.',
+    summary: 'Receivers with messages in an inline store, per status, with links to the list.',
   },
   {
     id: 'webservices',
@@ -105,7 +105,7 @@ export const ADVANCED_TOOLS: readonly AdvancedTool[] = [
     permission: 'getWebServices',
     legacy: 'Webservices',
     summary:
-      'Services, API-listeners en WSDL’s van deze instantie, met OpenAPI- en WSDL-downloads.',
+      'Services, API listeners and WSDLs of this instance, with OpenAPI and WSDL downloads.',
   },
   {
     id: 'security-items',
@@ -114,25 +114,25 @@ export const ADVANCED_TOOLS: readonly AdvancedTool[] = [
     group: 'integration',
     permission: 'getSecurityItems',
     legacy: 'Security Items',
-    summary: 'Rollen, verlopende certificaten, datasources, JMS-realms, TLS en XML-componenten.',
+    summary: 'Roles, expiring certificates, datasources, JMS realms, TLS and XML components.',
   },
   {
     id: 'websocket-test',
-    title: 'WebSocket-test',
+    title: 'WebSocket Test',
     path: '/websocket-test',
     group: 'diagnostics',
     permission: ANY_ROLE,
     legacy: 'Websocket Test',
-    summary: 'Controleer of live updates via de WebSocket van de console werken.',
+    summary: 'Check whether live updates via the console WebSocket work.',
   },
   {
     id: 'version',
-    title: 'Versie-informatie',
+    title: 'Version Information',
     path: '/iaf-update',
     group: 'diagnostics',
     permission: ANY_ROLE,
     legacy: 'FF! update',
-    summary: 'Frameworkversie, instantie en een handmatige verwijzing naar nieuwe releases.',
+    summary: 'Framework version, instance and a manual pointer to new releases.',
   },
 ];
 
@@ -212,8 +212,8 @@ export function readOnlyQuery(input: Pick<QueryInput, 'queryType' | 'query'>): b
 
 export function queryErrors(input: QueryInput): Partial<Record<'datasource' | 'query', string>> {
   return {
-    ...(input.datasource ? {} : { datasource: 'Kies een datasource.' }),
-    ...(input.query.trim() ? {} : { query: 'Geef een query op.' }),
+    ...(input.datasource ? {} : { datasource: 'Choose a datasource.' }),
+    ...(input.query.trim() ? {} : { query: 'Enter a query.' }),
   };
 }
 
@@ -252,12 +252,12 @@ export function browseErrors(
   input: BrowseInput,
 ): Partial<Record<'datasource' | 'table' | 'minRow' | 'maxRow', string>> {
   const errors: Partial<Record<'datasource' | 'table' | 'minRow' | 'maxRow', string>> = {};
-  if (!input.datasource) errors.datasource = 'Kies een datasource.';
-  if (!input.table.trim()) errors.table = 'Geef een tabelnaam op.';
+  if (!input.datasource) errors.datasource = 'Choose a datasource.';
+  if (!input.table.trim()) errors.table = 'Enter a table name.';
   if (!Number.isInteger(input.minRow) || input.minRow < 1)
-    errors.minRow = 'Gebruik een geheel getal vanaf 1.';
+    errors.minRow = 'Use a whole number from 1.';
   if (!Number.isInteger(input.maxRow) || input.maxRow < input.minRow)
-    errors.maxRow = 'Gebruik een getal gelijk aan of hoger dan de eerste rij.';
+    errors.maxRow = 'Use a number equal to or higher than the first row.';
   return errors;
 }
 
@@ -306,10 +306,10 @@ export interface SummaryRow {
 }
 
 export const STORE_TYPES: Record<string, string> = {
-  A: 'Message log van receiver (Done)',
+  A: 'Receiver message log (Done)',
   E: 'Error store (Error)',
-  L: 'Message log van pipe',
-  M: 'Message store',
+  L: 'Pipe message log',
+  M: 'Message storage',
 };
 
 /**
@@ -375,8 +375,8 @@ export function jmsTargetErrors(
   target: JmsTarget,
 ): Partial<Record<'connectionFactory' | 'destination', string>> {
   return {
-    ...(target.connectionFactory ? {} : { connectionFactory: 'Kies een connection factory.' }),
-    ...(target.destination.trim() ? {} : { destination: 'Geef een bestemming op.' }),
+    ...(target.connectionFactory ? {} : { connectionFactory: 'Choose a connection factory.' }),
+    ...(target.destination.trim() ? {} : { destination: 'Enter a destination.' }),
   };
 }
 

@@ -71,7 +71,7 @@ async function mockApi(page: Page, options: Options = {}) {
           resourceFactories: [
             { name: 'DataSources', resources: [{ name: 'jdbc/demo', info: 'H2 demo' }] },
           ],
-          authEntries: [{ alias: 'alias1', username: 'svc', password: 'NIET-TONEN' }],
+          authEntries: [{ alias: 'alias1', username: 'svc', password: 'DO-NOT-SHOW' }],
           supportedConnectionOptions: { protocols: ['TLSv1.3'], cyphers: ['TLS_AES'] },
           xmlComponents: { 'SAXParserFactory-class': 'xerces' },
         },
@@ -85,7 +85,7 @@ async function mockApi(page: Page, options: Options = {}) {
               'customViews.names': 'Doc,Ext',
               'customViews.Doc.name': 'Frank!Doc',
               'customViews.Doc.url': 'iaf/frankdoc/',
-              'customViews.Ext.name': 'Handleiding',
+              'customViews.Ext.name': 'Manual',
               'customViews.Ext.url': 'https://example.org/',
             },
           },
@@ -212,38 +212,38 @@ test.describe('advanced section', () => {
   test('hub groups tools by task, shows missing rights and custom views', async ({ page }) => {
     await mockApi(page, { links: OBSERVER });
     await page.goto(path + '#/advanced');
-    await expect(page.getByRole('heading', { name: 'Geavanceerd', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Advanced', level: 1 })).toBeVisible();
     const database = page.getByRole('region', { name: 'Database' });
     await expect(database.getByRole('link')).toHaveText([
-      'Query uitvoeren',
-      'Tabellen bekijken',
-      'Ibisstore-overzicht',
+      'Execute Query',
+      'Browse Tables',
+      'Ibisstore Summary',
       'Liquibase',
     ]);
     await expect(database.getByRole('listitem').first()).toContainText(
-      'Geen toegang voor jouw rol',
+      'No access for your role',
     );
-    const diagnostics = page.getByRole('region', { name: 'Diagnostiek en versie' });
+    const diagnostics = page.getByRole('region', { name: 'Diagnostics and version' });
     await expect(diagnostics.getByRole('link', { name: 'Frank!Doc' })).toBeVisible();
-    await expect(diagnostics.getByRole('link', { name: /Handleiding/ })).toHaveAttribute(
+    await expect(diagnostics.getByRole('link', { name: /Manual/ })).toHaveAttribute(
       'href',
       'https://example.org/',
     );
     // Hulpbronnen van de bestaande zijbalk (#13); Report a Bug zonder servergegevens in de URL.
-    const help = page.getByRole('region', { name: 'Hulpbronnen' });
+    const help = page.getByRole('region', { name: 'Resources' });
     await expect(help.getByRole('link')).toHaveCount(5);
-    await expect(help.getByRole('link', { name: /Fout melden/ })).toHaveAttribute(
+    await expect(help.getByRole('link', { name: /Report a Bug/ })).toHaveAttribute(
       'href',
       'https://github.com/frankframework/frankframework/issues/new?template=1-bug.yml',
     );
     await expect(
       page
-        .getByRole('navigation', { name: 'Hoofdmenu' })
-        .getByRole('link', { name: 'Geavanceerd' }),
+        .getByRole('navigation', { name: 'Main menu' })
+        .getByRole('link', { name: 'Advanced' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  test('palette finds old console names under Geavanceerd and respects the role', async ({
+  test('palette finds old console names under Advanced and respects the role', async ({
     page,
   }) => {
     await mockApi(page, { links: OBSERVER });
@@ -251,22 +251,22 @@ test.describe('advanced section', () => {
     await page.keyboard.press('ControlOrMeta+k');
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox').fill('Ibisstore Summary');
-    await expect(dialog.getByRole('option').first()).toContainText('Ibisstore-overzicht');
+    await expect(dialog.getByRole('option').first()).toContainText('Ibisstore Summary');
     await dialog.getByRole('combobox').fill('Execute JDBC Query');
-    await expect(dialog.getByRole('option', { name: /Query uitvoeren/ })).toHaveCount(0);
+    await expect(dialog.getByRole('option', { name: /Execute Query/ })).toHaveCount(0);
     await dialog.getByRole('combobox').fill('Browse JMS Queue');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#\/jms\/browse-queue/);
-    await expect(page.getByRole('heading', { name: 'JMS-queue bekijken', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Browse Queue', level: 1 })).toBeVisible();
   });
 
   test('a read query runs directly, a mutating query only after confirmation', async ({ page }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/jdbc/execute-query');
     await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/demo');
-    await page.getByLabel('Resultaatformaat').selectOption('json');
+    await page.getByLabel('Result format').selectOption('json');
     await page.getByLabel('Query', { exact: true }).fill('select count(*) as N from IBISSTORE');
-    await page.getByRole('button', { name: 'Uitvoeren', exact: true }).click();
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
     await expect(page.getByRole('cell', { name: '8' })).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0].postDataJSON()).toMatchObject({
@@ -277,15 +277,15 @@ test.describe('advanced section', () => {
     expect(page.url()).not.toContain('IBISSTORE');
 
     await page.getByLabel('Query', { exact: true }).fill('delete from IBISSTORE');
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Query uitvoeren' });
+    await page.getByRole('button', { name: 'Run…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Execute Query' });
     await expect(dialog).toContainText('FrankTest · ACC');
     await expect(dialog).toContainText('delete from IBISSTORE');
-    await expect(dialog.getByRole('button', { name: 'Annuleren' })).toBeFocused();
-    await dialog.getByRole('button', { name: 'Annuleren' }).click();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     expect(sent).toHaveLength(1);
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Query uitvoeren' }).click();
+    await page.getByRole('button', { name: 'Run…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Execute Query' }).click();
     await expect.poll(() => sent.length).toBe(2);
   });
 
@@ -295,20 +295,20 @@ test.describe('advanced section', () => {
     });
     await page.goto(path + '#/jdbc/execute-query');
     await page.getByLabel('Query', { exact: true }).fill('select * from NOPE');
-    await page.getByRole('button', { name: 'Uitvoeren', exact: true }).click();
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Table "NOPE" not found');
   });
 
   test('observers cannot open the query screen directly', async ({ page }) => {
     await mockApi(page, { links: OBSERVER });
     await page.goto(path + '#/jdbc/execute-query');
-    await expect(page.getByText('Geen toegang').first()).toBeVisible();
+    await expect(page.getByText('No access').first()).toBeVisible();
   });
 
   test('browse tables keeps a shareable URL and shows rows', async ({ page }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/jdbc/browse-tables?datasource=jdbc/other&table=IBISSTORE&maxRow=10');
-    await expect(page.getByRole('heading', { name: '1 rijen' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '1 row' })).toBeVisible();
     expect(sent[0].postDataJSON()).toMatchObject({
       datasource: 'jdbc/other',
       table: 'IBISSTORE',
@@ -323,8 +323,8 @@ test.describe('advanced section', () => {
   }) => {
     await mockApi(page);
     await page.goto(path + '#/ibisstore-summary?datasource=jdbc/demo');
-    await expect(page.getByRole('heading', { name: 'Samenvatting · jdbc/demo' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Berichten/ })).toHaveAttribute(
+    await expect(page.getByRole('heading', { name: 'Summary · jdbc/demo' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Messages/ })).toHaveAttribute(
       'href',
       /#\/MessagesDemo\/adapters\/Order\/pipes\/Forward\/stores\/Done$/,
     );
@@ -333,10 +333,10 @@ test.describe('advanced section', () => {
   test('liquibase lists migrator configurations and generates SQL', async ({ page }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/liquibase');
-    await expect(page.getByLabel('Configuratie', { exact: true })).toHaveValue('IAF_Util');
-    await expect(page.getByLabel('Configuratie', { exact: true }).locator('option')).toHaveText(['IAF_Util']);
-    await page.getByRole('button', { name: 'SQL genereren' }).click();
-    await expect(page.getByText('Kies een changelogbestand.')).toBeVisible();
+    await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('IAF_Util');
+    await expect(page.getByLabel('Configuration', { exact: true }).locator('option')).toHaveText(['IAF_Util']);
+    await page.getByRole('button', { name: 'Generate SQL' }).click();
+    await expect(page.getByText('Choose a changelog file.')).toBeVisible();
     await page
       .getByLabel('Changelog', { exact: true })
       .setInputFiles({
@@ -344,30 +344,30 @@ test.describe('advanced section', () => {
         mimeType: 'text/xml',
         buffer: Buffer.from('<databaseChangeLog/>'),
       });
-    await page.getByRole('button', { name: 'SQL genereren' }).click();
-    await expect(page.getByRole('region', { name: 'Gegenereerde SQL' })).toContainText('CREATE TABLE demo');
+    await page.getByRole('button', { name: 'Generate SQL' }).click();
+    await expect(page.getByRole('region', { name: 'Generated SQL' })).toContainText('CREATE TABLE demo');
     expect(sent).toHaveLength(1);
   });
 
   test('JMS send asks for confirmation with the destination; browse does not', async ({ page }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/jms/browse-queue?destination=Q.IN');
-    await page.getByRole('button', { name: 'Bekijken' }).click();
-    await expect(page.getByRole('heading', { name: '1 berichten' })).toBeVisible();
+    await page.getByRole('button', { name: 'Browse' }).click();
+    await expect(page.getByRole('heading', { name: '1 message' })).toBeVisible();
     expect(sent[0].postDataJSON()).toMatchObject({
       connectionFactory: 'jms/qcf',
       destination: 'Q.IN',
       type: 'QUEUE',
     });
-    await page.getByRole('main').getByRole('link', { name: 'Bericht versturen' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Send Message' }).click();
     await expect(page).toHaveURL(/#\/jms\/send-message\?.*destination=Q.IN/);
-    await page.getByLabel('Tekst').fill('<order/>');
-    await page.getByRole('button', { name: 'Versturen…' }).click();
-    const dialog = page.getByRole('dialog', { name: 'JMS-bericht versturen' });
+    await page.getByLabel('Text').fill('<order/>');
+    await page.getByRole('button', { name: 'Send…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Send JMS message' });
     await expect(dialog).toContainText('Q.IN');
     await expect(dialog).toContainText('FrankTest · ACC');
-    await dialog.getByRole('button', { name: 'Versturen' }).click();
-    await expect(page.getByRole('status').getByText('Bericht verstuurd naar Q.IN.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByRole('status').getByText('Message sent to Q.IN.')).toBeVisible();
     expect(sent).toHaveLength(2);
     expect(page.url()).not.toContain('order');
   });
@@ -375,8 +375,8 @@ test.describe('advanced section', () => {
   test('JMS without factories explains there is nothing to do', async ({ page }) => {
     await mockApi(page, { factories: ['no connection factories found'] });
     await page.goto(path + '#/jms/browse-queue');
-    await expect(page.getByText('geen JMS connection factories')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Bekijken' })).toBeDisabled();
+    await expect(page.getByText('no JMS connection factories')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Browse' })).toBeDisabled();
   });
 
   test('inline stores, webservices and security items show server data without secrets', async ({
@@ -384,24 +384,24 @@ test.describe('advanced section', () => {
   }) => {
     await mockApi(page);
     await page.goto(path + '#/inlinestores/overview');
-    await expect(page.getByRole('link', { name: /4 berichten openen/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /4 open messages/ })).toHaveAttribute(
       'href',
       /#\/MessagesDemo\/adapters\/Invoice\/receivers\/InvoiceQueue\/stores\/Error$/,
     );
     await page.goto(path + '#/webservices');
-    await expect(page.getByRole('link', { name: 'WSDL van ManageDatabase', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'WSDL of ManageDatabase', exact: true })).toHaveAttribute(
       'href',
       /\/iaf\/api\/webservices\/IAF_Util\/ManageDatabase\.wsdl$/,
     );
     await expect(page.getByText('No inputvalidator provided')).toBeVisible();
     await page.goto(path + '#/security-items');
-    await expect(page.getByText('Certificaten verlopen binnenkort')).toBeVisible();
-    await expect(page.getByText('IbisTester · jouw rol')).toBeVisible();
-    await expect(page.getByText('NIET-TONEN')).toHaveCount(0);
-    await page.getByLabel('Filter op naam, methode, pad of rol').fill('putJms');
+    await expect(page.getByText('Certificates expiring soon')).toBeVisible();
+    await expect(page.getByText('IbisTester · your role')).toBeVisible();
+    await expect(page.getByText('DO-NOT-SHOW')).toHaveCount(0);
+    await page.getByLabel('Filter by name, method, path or role').fill('putJms');
     await expect(page).toHaveURL(/filter=putJms/);
     await expect(
-      page.getByRole('region', { name: 'Endpoints en rollen' }).getByRole('rowheader'),
+      page.getByRole('region', { name: 'Endpoints and roles' }).getByRole('rowheader'),
     ).toHaveText(['putJmsMessage']);
   });
 
@@ -415,8 +415,8 @@ test.describe('advanced section', () => {
     ).toBeVisible();
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(390);
-    await page.goto(path + '#/customView/Onbekend');
-    await expect(page.getByRole('heading', { name: 'Onbekende weergave' })).toBeVisible();
+    await page.goto(path + '#/customView/Unknown');
+    await expect(page.getByRole('heading', { name: 'Unknown view' })).toBeVisible();
   });
 
   test('version info does not call an external release feed', async ({ page }) => {
@@ -427,7 +427,7 @@ test.describe('advanced section', () => {
     await mockApi(page);
     await page.goto(path + '#/iaf-update');
     await expect(page.getByText('FF! 10.3.0')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Releases van Frank!Framework/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Frank!Framework releases/ })).toBeVisible();
     expect(external.filter((url) => !/fonts\.(googleapis|gstatic)/.test(url))).toEqual([]);
   });
 });

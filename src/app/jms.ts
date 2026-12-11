@@ -1,3 +1,4 @@
+import { plural } from './plural';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -23,13 +24,13 @@ type Mode = 'browse' | 'send';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Berichtenverkeer</p>
-        <h1>{{ mode === 'send' ? 'JMS-bericht versturen' : 'JMS-queue bekijken' }}</h1>
+        <p class="eyebrow">Advanced · Messaging</p>
+        <h1>{{ mode === 'send' ? 'Send Message' : 'Browse Queue' }}</h1>
         <p>
           {{
             mode === 'send'
-              ? 'Zet een nieuw bericht op een queue of topic.'
-              : 'Bekijk de berichten op een queue of topic zonder ze te verwerken.'
+              ? 'Put a new message on a queue or topic.'
+              : 'View the messages on a queue or topic without processing them.'
           }}
         </p>
       </div>
@@ -38,12 +39,12 @@ type Mode = 'browse' | 'send';
           class="btn btn--ghost"
           [routerLink]="mode === 'send' ? '/jms/browse-queue' : '/jms/send-message'"
           [queryParams]="targetParams()"
-          >{{ mode === 'send' ? 'Queue bekijken' : 'Bericht versturen' }}</a
+          >{{ mode === 'send' ? 'Browse Queue' : 'Send Message' }}</a
         >
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
       <div class="banner banner--danger" role="alert">
@@ -53,21 +54,21 @@ type Mode = 'browse' | 'send';
       <div class="banner banner--info" role="status">
         <span class="banner__icon" aria-hidden="true">i</span>
         <span
-          >Deze instantie heeft geen JMS connection factories. Er is niets om te bekijken of te
-          versturen.</span
+          >This instance has no JMS connection factories. There is nothing to browse or
+            send.</span
         >
       </div>
     }
     @if (mode === 'send' && !canSend()) {
       <div class="banner banner--warn" role="status">
         <span class="banner__icon" aria-hidden="true">▲</span>
-        <span>Jouw rol mag geen JMS-berichten versturen; Frank vraagt hiervoor IbisTester.</span>
+        <span>Your role may not send JMS messages; Frank requires IbisTester for this.</span>
       </div>
     }
 
     <form class="card" novalidate (submit)="$event.preventDefault(); submit()">
       <fieldset class="form-section">
-        <legend>Bestemming</legend>
+        <legend>Destination</legend>
         <div class="settings-grid">
           <div class="field">
             <label for="jms-factory">Connection factory</label>
@@ -89,7 +90,7 @@ type Mode = 'browse' | 'send';
             }
           </div>
           <div class="field">
-            <label for="jms-destination">Bestemming</label>
+            <label for="jms-destination">Destination</label>
             <input
               id="jms-destination"
               type="text"
@@ -120,7 +121,7 @@ type Mode = 'browse' | 'send';
               [checked]="lookup()"
               (change)="lookup.set($any($event.target).checked)"
             />
-            <span>Bestemming opzoeken via JNDI</span>
+            <span>Look up destination via JNDI</span>
           </label>
           @if (mode === 'browse') {
             <label class="check">
@@ -129,7 +130,7 @@ type Mode = 'browse' | 'send';
                 [checked]="countOnly()"
                 (change)="countOnly.set($any($event.target).checked)"
               />
-              <span>Alleen het aantal berichten</span>
+              <span>Only the number of messages</span>
             </label>
             <label class="check">
               <input
@@ -137,18 +138,18 @@ type Mode = 'browse' | 'send';
                 [checked]="payload()"
                 (change)="payload.set($any($event.target).checked)"
               />
-              <span>Berichtinhoud tonen</span>
-              <small>Alleen op dit scherm; de inhoud wordt niet bewaard of geïndexeerd.</small>
+              <span>Show message content</span>
+              <small>Only on this screen; the content is not stored or indexed.</small>
             </label>
           }
         </div>
       </fieldset>
       @if (mode === 'send') {
         <fieldset class="form-section">
-          <legend>Bericht</legend>
+          <legend>Message</legend>
           <div class="settings-grid">
             <div class="field field--wide">
-              <label for="jms-message">Tekst</label>
+              <label for="jms-message">Text</label>
               <textarea
                 id="jms-message"
                 class="message-input"
@@ -160,7 +161,7 @@ type Mode = 'browse' | 'send';
               ></textarea>
             </div>
             <div class="field">
-              <label for="jms-file">Of een bestand</label>
+              <label for="jms-file">Or a file</label>
               <input
                 #fileInput
                 id="jms-file"
@@ -169,11 +170,11 @@ type Mode = 'browse' | 'send';
                 (change)="file.set(fileInput.files?.[0] ?? null)"
               />
               <p class="hint" id="jms-file-hint">
-                Een ZIP-bestand verstuurt elk bestand erin als apart bericht.
+                A ZIP file sends each file in it as a separate message.
               </p>
             </div>
             <div class="field">
-              <label for="jms-reply">Antwoord naar (replyTo)</label>
+              <label for="jms-reply">Reply to (replyTo)</label>
               <input
                 id="jms-reply"
                 type="text"
@@ -183,7 +184,7 @@ type Mode = 'browse' | 'send';
               />
             </div>
             <div class="field">
-              <label for="jms-property">Property (naam,waarde)</label>
+              <label for="jms-property">Property (name,value)</label>
               <input
                 id="jms-property"
                 type="text"
@@ -193,7 +194,7 @@ type Mode = 'browse' | 'send';
               />
             </div>
             <div class="field">
-              <label for="jms-encoding">Tekenset</label>
+              <label for="jms-encoding">Character set</label>
               <input
                 id="jms-encoding"
                 type="text"
@@ -209,7 +210,7 @@ type Mode = 'browse' | 'send';
                 [checked]="synchronous()"
                 (change)="synchronous.set($any($event.target).checked)"
               />
-              <span>Synchroon versturen</span>
+              <span>Send synchronously</span>
             </label>
           </div>
         </fieldset>
@@ -221,7 +222,7 @@ type Mode = 'browse' | 'send';
           [disabled]="busy() || !factories().length || (mode === 'send' && !canSend())"
         >
           <wf-icon [name]="mode === 'send' ? 'upload' : 'search'" [size]="16" />{{
-            busy() ? 'Bezig…' : mode === 'send' ? 'Versturen…' : 'Bekijken'
+            busy() ? 'Running…' : mode === 'send' ? 'Send…' : 'Browse'
           }}
         </button>
       </div>
@@ -240,22 +241,22 @@ type Mode = 'browse' | 'send';
     @if (messages(); as list) {
       <section class="card result-card" aria-labelledby="jms-result">
         <div class="result-card__head">
-          <h2 id="jms-result" tabindex="-1">{{ count() }} berichten</h2>
+          <h2 id="jms-result" tabindex="-1">@if (count() === 1) {1 message} @else { {{ count() }} messages}</h2>
         </div>
         @if (list.length) {
           <div class="table-scroll">
             <table class="table result-table">
               <caption class="visually-hidden">
-                Berichten op de bestemming
+                Messages on the destination
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Bericht-ID</th>
-                  <th scope="col">Correlatie-ID</th>
-                  <th scope="col">Geplaatst</th>
-                  <th scope="col">Verloopt</th>
+                  <th scope="col">Message ID</th>
+                  <th scope="col">Correlation ID</th>
+                  <th scope="col">Inserted</th>
+                  <th scope="col">Expires</th>
                   @if (payload()) {
-                    <th scope="col">Inhoud</th>
+                    <th scope="col">Content</th>
                   }
                 </tr>
               </thead>
@@ -328,7 +329,7 @@ export class Jms implements OnInit {
     type: this.target().type,
   }));
   readonly status = computed(() =>
-    this.busy() ? 'Bezig' : this.messages() ? `${this.count()} berichten gevonden` : this.sent(),
+    this.busy() ? 'Running' : this.messages() ? `${plural(this.count(), 'message')} found` : this.sent(),
   );
 
   ngOnInit(): void {
@@ -344,7 +345,7 @@ export class Jms implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.loadError.set(failureText(error, 'Connection factories ophalen'));
+          this.loadError.set(failureText(error, 'Fetching connection factories'));
         },
       });
   }
@@ -371,21 +372,21 @@ export class Jms implements OnInit {
     if (!this.canSend()) return;
     const target = this.target();
     this.confirmation.set({
-      title: 'JMS-bericht versturen',
+      title: 'Send JMS message',
       consequence:
-        'Frank zet het bericht direct op de bestemming. Een listener kan het meteen verwerken; versturen is niet terug te draaien.',
+        'Frank puts the message on the destination right away. A listener can process it immediately; sending cannot be undone.',
       target: [
-        ...(this.environment() ? [{ label: 'Omgeving', value: this.environment() }] : []),
+        ...(this.environment() ? [{ label: 'Environment', value: this.environment() }] : []),
         { label: 'Connection factory', value: target.connectionFactory },
         { label: target.type === 'TOPIC' ? 'Topic' : 'Queue', value: target.destination.trim() },
         {
-          label: 'Bericht',
+          label: 'Message',
           value: this.file()
-            ? `Bestand ${this.file()!.name}`
-            : `${this.message().length} tekens tekst`,
+            ? `File ${this.file()!.name}`
+            : `${plural(this.message().length, 'character')} of text`,
         },
       ],
-      confirmLabel: 'Versturen',
+      confirmLabel: 'Send',
       danger: true,
     });
   }
@@ -414,11 +415,11 @@ export class Jms implements OnInit {
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.sent.set(`Bericht verstuurd naar ${target.destination.trim()}.`);
+          this.sent.set(`Message sent to ${target.destination.trim()}.`);
         },
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
-          this.error.set(failureText(error, 'Versturen'));
+          this.error.set(failureText(error, 'Sending'));
         },
       });
   }
@@ -445,7 +446,7 @@ export class Jms implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
           this.messages.set(null);
-          this.error.set(failureText(error, 'Bestemming bekijken'));
+          this.error.set(failureText(error, 'Browsing the destination'));
         },
       });
   }

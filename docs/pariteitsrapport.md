@@ -53,7 +53,7 @@ Regels in de volgorde van [console-parity.md](console-parity.md#route--en-functi
 | 14 | Configuratie herladen | L *reloads one configuration only after confirmation* | Gelijk |
 | 15 | Full Reload | M *overview: find a configuration through the URL filter and reach every action from the menu* | Gelijk (live niet uitgevoerd: herlaadt de hele testinstantie) |
 | 16 | Adapter- en configuratieflow | Niet gebouwd | Afwijking **A11** |
-| 17 | Statistieken | P; L *confirms receiver start and stop… opens the statistics route* | Gelijk |
+| 17 | Statistics | P; L *confirms receiver start and stop… opens the statistics route* | Gelijk |
 | 18 | Opslagroute (ouder) | P; L *walks from status to the error store, one message and back with filters* | Gelijk |
 | 19 | `stores/:processState` | P; L idem; M *status to error store, one message and back with filters intact* | Gelijk |
 | 20 | Berichtdetail | P; L idem; M *single delete from the detail uses the Base64 id…* | Gelijk |
@@ -101,9 +101,9 @@ Regels in de volgorde van [console-parity.md](console-parity.md#route--en-functi
 | 62 | `/customView/:name` | P; L *opens a custom view by name…*; M *custom view opens by name from a direct link…* | Afwijking **A3** |
 | 63 | `/websocket-test` | P; L *…echoes a WebSocket test message* | Gelijk |
 | 64 | `/iaf-update` | M *version info does not call an external release feed* | Afwijking **A14** |
-| 65 | Frank!Manual, Frank!Doc, Feedback, Report a Bug, GitHub | M *hub groups tools by task…* (regio *Hulpbronnen*); U *finds the old help links under Geavanceerd* | Gelijk via Geavanceerd → Hulpbronnen; Report a Bug: **A15** |
+| 65 | Frank!Manual, Frank!Doc, Feedback, Report a Bug, GitHub | M *hub groups tools by task…* (regio *Resources*); U *finds the old help links under Geavanceerd* | Gelijk via Geavanceerd → Resources; Report a Bug: **A15** |
 
-Een afgelegde route via **Geavanceerd** telt alleen als die vindbaar en bruikbaar is: elk Geavanceerd-scherm staat in de hub (`/advanced`, M *hub groups tools by task…*), in het palet onder zijn oude naam (M *palette finds old console names under Geavanceerd and respects the role*) en opent in **P** als dezelfde hashroute.
+Een afgelegde route via **Advanced** telt alleen als die vindbaar en bruikbaar is: elk Geavanceerd-scherm staat in de hub (`/advanced`, M *hub groups tools by task…*), in het palet onder zijn oude naam (M *palette finds old console names under Geavanceerd and respects the role*) en opent in **P** als dezelfde hashroute.
 
 ## Afwijkingen die op akkoord wachten
 
@@ -112,10 +112,10 @@ Geen van deze afwijkingen is al geaccordeerd. Een akkoord per code (of een beslu
 | Code | Afwijking | Reden en gevolg | Voorstel |
 | --- | --- | --- | --- |
 | **A1** | Configuratieversies (`/configurations/manage/:name`) zijn voor iedere rol leesbaar. | De API staat lezen en downloaden voor elke rol toe; upstream toont de link alleen bij `manageConfiguration` en weigert de directe link zonder browserstate. Activeren, Auto Reload en verwijderen blijven bij DataAdmin/Admin/Tester (server beslist). | Akkoord |
-| **A2** | ServiceListener testen is voor iedere rol te openen; versturen alleen met `postServiceListener`. | Volgt `GET /test-servicelistener` (iedere rol). Upstream-guard vraagt `postServiceListener` voor de pagina. Knop blijft zichtbaar en uitgeschakeld met reden. | Akkoord |
+| **A2** | Test Service Listener is voor iedere rol te openen; versturen alleen met `postServiceListener`. | Volgt `GET /test-servicelistener` (iedere rol). Upstream-guard vraagt `postServiceListener` voor de pagina. Knop blijft zichtbaar en uitgeschakeld met reden. | Akkoord |
 | **A3** | Custom view opent op naam vanuit een gedeelde link. | Upstream vereist browserstate `{view}` en weigert een gedeelde URL. Alleen relatieve paden komen in een iframe. | Akkoord |
-| **A4** | Een onbekende route toont *Pagina niet gevonden* met een link naar Status. | Upstream stuurt stil door naar Status. Een kapotte gedeelde link wordt zo zichtbaar. | Akkoord |
-| **A5** | Geen automatische herhaling van de healthcontrole na 60 s op de foutweergave. | Operator klikt *Opnieuw proberen*; de directe link blijft behouden (T). | Akkoord, of 60 s-herhaling bouwen |
+| **A4** | Een onbekende route toont *Page Not Found* met een link naar Status. | Upstream stuurt stil door naar Status. Een kapotte gedeelde link wordt zo zichtbaar. | Akkoord |
+| **A5** | Geen automatische herhaling van de healthcontrole na 60 s op de foutweergave. | Operator klikt *Try again*; de directe link blijft behouden (T). | Akkoord, of 60 s-herhaling bouwen |
 | **A6** | Alternatieve presentatie `uwu` niet overgenomen. | Cosmetische easter egg; past niet bij ZWART. | Akkoord |
 | **A7** | Clusterkeuze en `member-name` ontbreken. | Testinstantie heeft geen workers; niet te verifiëren. | Bouwen in vervolgissue met een tweede worker in de fixture, of akkoord voor single-node uitrol |
 | **A8** | Geen notificatiecentrum en live waarschuwingen in de kop. | Waarschuwingen staan bij de adapter en configuratie. | Besluit nodig |
@@ -125,7 +125,7 @@ Geen van deze afwijkingen is al geaccordeerd. Een akkoord per code (of een beslu
 | **A12** | Rechten van jobacties volgen de API (`trigger`, `updateSchedule`, `deleteSchedules`) in plaats van de monitorrechten van upstream. | Zie bevindingen #10; met `monitoring.enabled=false` blijven jobacties bruikbaar. | Akkoord |
 | **A13** | Opslagknoppen bij InlineStore en Ibisstore verschijnen alleen met `browseMessages`. | Upstream toont knoppen die de routeguard daarna weigert. | Akkoord |
 | **A14** | Geen automatische updatecheck naar de releasefeed met instantie-UID. | Geen uitgaand verkeer zonder vraag; `/iaf-update` linkt naar GitHub-releases. | Akkoord |
-| **A15** | *Fout melden* stuurt geen servergegevens mee in de GitHub-URL. | Voorkomt ongevraagd delen van omgevingsgegevens; de operator kopieert de versie uit Versie-informatie. | Akkoord |
+| **A15** | *Report a Bug* stuurt geen servergegevens mee in de GitHub-URL. | Voorkomt ongevraagd delen van omgevingsgegevens; de operator kopieert de versie uit Version Information. | Akkoord |
 
 ## Open verificaties
 
@@ -169,7 +169,7 @@ Vergeleken: schermafdrukken van de nieuwe console op 1440×900 (Status met uitge
 - Shell: smalle rail (64px) met geel logoblok, contextkolom (248px) met applicatienaam, frameworkregel en navigatie; actief item met gele tint en donkere tekst; afmeldicoon onderaan de rail.
 - Typografie: Inter Tight voor koppen (28px paginatitel), Inter 13px voor tekst, JetBrains Mono voor ID's, paden en codechips.
 - Kruimelpad boven de titel; primaire actie zwart gevuld, secundair wit met rand; kaarten wit op lichtgrijze achtergrond met 1px rand en 8px radius; tabellen met grijze kopregel.
-- Statuschips met stip (groen *Actief*, *Verbonden*), DTAP-chip naast de omgeving.
+- Statuschips met stip (groen *Started*, *Connected*), DTAP-chip naast de omgeving.
 - Donkere modus volgt de tokens uit `docs/design-system.md`; de contrastcontrole draait in beide modi.
 
 **Bewuste verschillen**

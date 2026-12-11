@@ -1,17 +1,17 @@
 <header class="page-header">
   <div>
-    <h1>Verbindingen</h1>
-    <p>Inkomende en uitgaande verbindingen van alle adapters. Filters staan in de URL.</p>
+    <h1>Connection Overview</h1>
+    <p>Inbound and outbound connections of all adapters. Filters are kept in the URL.</p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
   </div>
 </header>
 
 <p class="back">
-  <a routerLink="/logging"><wf-icon name="back" [size]="16" />Naar logbestanden</a>
+  <a routerLink="/logging"><wf-icon name="back" [size]="16" />To log files</a>
 </p>
 
 @if (error()) {
@@ -25,74 +25,74 @@
     <div class="log-toolbar__field">
       <wf-icon name="search" [size]="16" />
       <label class="visually-hidden" for="connection-search"
-        >Zoek adapter, component of bestemming</label
+        >Search adapter, component or destination</label
       >
       <input
         id="connection-search"
         type="search"
-        placeholder="Zoek adapter, component of bestemming…"
+        placeholder="Search adapter, component or destination…"
         autocomplete="off"
         [value]="query()"
         (input)="set('q', $any($event.target).value)"
       />
     </div>
-    <label class="visually-hidden" for="connection-direction">Richting</label>
+    <label class="visually-hidden" for="connection-direction">Direction</label>
     <select
       id="connection-direction"
       class="log-toolbar__select"
       [value]="direction()"
       (change)="set('direction', $any($event.target).value)"
     >
-      <option value="" [selected]="!direction()">Alle richtingen</option>
+      <option value="" [selected]="!direction()">All directions</option>
       @for (option of directions(); track option) {
         <option [value]="option" [selected]="option === direction()">
           {{ directionLabel(option) }}
         </option>
       }
     </select>
-    <label class="visually-hidden" for="connection-domain">Domein</label>
+    <label class="visually-hidden" for="connection-domain">Domain</label>
     <select
       id="connection-domain"
       class="log-toolbar__select"
       [value]="domain()"
       (change)="set('domain', $any($event.target).value)"
     >
-      <option value="" [selected]="!domain()">Alle domeinen</option>
+      <option value="" [selected]="!domain()">All domains</option>
       @for (option of domains(); track option) {
         <option [value]="option" [selected]="option === domain()">{{ option }}</option>
       }
     </select>
   </div>
   <p class="log-caption" aria-live="polite">
-    {{ visible().length }} van {{ all.length }} verbindingen
+    {{ visible().length }} of {{ all.length }} connections
   </p>
 
   @if (!visible().length) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-      <h2>{{ all.length ? 'Geen verbinding gevonden' : 'Geen verbindingen' }}</h2>
+      <h2>{{ all.length ? 'No connection found' : 'No connections' }}</h2>
       @if (all.length) {
-        <p>Niets komt overeen met de filters.</p>
+        <p>Nothing matches the filters.</p>
         <div class="actions">
-          <button type="button" class="btn" (click)="clear()">Filters wissen</button>
+          <button type="button" class="btn" (click)="clear()">Clear filters</button>
         </div>
       } @else {
-        <p>Geen geladen adapter meldt een verbinding.</p>
+        <p>No loaded adapter reports a connection.</p>
       }
     </section>
   } @else {
     <div class="table-scroll">
       <table class="table">
         <caption class="visually-hidden">
-          Verbindingen per adapter
+          Connections per adapter
         </caption>
         <thead>
           <tr>
             <th scope="col">Adapter</th>
             <th scope="col">Listener/sender</th>
-            <th scope="col">Domein</th>
-            <th scope="col" class="col-optional">Bestemming</th>
-            <th scope="col">Richting</th>
+            <th scope="col">Domain</th>
+            <th scope="col" class="col-optional">Destination</th>
+            <th scope="col">Direction</th>
           </tr>
         </thead>
         <tbody>
@@ -118,5 +118,5 @@
     </div>
   }
 } @else if (loading()) {
-  <div class="skeleton" style="height: 14rem" role="status" aria-label="Verbindingen laden"></div>
+  <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading connections"></div>
 }

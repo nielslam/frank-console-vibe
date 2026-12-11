@@ -6,32 +6,32 @@
         <code>{{ loc.sourceName }}</code>
       </p>
       <h1>
-        Bericht <span class="mono">{{ messageId() }}</span>
+        Message <span class="mono">{{ messageId() }}</span>
       </h1>
     </div>
   </header>
 
   <p class="back">
     <a [routerLink]="listLink()" [queryParams]="listQuery()">
-      <wf-icon name="back" [size]="16" />Terug naar {{ description()!.title.toLowerCase() }}
+      <wf-icon name="back" [size]="16" />Back to {{ description()!.title.toLowerCase() }}
     </a>
   </p>
 
-  <nav class="context-strip" aria-label="Context van dit bericht">
+  <nav class="context-strip" aria-label="Context of this message">
     @if (can('getAdapters')) {
       <a
         class="btn btn--ghost"
         routerLink="/status"
         [queryParams]="{ configuration: loc.configuration, adapter: loc.adapter }"
-        ><wf-icon name="status" [size]="16" />Adapterstatus</a
+        ><wf-icon name="status" [size]="16" />Adapter Status</a
       >
     }
     @if (can('getAdapterStatistics')) {
       <a
         class="btn btn--ghost"
         [routerLink]="['/', loc.configuration, 'adapter', loc.adapter, 'statistics']"
-        ><wf-icon name="stats" [size]="16" />Statistieken<span class="visually-hidden">
-          van {{ loc.adapter }}</span
+        ><wf-icon name="stats" [size]="16" />Statistics<span class="visually-hidden">
+          of {{ loc.adapter }}</span
         ></a
       >
     }
@@ -42,12 +42,12 @@
     }
     @if (can('testPipeLine') && message()?.message != null) {
       <button type="button" class="btn btn--ghost" (click)="retest()">
-        <wf-icon name="testing" [size]="16" />Opnieuw testen
+        <wf-icon name="testing" [size]="16" />Test again
       </button>
     }
   </nav>
 
-  <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Soort opslag">
+  <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Storage kind">
     <wf-status-chip [tone]="description()!.tone">
       {{ description()!.title }} · {{ loc.processState }}
     </wf-status-chip>
@@ -64,24 +64,24 @@
   }
 
   @if (loading()) {
-    <p class="muted" role="status">Bericht laden…</p>
+    <p class="muted" role="status">Loading message…</p>
   } @else if (denied()) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-      <h2>Geen toegang tot dit bericht</h2>
+      <h2>No access to this message</h2>
       <p>{{ error() }}</p>
     </section>
   } @else if (error()) {
     <div class="banner banner--warn" role="alert">
       <span class="banner__icon" aria-hidden="true">▲</span>
       <strong class="banner__title">{{ error() }}</strong>
-      <span>Het bericht is mogelijk al verwerkt, verplaatst of verwijderd.</span>
+      <span>The message may already have been processed, moved or deleted.</span>
     </div>
   } @else if (message(); as msg) {
     <div class="actions detail-actions">
       @if (can('downloadMessage')) {
         <button type="button" class="btn" (click)="download()" [disabled]="busy()">
-          Downloaden
+          Download
         </button>
       }
       @if (errorStore() && can('resendReceiverMessage')) {
@@ -91,7 +91,7 @@
           (click)="pending.set('resend')"
           [disabled]="busy()"
         >
-          Opnieuw verwerken
+          Resend
         </button>
       }
       @if (errorStore() && can('deleteReceiverMessage')) {
@@ -101,34 +101,34 @@
           (click)="pending.set('delete')"
           [disabled]="busy()"
         >
-          Verwijderen
+          Delete
         </button>
       }
     </div>
 
     <section class="panel metadata" aria-labelledby="metadata-title">
-      <h2 id="metadata-title">Gegevens</h2>
+      <h2 id="metadata-title">Details</h2>
       <dl>
-        <dt>Opslag-ID</dt>
+        <dt>Storage ID</dt>
         <dd class="mono">{{ msg.id }}</dd>
         @if (msg.originalId) {
-          <dt>Origineel bericht-ID</dt>
+          <dt>Original message ID</dt>
           <dd class="mono">{{ msg.originalId }}</dd>
         }
         @if (msg.correlationId) {
-          <dt>Correlatie-ID</dt>
+          <dt>Correlation ID</dt>
           <dd class="mono">{{ msg.correlationId }}</dd>
         }
         @if (msg.insertDate) {
-          <dt>Tijdstip</dt>
+          <dt>Time</dt>
           <dd>
-            <time>{{ msg.insertDate | date: 'dd-MM-yyyy HH:mm:ss' }}</time>
+            <time>{{ msg.insertDate | date: 'd MMM yyyy, HH:mm:ss' }}</time>
           </dd>
         }
         @if (msg.expiryDate) {
-          <dt>Verloopt</dt>
+          <dt>Expires</dt>
           <dd>
-            <time>{{ msg.expiryDate | date: 'dd-MM-yyyy HH:mm:ss' }}</time>
+            <time>{{ msg.expiryDate | date: 'd MMM yyyy, HH:mm:ss' }}</time>
           </dd>
         }
         @if (msg.type) {
@@ -144,7 +144,7 @@
           <dd>{{ msg.label }}</dd>
         }
         @if (msg.comment) {
-          <dt>Opmerking</dt>
+          <dt>Comment</dt>
           <dd class="comment-full">{{ truncate(msg.comment, 400) }}</dd>
         }
       </dl>
@@ -152,26 +152,26 @@
 
     <section class="panel payload" aria-labelledby="payload-title">
       <div class="payload__head">
-        <h2 id="payload-title">Inhoud</h2>
+        <h2 id="payload-title">Content</h2>
         <wf-status-chip [tone]="payload().format.startsWith('invalid') ? 'warn' : 'neutral'">{{
           payload().formatLabel
         }}</wf-status-chip>
-        <span class="muted">{{ size(payload().length) }} tekens</span>
+        <span class="muted">{{ size(payload().length) }} characters</span>
         <label class="inline wrap-toggle">
           <input
             type="checkbox"
             [checked]="wrap()"
             (change)="wrap.set($any($event.target).checked)"
           />
-          Regels afbreken
+          Wrap lines
         </label>
       </div>
       @if (payload().format.startsWith('invalid')) {
         <p class="banner banner--warn" role="note">
           <span class="banner__icon" aria-hidden="true">▲</span>
           <span
-            >De inhoud is geen geldige {{ payload().format === 'invalid-xml' ? 'XML' : 'JSON' }}.
-            Hieronder staat de ruwe tekst.</span
+            >The content is not valid {{ payload().format === 'invalid-xml' ? 'XML' : 'JSON' }}.
+            The raw text is shown below.</span
           >
         </p>
       }
@@ -179,32 +179,32 @@
         <p class="banner banner--warn" role="note">
           <span class="banner__icon" aria-hidden="true">▲</span>
           <span
-            >{{ payload().controlCharacters }} niet-afdrukbare tekens zijn als � weergegeven.
-            Download voor de exacte inhoud.</span
+            >{{ payload().controlCharacters }} non-printable characters are shown as �.
+            Download for the exact content.</span
           >
         </p>
       }
-      <pre class="payload__body" [class.nowrap]="!wrap()" tabindex="0" aria-label="Berichtinhoud">{{
+      <pre class="payload__body" [class.nowrap]="!wrap()" tabindex="0" aria-label="Message content">{{
         payload().shown
       }}</pre>
       @if (payload().truncated) {
         <p class="banner banner--info" role="status">
           <span class="banner__icon" aria-hidden="true">i</span>
           <span>
-            Eerste {{ size(payload().shown.length) }} van {{ size(payload().length) }} tekens
-            getoond.
+            Showing the first {{ size(payload().shown.length) }} of {{ size(payload().length) }}
+            characters.
             @if (can('downloadMessage')) {
-              Download het bericht voor de volledige inhoud.
+              Download the message for the full content.
             }
           </span>
         </p>
         <div class="actions">
           @if (limit() < 200000) {
-            <button type="button" class="btn" (click)="showMore()">Meer tonen</button>
+            <button type="button" class="btn" (click)="showMore()">Show more</button>
           }
           @if (can('downloadMessage')) {
             <button type="button" class="btn" (click)="download()" [disabled]="busy()">
-              Volledig bericht downloaden
+              Download full message
             </button>
           }
         </div>

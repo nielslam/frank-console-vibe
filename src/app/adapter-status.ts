@@ -91,7 +91,7 @@ export function pipeBars(list: Array<Metric & { name: string }>, slowestFirst = 
       value: metric.avg ?? 0,
       min: metric.min,
       max: metric.max,
-      detail: `${metric.count.toLocaleString('nl-NL')} metingen`,
+      detail: `${metric.count.toLocaleString('en-GB')} measurements`,
     }));
   return slowestFirst ? [...bars].sort((a, b) => b.value - a.value) : bars;
 }
@@ -199,11 +199,11 @@ export class AdapterStatus implements OnInit {
         segments: [
           {
             key: 'ok',
-            label: 'Zonder fout',
+            label: 'Without error',
             value: Math.max(0, (pipeline.processed ?? 0) - errors),
             tone: 'series',
           },
-          { key: 'error', label: 'In fout', value: errors, tone: 'error' },
+          { key: 'error', label: 'In error', value: errors, tone: 'error' },
         ],
       },
     ];
@@ -212,9 +212,9 @@ export class AdapterStatus implements OnInit {
     (this.statistics()?.receivers ?? []).map((receiver) => ({
       name: receiver.name,
       bars: [
-        { label: 'Ontvangen', value: receiver.messagesReceived ?? 0 },
-        { label: 'Afgewezen', value: receiver.messagesRejected ?? 0 },
-        { label: 'Opnieuw', value: receiver.messagesRetried ?? 0 },
+        { label: 'Received', value: receiver.messagesReceived ?? 0 },
+        { label: 'Rejected', value: receiver.messagesRejected ?? 0 },
+        { label: 'Retried', value: receiver.messagesRetried ?? 0 },
       ],
     })),
   );
@@ -250,21 +250,21 @@ export class AdapterStatus implements OnInit {
         segments: [
           {
             key: 'started',
-            label: 'Actief',
+            label: 'Started',
             value: started,
             tone: 'ok',
             link: { path: '/status', query: query('started') },
           },
           {
             key: 'stopped',
-            label: 'Gestopt of bezig',
+            label: 'Stopped or in transition',
             value: list.length - started - errors,
             tone: 'neutral',
             link: { path: '/status', query: query('stopped') },
           },
           {
             key: 'error',
-            label: 'Fout',
+            label: 'Error',
             value: errors,
             tone: 'error',
             link: { path: '/status', query: query('attention') },
@@ -273,7 +273,7 @@ export class AdapterStatus implements OnInit {
       };
     };
     const names = [...new Set(adapters.map((adapter) => adapter.configuration))];
-    if (names.length <= 1) return [row('Alle adapters', adapters)];
+    if (names.length <= 1) return [row('All adapters', adapters)];
     return names
       .sort((a, b) => a.localeCompare(b))
       .map((name) =>
@@ -308,7 +308,7 @@ export class AdapterStatus implements OnInit {
     [
       {
         path: '/test-pipeline',
-        label: 'Pipeline testen',
+        label: 'Test a PipeLine',
         icon: 'testing',
         permission: 'testPipeLine',
       },
@@ -327,13 +327,13 @@ export class AdapterStatus implements OnInit {
       { path: '/logging', label: 'Logging', icon: 'logging', permission: 'getLogDirectory' },
       {
         path: '/ibisstore-summary',
-        label: 'Berichtopslag',
+        label: 'Ibisstore Summary',
         icon: 'empty',
         permission: 'getIbisStoreSummary',
       },
       {
         path: '/jdbc/execute-query',
-        label: 'JDBC-query',
+        label: 'Execute Query',
         icon: 'code',
         permission: 'executeJdbcQuery',
       },
@@ -477,12 +477,12 @@ export class AdapterStatus implements OnInit {
 
   stateLabel(state: string): string {
     const labels: Record<string, string> = {
-      started: 'Actief',
-      stopped: 'Gestopt',
-      starting: 'Starten…',
-      stopping: 'Stoppen…',
-      error: 'Fout',
-      exception: 'Fout',
+      started: 'Started',
+      stopped: 'Stopped',
+      starting: 'Starting…',
+      stopping: 'Stopping…',
+      error: 'Error',
+      exception: 'Error',
     };
     return labels[state] ?? state;
   }
@@ -497,7 +497,7 @@ export class AdapterStatus implements OnInit {
   duration(value?: number): string {
     return value == null
       ? '—'
-      : `${value.toLocaleString('nl-NL', { maximumFractionDigits: 2 })} ms`;
+      : `${value.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ms`;
   }
 
   refreshAll(): void {
@@ -535,7 +535,7 @@ export class AdapterStatus implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.refreshing.set(false);
           this.error.set(
-            `Adapterstatus kon niet worden geladen (${error.status || 'netwerkfout'}).`,
+            `Adapter status could not be loaded (${error.status || 'network error'}).`,
           );
         },
       });
@@ -545,15 +545,15 @@ export class AdapterStatus implements OnInit {
     const permission = receiver ? 'updateReceiver' : 'updateAdapter';
     if (!this.permissions().has(permission) || this.activeAction() || this.stale()) return;
     const target = receiver
-      ? `receiver “${receiver.name}” van adapter “${adapter.name}”`
+      ? `receiver “${receiver.name}” of adapter “${adapter.name}”`
       : `adapter “${adapter.name}”`;
     const label: Record<Lifecycle, string> = {
       start: 'Start',
       stop: 'Stop',
-      incthread: 'Verhoog het aantal threads van',
-      decthread: 'Verlaag het aantal threads van',
+      incthread: 'Increase the number of threads of',
+      decthread: 'Decrease the number of threads of',
     };
-    if (!window.confirm(`${label[action]} ${target} in configuratie “${adapter.configuration}”?`))
+    if (!window.confirm(`${label[action]} ${target} in configuration “${adapter.configuration}”?`))
       return;
     this.activeAction.set(target);
     this.notice.set('');
@@ -566,7 +566,7 @@ export class AdapterStatus implements OnInit {
       .subscribe({
         next: () => {
           this.notice.set(
-            'Frank heeft de opdracht geaccepteerd. De status hieronder komt uit de volgende servercontrole.',
+            'Frank accepted the command. The status below comes from the next server check.',
           );
           this.refresh();
           // One delayed refresh covers asynchronous transitions without continuous polling.
@@ -581,8 +581,8 @@ export class AdapterStatus implements OnInit {
           this.activeAction.set('');
           this.notice.set(
             error.status === 403
-              ? 'Frank heeft deze actie geweigerd.'
-              : 'De opdracht kon niet worden uitgevoerd.',
+              ? 'Frank refused this action.'
+              : 'The command could not be executed.',
           );
           this.refresh();
         },
@@ -606,7 +606,7 @@ export class AdapterStatus implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.statisticsLoading.set(false);
           this.statisticsError.set(
-            `Statistieken konden niet worden geladen (${error.status || 'netwerkfout'}).`,
+            `Statistics could not be loaded (${error.status || 'network error'}).`,
           );
         },
       });

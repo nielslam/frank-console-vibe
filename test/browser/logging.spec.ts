@@ -98,7 +98,7 @@ async function mockApi(
     if (p === 'logging') {
       const status = options.directoryStatus?.() ?? 200;
       if (status !== 200)
-        return route.fulfill({ status, json: { error: 'tijdelijk niet bereikbaar' } });
+        return route.fulfill({ status, json: { error: 'temporarily unavailable' } });
       const directory = url.searchParams.get('directory') || DIR;
       const wildcard = url.searchParams.get('wildcard');
       if (wildcard) return route.fulfill({ json: listing(directory, ['parity-rotated-29.log']) });
@@ -168,16 +168,16 @@ test('task: find a log file, read it focused, and return to the adapter (keyboar
   await mockApi(page);
   await page.goto(path + '#/status');
   await page
-    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('navigation', { name: 'Main menu' })
     .getByRole('link', { name: 'Logging' })
     .click();
   await expect(page.getByRole('heading', { name: 'Logging', level: 1 })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Map' })).toContainText('tomcat');
-  const searchbox = page.getByRole('searchbox', { name: 'Zoek bestand of map' });
+  await expect(page.getByRole('navigation', { name: 'Directory' })).toContainText('tomcat');
+  const searchbox = page.getByRole('searchbox', { name: 'Search file or directory' });
   await searchbox.fill('parity');
   await expect(page).toHaveURL(/#\/logging\?q=parity$/);
-  await expect(page.getByText('1 van 4 items')).toBeVisible();
-  await page.getByLabel('Sorteren').selectOption('-lastModified');
+  await expect(page.getByText('1 of 4 items')).toBeVisible();
+  await page.getByLabel('Sort').selectOption('-lastModified');
   await expect(page).toHaveURL(/sort=-lastModified/);
   await expect(page.getByRole('link', { name: 'Download parity-demo.log' })).toHaveAttribute(
     'href',
@@ -186,26 +186,26 @@ test('task: find a log file, read it focused, and return to the adapter (keyboar
   await page.getByRole('link', { name: 'parity-demo.log', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'parity-demo.log' })).toBeVisible();
   await expect(page).toHaveURL(/#\/logging\/%2Fusr%2Flocal%2Ftomcat%2Flogs\/parity-demo\.log$/);
-  await expect(page.getByText('6 van 6 regels')).toBeVisible();
+  await expect(page.getByText('6 of 6 lines')).toBeVisible();
 
-  await page.getByLabel('Niveau').selectOption('ERROR');
+  await page.getByLabel('Level').selectOption('ERROR');
   await expect(page).toHaveURL(/level=ERROR/);
   // De stacktrace erft het niveau van de foutregel.
-  await expect(page.getByText('2 van 2 gevonden regels (6 in totaal)')).toBeVisible();
-  const mentions = page.getByRole('navigation', { name: 'Genoemd in deze regels' });
+  await expect(page.getByText('2 of 2 matching lines (6 in total)')).toBeVisible();
+  const mentions = page.getByRole('navigation', { name: 'Mentioned in these lines' });
   await expect(mentions.getByRole('link')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Regel 4 markeren' }).click();
+  await page.getByRole('button', { name: 'Mark line 4' }).click();
   await expect(page).toHaveURL(/line=4/);
 
   // Gedeelde URL opent dezelfde weergave.
   await page.reload();
-  await expect(page.getByLabel('Niveau')).toHaveValue('ERROR');
+  await expect(page.getByLabel('Level')).toHaveValue('ERROR');
   await expect(page.locator('#log-line-4')).toHaveClass(/log-line--selected/);
 
   await mentions.getByRole('link', { name: /OrderProcessor/ }).click();
   await expect(page).toHaveURL(/#\/status\?configuration=MessagesDemo&adapter=OrderProcessor$/);
   await page.goBack();
-  await page.getByRole('link', { name: 'Terug naar map' }).click();
+  await page.getByRole('link', { name: 'Back to directory' }).click();
   await expect(page).toHaveURL(/#\/logging\/%2Fusr%2Flocal%2Ftomcat%2Flogs#parity-demo\.log$/);
   await expect(page.getByRole('link', { name: 'parity-demo.log', exact: true })).toBeFocused();
 });
@@ -215,20 +215,20 @@ test('task: open Log Settings via Ctrl/Cmd+K and via the Logging page', async ({
   await page.goto(path + '#/status');
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('Log Settings');
-  const option = page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option').first();
-  await expect(option).toContainText('Loginstellingen');
+  const option = page.getByRole('listbox', { name: 'Search results' }).getByRole('option').first();
+  await expect(option).toContainText('Log Settings');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Loginstellingen' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log Settings' })).toBeVisible();
   await expect(page).toHaveURL(/#\/logging\/settings$/);
-  await page.getByRole('link', { name: 'Terug naar logbestanden' }).click();
-  await page.getByRole('link', { name: 'Loginstellingen' }).click();
-  await expect(page.getByRole('heading', { name: 'Loginstellingen' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to log files' }).click();
+  await page.getByRole('link', { name: 'Log Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Log Settings' })).toBeVisible();
   await page.goto(path + '#/logging');
   await page
-    .getByRole('navigation', { name: 'Runtime-informatie' })
-    .getByRole('link', { name: 'Verbindingen' })
+    .getByRole('navigation', { name: 'Runtime information' })
+    .getByRole('link', { name: 'Connection Overview' })
     .click();
-  await expect(page.getByRole('heading', { name: 'Verbindingen' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connection Overview' })).toBeVisible();
 });
 
 test('legacy ?directory=&file= links go to the path segments', async ({ page }) => {
@@ -241,16 +241,16 @@ test('legacy ?directory=&file= links go to the path segments', async ({ page }) 
 test('a truncated directory is flagged and can be searched on the server', async ({ page }) => {
   await mockApi(page, { truncated: true });
   await page.goto(path + '#/logging?q=29');
-  await expect(page.getByText('Lijst afgebroken')).toBeVisible();
-  await expect(page.getByText('Deze map bevat 30 items; Frank toont er 3')).toBeVisible();
+  await expect(page.getByText('List truncated')).toBeVisible();
+  await expect(page.getByText('This directory contains 30 items; Frank shows 3')).toBeVisible();
   const request = page.waitForRequest((r) => r.url().includes('wildcard='));
-  await page.getByRole('button', { name: 'Zoek “29” op de server' }).click();
+  await page.getByRole('button', { name: 'Search “29” on the server' }).click();
   expect(new URL((await request).url()).searchParams.get('wildcard')).toBe('*29*');
   await expect(page).toHaveURL(/wildcard=\*29\*/);
   await expect(
     page.getByRole('link', { name: 'parity-rotated-29.log', exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Patroon wissen' }).click();
+  await page.getByRole('button', { name: 'Clear pattern' }).click();
   await expect(page).not.toHaveURL(/wildcard/);
 });
 
@@ -260,9 +260,9 @@ test('a failed refresh keeps the previous list and marks it as stale', async ({ 
   await page.goto(path + '#/logging');
   await expect(page.getByRole('link', { name: 'frank.log', exact: true })).toBeVisible();
   status = 503;
-  await page.getByRole('button', { name: 'Vernieuwen' }).click();
-  await expect(page.getByRole('alert')).toContainText('Je ziet de lijst van');
-  await expect(page.getByText('Mogelijk verouderd')).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByRole('alert')).toContainText('You are seeing the list from');
+  await expect(page.getByText('Possibly outdated')).toBeVisible();
   await expect(page.getByRole('link', { name: 'frank.log', exact: true })).toBeVisible();
 });
 
@@ -273,14 +273,14 @@ test('a very large file stops at the limit, says so, and can still be loaded ful
   const big = line.repeat(Math.ceil((11 * 1024 * 1024) / line.length));
   await mockApi(page, { file: big });
   await page.goto(path + `#/logging/${encodeURIComponent(DIR)}/huge.log`);
-  await expect(page.getByText('Laden afgebroken bij 10 MiB')).toBeVisible();
-  await expect(page.getByText(/van \d[\d.]* regels/)).toBeVisible();
+  await expect(page.getByText('Loading stopped at 10 MiB')).toBeVisible();
+  await expect(page.getByText(/of \d[\d,]* lines/)).toBeVisible();
   // Rendering blijft begrensd tot de gekozen staart.
   await expect(page.locator('.log-line')).toHaveCount(1000);
-  await page.getByRole('button', { name: 'Toch volledig laden' }).click();
-  await expect(page.getByText('Laden afgebroken bij 10 MiB')).toBeHidden();
-  await expect(page.getByText(/1000 van \d+ regels/)).toBeVisible();
-  await page.getByRole('button', { name: 'Toon laatste 5000' }).click();
+  await page.getByRole('button', { name: 'Load fully anyway' }).click();
+  await expect(page.getByText('Loading stopped at 10 MiB')).toBeHidden();
+  await expect(page.getByText(/1000 of \d+ lines/)).toBeVisible();
+  await page.getByRole('button', { name: 'Show last 5000' }).click();
   await expect(page).toHaveURL(/tail=5000/);
 });
 
@@ -289,16 +289,16 @@ test('log settings: changes are confirmed with target and consequence before sen
 }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/logging/settings');
-  await page.getByLabel('Root-logniveau').selectOption('DEBUG');
-  await page.getByLabel('Maximale lengte logbericht').fill('500');
-  await page.getByRole('button', { name: 'Opslaan (2)' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Loginstellingen wijzigen' });
+  await page.getByLabel('Root log level').selectOption('DEBUG');
+  await page.getByLabel('Maximum log message length').fill('500');
+  await page.getByRole('button', { name: 'Save (2)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change log settings' });
   await expect(dialog).toContainText('INFO → DEBUG');
-  await expect(dialog).toContainText('onbeperkt (-1) → 500 tekens');
-  await expect(dialog).toContainText('gevoelige gegevens');
-  await expect(dialog.getByRole('button', { name: 'Annuleren' })).toBeFocused();
-  await dialog.getByRole('button', { name: 'Wijzigen' }).click();
-  await expect(page.getByText('Loginstellingen bijgewerkt.')).toBeVisible();
+  await expect(dialog).toContainText('unlimited (-1) → 500 characters');
+  await expect(dialog).toContainText('sensitive data');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Change' }).click();
+  await expect(page.getByText('Log settings updated.')).toBeVisible();
   expect(sent[0].method()).toBe('PUT');
   expect(sent[0].postDataJSON()).toEqual({
     loglevel: 'DEBUG',
@@ -307,48 +307,48 @@ test('log settings: changes are confirmed with target and consequence before sen
     maxMessageLength: 500,
   });
 
-  await page.getByLabel('Niveau van org.frankframework.jdbc').selectOption('DEBUG');
-  const logger = page.getByRole('dialog', { name: 'Logniveau van logger wijzigen' });
+  await page.getByLabel('Level of org.frankframework.jdbc').selectOption('DEBUG');
+  const logger = page.getByRole('dialog', { name: 'Change logger log level' });
   await expect(logger).toContainText('org.frankframework.jdbc');
   await expect(logger).toContainText('WARN → DEBUG');
-  await logger.getByRole('button', { name: 'Annuleren' }).click();
-  await expect(page.getByLabel('Niveau van org.frankframework.jdbc')).toHaveValue('WARN');
+  await logger.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Level of org.frankframework.jdbc')).toHaveValue('WARN');
   expect(sent).toHaveLength(1);
-  await page.getByLabel('Niveau van org.frankframework.http').selectOption('ERROR');
+  await page.getByLabel('Level of org.frankframework.http').selectOption('ERROR');
   await page
-    .getByRole('dialog', { name: 'Logdefinitie wijzigen' })
-    .getByRole('button', { name: 'Niveau wijzigen' })
+    .getByRole('dialog', { name: 'Change log definition' })
+    .getByRole('button', { name: 'Change level' })
     .click();
-  await expect(page.getByText('Logger org.frankframework.http staat nu op ERROR.')).toBeVisible();
+  await expect(page.getByText('Logger org.frankframework.http is now set to ERROR.')).toBeVisible();
   expect(sent[1].postDataJSON()).toEqual({ logger: 'org.frankframework.http', level: 'ERROR' });
 
-  await page.getByRole('button', { name: 'Herconfigureren' }).click();
+  await page.getByRole('button', { name: 'Reconfigure' }).click();
   await page
-    .getByRole('dialog', { name: 'Log4j2 herconfigureren' })
-    .getByRole('button', { name: 'Herconfigureren' })
+    .getByRole('dialog', { name: 'Reconfigure Log4j2' })
+    .getByRole('button', { name: 'Reconfigure' })
     .click();
-  await expect(page.getByText('Logdefinities opnieuw geladen.')).toBeVisible();
+  await expect(page.getByText('Log definitions reloaded.')).toBeVisible();
   expect(sent[2].postDataJSON()).toEqual({ reconfigure: true });
 
-  await page.getByRole('searchbox', { name: 'Zoek logger' }).fill('jdbc');
+  await page.getByRole('searchbox', { name: 'Search logger' }).fill('jdbc');
   await expect(page).toHaveURL(/q=jdbc/);
-  await expect(page.getByText('1 loggers')).toBeVisible();
+  await expect(page.getByText('1 logger', { exact: true })).toBeVisible();
 });
 
 test('add logger: validates, confirms and posts multipart', async ({ page }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/logging/settings');
-  await page.getByRole('link', { name: 'Logger toevoegen' }).click();
-  await expect(page.getByRole('heading', { name: 'Logger toevoegen' })).toBeVisible();
-  await page.getByLabel('Loggernaam').fill('org..fout');
-  await page.getByRole('button', { name: 'Toevoegen' }).click();
-  await expect(page.getByText('Gebruik een pakket- of klassenaam')).toBeVisible();
-  await page.getByLabel('Loggernaam').fill('org.parity.mock');
-  await page.getByLabel('Niveau').selectOption('WARN');
-  await page.getByRole('button', { name: 'Toevoegen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Logger toevoegen' });
+  await page.getByRole('link', { name: 'Add Logger' }).click();
+  await expect(page.getByRole('heading', { name: 'Add Logger' })).toBeVisible();
+  await page.getByLabel('Logger name').fill('org..fout');
+  await page.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText('Use a package or class name')).toBeVisible();
+  await page.getByLabel('Logger name').fill('org.parity.mock');
+  await page.getByLabel('Level').selectOption('WARN');
+  await page.getByRole('button', { name: 'Add' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Logger' });
   await expect(dialog).toContainText('org.parity.mock');
-  await dialog.getByRole('button', { name: 'Toevoegen' }).click();
+  await dialog.getByRole('button', { name: 'Add' }).click();
   await expect(page).toHaveURL(/#\/logging\/settings\?q=org\.parity\.mock$/);
   expect(sent[0].method()).toBe('POST');
   expect(sent[0].headers()['content-type']).toMatch(/multipart\/form-data/);
@@ -361,20 +361,20 @@ test('a read-only role sees settings but cannot change them, and runtime pages f
   await mockApi(page, { links: READ.filter((name) => name !== 'getConnections') });
   await page.goto(path + '#/logging/settings');
   await expect(
-    page.getByText('Alleen-lezen: je rol mag deze instellingen niet wijzigen.'),
+    page.getByText('Read-only: your role may not change these settings.'),
   ).toBeVisible();
-  await expect(page.getByLabel('Root-logniveau')).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Opslaan' })).toHaveCount(0);
-  await expect(page.getByRole('combobox', { name: /Niveau van/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Herconfigureren' })).toBeDisabled();
-  await expect(page.getByRole('link', { name: 'Logger toevoegen' })).toHaveCount(0);
+  await expect(page.getByLabel('Root log level')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: /Level of/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reconfigure' })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Add Logger' })).toHaveCount(0);
   await page.goto(path + '#/logging/settings/add');
-  await expect(page.getByText('Deze rol heeft geen toegang tot Logger toevoegen.')).toBeVisible();
+  await expect(page.getByText('This role has no access to Add Logger.')).toBeVisible();
   await page.goto(path + '#/connections');
-  await expect(page.getByText('Deze rol heeft geen toegang tot Verbindingen.')).toBeVisible();
+  await expect(page.getByText('This role has no access to Connection Overview.')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('Connection Overview');
-  await expect(page.getByText('Geen resultaten voor “Connection Overview”.')).toBeVisible();
+  await expect(page.getByText('No results for “Connection Overview”.')).toBeVisible();
 });
 
 test('environment variables: configuration tabs and search in the URL, values never searchable in the palette', async ({
@@ -382,26 +382,26 @@ test('environment variables: configuration tabs and search in the URL, values ne
 }) => {
   await mockApi(page);
   await page.goto(path + '#/environment-variables');
-  await expect(page.getByRole('heading', { name: 'Omgevingsvariabelen', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Environment Variables', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'PaymentsDemo' }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo/);
   await expect(page.getByRole('row', { name: /^parity\.secret\.password/ })).toContainText('*****');
-  await page.getByRole('searchbox', { name: 'Zoek op naam of waarde' }).fill('java');
+  await page.getByRole('searchbox', { name: 'Search by name or value' }).fill('java');
   await expect(page).toHaveURL(/q=java/);
   await expect(
-    page.getByRole('heading', { name: /Systeemproperties · JVM · 1 van 1/ }),
+    page.getByRole('heading', { name: /System Properties · JVM · 1 of 1/ }),
   ).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('/root');
-  await expect(page.getByText('Geen resultaten voor “/root”.')).toBeVisible();
+  await expect(page.getByText('No results for “/root”.')).toBeVisible();
 });
 
 test('connections: filters in the URL and adapters link back to status', async ({ page }) => {
   await mockApi(page);
   await page.goto(path + '#/connections?direction=Inbound');
-  await expect(page.getByText('1 van 2 verbindingen')).toBeVisible();
-  await page.getByLabel('Richting').selectOption('');
-  await page.getByLabel('Domein').selectOption('JDBC');
+  await expect(page.getByText('1 of 2 connections')).toBeVisible();
+  await page.getByLabel('Direction').selectOption('');
+  await page.getByLabel('Domain').selectOption('JDBC');
   await expect(page).toHaveURL(/domain=JDBC/);
   await page.getByRole('link', { name: 'PaymentEcho' }).click();
   await expect(page).toHaveURL(/#\/status\?configuration=PaymentsDemo&adapter=PaymentEcho$/);

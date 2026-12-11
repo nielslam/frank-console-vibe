@@ -47,7 +47,9 @@ describe('advanced tools', () => {
       expect(['foutopsporing', 'beheer', 'overig']).toContain(item.group);
       expect(item.primary).not.toBe(false);
       expect(item.permission).toBe(tool.permission);
-      expect(item.synonyms).toContain(tool.legacy);
+      expect([item.title, ...item.synonyms].map((name) => name.toLowerCase())).toContain(
+        tool.legacy.toLowerCase(),
+      );
       expect(sectionOf(tool.path)).toBe('advanced');
       expect(destinationFor(tool.path)?.title).toBe(tool.title);
     }
@@ -62,18 +64,18 @@ describe('advanced tools', () => {
   it('keeps the upstream permissions per role: observers browse, only testers query or send', () => {
     const index = buildIndex({ permissions: observer });
     const titles = (term: string) => search(index, term).map((r) => r.title);
-    expect(titles('Ibisstore Summary')).toContain('Ibisstore-overzicht');
-    expect(titles('Browse JMS Queue')).toContain('JMS-queue bekijken');
+    expect(titles('Ibisstore Summary')).toContain('Ibisstore Summary');
+    expect(titles('Browse JMS Queue')).toContain('Browse Queue');
     expect(titles('Security Items')).toContain('Security Items');
-    expect(titles('Execute JDBC Query')).not.toContain('Query uitvoeren');
-    expect(titles('Send JMS Message')).not.toContain('JMS-bericht versturen');
-    expect(titles('Browse JDBC Tables')).not.toContain('Tabellen bekijken');
+    expect(titles('Execute JDBC Query')).not.toContain('Execute Query');
+    expect(titles('Send JMS Message')).not.toContain('Send Message');
+    expect(titles('Browse JDBC Tables')).not.toContain('Browse Tables');
     const tester = buildIndex({
       permissions: new Set([...observer, 'executeJdbcQuery', 'putJmsMessage', 'browseJdbcTable']),
     });
     expect(search(tester, 'execute jdbc')[0]).toMatchObject({
-      title: 'Query uitvoeren',
-      group: "Pagina's",
+      title: 'Execute Query',
+      group: 'Pages',
       url: '/jdbc/execute-query',
     });
   });
@@ -95,7 +97,7 @@ describe('custom views', () => {
     'customViews.Tab.name': 'Tab',
     'customViews.Tab.url': '/other/',
     'customViews.Tab.target': '_self',
-    'customViews.Broken.name': 'Zonder URL',
+    'customViews.Broken.name': 'Without URL',
   };
 
   it('reads names, URLs and targets like the existing console and only frames same-origin paths', () => {
@@ -160,8 +162,8 @@ describe('jdbc', () => {
       trimSpaces: false,
     };
     expect(queryErrors(query)).toEqual({
-      datasource: 'Kies een datasource.',
-      query: 'Geef een query op.',
+      datasource: 'Choose a datasource.',
+      query: 'Enter a query.',
     });
     const browse = {
       datasource: 'jdbc/x',
@@ -228,8 +230,8 @@ describe('messaging and integration', () => {
     );
     expect(connectionFactories({ connectionFactories: ['jms/qcf'] })).toEqual(['jms/qcf']);
     expect(jmsTargetErrors({ connectionFactory: '', destination: ' ', type: 'QUEUE' })).toEqual({
-      connectionFactory: 'Kies een connection factory.',
-      destination: 'Geef een bestemming op.',
+      connectionFactory: 'Choose a connection factory.',
+      destination: 'Enter a destination.',
     });
   });
 

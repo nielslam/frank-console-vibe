@@ -86,26 +86,26 @@ export class MessageDetail implements OnInit {
     if (!pending || !location) return null;
     const base = {
       source: [
-        { label: 'Configuratie', value: location.configuration },
+        { label: 'Configuration', value: location.configuration },
         { label: 'Adapter', value: location.adapter },
         { label: 'Receiver', value: location.sourceName },
-        { label: 'Opslag', value: `Foutopslag (${location.processState})` },
+        { label: 'Storage', value: `Error store (${location.processState})` },
       ],
       messages: [this.messageId()],
     };
     return pending === 'resend'
       ? {
           ...base,
-          title: 'Bericht opnieuw verwerken',
-          consequence: `Frank biedt dit bericht opnieuw aan adapter “${location.adapter}” aan. De volledige verwerking, inclusief versturen naar andere systemen, wordt opnieuw uitgevoerd. Lukt het, dan verdwijnt het bericht uit de foutopslag.`,
-          confirmLabel: 'Opnieuw verwerken',
+          title: 'Resend message',
+          consequence: `Frank offers this message to adapter “${location.adapter}” again. The full processing, including sending to other systems, is run again. If it succeeds, the message disappears from the error store.`,
+          confirmLabel: 'Resend',
         }
       : {
           ...base,
-          title: 'Bericht verwijderen',
+          title: 'Delete message',
           consequence:
-            'Frank verwijdert dit bericht definitief uit de foutopslag. Dit kan niet ongedaan worden gemaakt; download het bericht eerst als je het wilt bewaren.',
-          confirmLabel: 'Definitief verwijderen',
+            'Frank permanently deletes this message from the error store. This cannot be undone; download the message first if you want to keep it.',
+          confirmLabel: 'Delete permanently',
           danger: true,
         };
   });
@@ -148,7 +148,7 @@ export class MessageDetail implements OnInit {
           this.loading.set(false);
           this.message.set(null);
           this.denied.set(isDenied(error));
-          this.error.set(failureText(error, 'Het ophalen van het bericht'));
+          this.error.set(failureText(error, 'Fetching the message'));
         },
       });
   }
@@ -169,7 +169,7 @@ export class MessageDetail implements OnInit {
         next: () => this.busy.set(false),
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
-          this.notice.set({ tone: 'danger', text: failureText(error, 'Downloaden') });
+          this.notice.set({ tone: 'danger', text: failureText(error, 'Downloading') });
         },
       });
   }
@@ -192,19 +192,19 @@ export class MessageDetail implements OnInit {
           state: {
             notice:
               pending === 'resend'
-                ? `Bericht ${ids[0]} opnieuw aangeboden.`
-                : `Bericht ${ids[0]} verwijderd.`,
+                ? `Message ${ids[0]} resent.`
+                : `Message ${ids[0]} deleted.`,
           },
         });
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
-        this.notice.set({ tone: 'danger', text: failureText(error, 'De actie') });
+        this.notice.set({ tone: 'danger', text: failureText(error, 'The action') });
       },
     });
   }
 
   size(length: number): string {
-    return length.toLocaleString('nl-NL');
+    return length.toLocaleString('en-GB');
   }
 }

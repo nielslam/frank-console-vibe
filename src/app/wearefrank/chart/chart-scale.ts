@@ -2,7 +2,7 @@
 
 export type ChartUnit = 'count' | 'ms' | 'bytes';
 
-const NL = 'nl-NL';
+const LOCALE = 'en-GB';
 
 /** Ronde bovengrens voor de as: 1, 2, 2,5 of 5 × 10ⁿ, nooit lager dan het maximum. */
 export function niceMax(max: number): number {
@@ -29,8 +29,8 @@ export function formatValue(value: number | null | undefined, unit: ChartUnit = 
   if (value == null || !Number.isFinite(value)) return '—';
   if (unit === 'ms') {
     if (Math.abs(value) >= 1000)
-      return `${(value / 1000).toLocaleString(NL, { maximumFractionDigits: 2 })} s`;
-    return `${value.toLocaleString(NL, { maximumFractionDigits: 1 })} ms`;
+      return `${(value / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 2 })} s`;
+    return `${value.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} ms`;
   }
   if (unit === 'bytes') {
     const units = ['B', 'kB', 'MB', 'GB'];
@@ -40,25 +40,25 @@ export function formatValue(value: number | null | undefined, unit: ChartUnit = 
       scaled /= 1000;
       index++;
     }
-    return `${scaled.toLocaleString(NL, { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
+    return `${scaled.toLocaleString(LOCALE, { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
   }
-  return value.toLocaleString(NL, { maximumFractionDigits: 0 });
+  return value.toLocaleString(LOCALE, { maximumFractionDigits: 0 });
 }
 
-/** Korte notatie voor tegels: 1.284 → "1.284", 12.900 → "12,9k", 4.200.000 → "4,2 mln". */
+/** Korte notatie voor tegels: 1284 → "1,284", 12900 → "12.9k", 4200000 → "4.2M". */
 export function compact(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return '—';
   const abs = Math.abs(value);
   if (abs >= 1_000_000)
-    return `${(value / 1_000_000).toLocaleString(NL, { maximumFractionDigits: 1 })} mln`;
-  if (abs >= 10_000) return `${(value / 1000).toLocaleString(NL, { maximumFractionDigits: 1 })}k`;
-  return value.toLocaleString(NL, { maximumFractionDigits: 0 });
+    return `${(value / 1_000_000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}M`;
+  if (abs >= 10_000) return `${(value / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}k`;
+  return value.toLocaleString(LOCALE, { maximumFractionDigits: 0 });
 }
 
 /** Asetiket zonder eenheid voor ms en aantallen; bytes houden hun eenheid. */
 export function tickLabel(value: number, unit: ChartUnit): string {
   if (unit === 'bytes') return formatValue(value, unit);
   return Math.abs(value) < 10_000
-    ? value.toLocaleString(NL, { maximumFractionDigits: 1 })
+    ? value.toLocaleString(LOCALE, { maximumFractionDigits: 1 })
     : compact(value);
 }

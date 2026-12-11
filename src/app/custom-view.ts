@@ -30,7 +30,7 @@ import { StatusChip } from './wearefrank/status-chip';
   template: `
     <header class="page-header page-header--compact">
       <div>
-        <p class="eyebrow">Geavanceerd · Custom view</p>
+        <p class="eyebrow">Advanced · Custom view</p>
         <h1>{{ view()?.name ?? name }}</h1>
       </div>
       @if (view(); as current) {
@@ -39,36 +39,36 @@ import { StatusChip } from './wearefrank/status-chip';
             <wf-status-chip [tone]="tone(state())">{{ text[state()] }}</wf-status-chip>
           }
           <a class="btn" [href]="url()" target="_blank" rel="noopener"
-            ><wf-icon name="external" [size]="16" />Openen in nieuw tabblad<span
+            ><wf-icon name="external" [size]="16" />Open in new tab<span
               class="visually-hidden"
             >
-              (opent een nieuw tabblad)</span
+              (opens a new tab)</span
             ></a
           >
         </div>
       }
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loading()) {
-      <div class="skeleton embed-frame" role="status" aria-label="Weergave laden"></div>
+      <div class="skeleton embed-frame" role="status" aria-label="Loading view"></div>
     } @else if (!view()) {
       <section class="empty-state" role="status">
         <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
-        <h2>Onbekende weergave</h2>
+        <h2>Unknown view</h2>
         <p>
-          Deze instantie heeft geen custom view met de naam <strong>{{ name }}</strong>. Custom
-          views komen uit <code>customViews.names</code>.
+          This instance has no custom view named <strong>{{ name }}</strong>. Custom views come
+            from <code>customViews.names</code>.
         </p>
       </section>
     } @else if (!view()!.internal) {
       <section class="empty-state" role="status">
         <span class="empty-state__icon" aria-hidden="true"><wf-icon name="external" /></span>
-        <h2>Opent buiten de console</h2>
+        <h2>Opens outside the console</h2>
         <p>
-          Deze weergave verwijst naar <span class="mono">{{ view()!.url }}</span> en opent in een
-          eigen venster, zoals in de bestaande console.
+          This view points to <span class="mono">{{ view()!.url }}</span> and opens in its own
+            window, as in the existing console.
         </p>
       </section>
     } @else if (state() === 'available') {
@@ -78,7 +78,7 @@ import { StatusChip } from './wearefrank/status-chip';
         <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
         <h2>{{ text[state()] }}</h2>
         <p>
-          De weergave <span class="mono">{{ url() }}</span> reageert niet zoals verwacht.
+          The view <span class="mono">{{ url() }}</span> does not respond as expected.
         </p>
       </section>
     }

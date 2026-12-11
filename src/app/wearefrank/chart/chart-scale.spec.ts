@@ -26,19 +26,19 @@ describe('chart scale', () => {
     expect(share(5, 0)).toBe(0);
   });
 
-  it('formats Dutch numbers with units', () => {
-    expect(formatValue(1284)).toBe('1.284');
-    expect(formatValue(12.84, 'ms')).toBe('12,8 ms');
-    expect(formatValue(1500, 'ms')).toBe('1,5 s');
+  it('formats English numbers with units', () => {
+    expect(formatValue(1284)).toBe('1,284');
+    expect(formatValue(12.84, 'ms')).toBe('12.8 ms');
+    expect(formatValue(1500, 'ms')).toBe('1.5 s');
     expect(formatValue(512, 'bytes')).toBe('512 B');
-    expect(formatValue(2_500_000, 'bytes')).toBe('2,5 MB');
+    expect(formatValue(2_500_000, 'bytes')).toBe('2.5 MB');
     expect(formatValue(undefined)).toBe('—');
-    expect(compact(1284)).toBe('1.284');
-    expect(compact(12_900)).toBe('12,9k');
-    expect(compact(4_200_000)).toBe('4,2 mln');
+    expect(compact(1284)).toBe('1,284');
+    expect(compact(12_900)).toBe('12.9k');
+    expect(compact(4_200_000)).toBe('4.2M');
     expect(tickLabel(2000, 'bytes')).toBe('2 kB');
     expect(tickLabel(25, 'ms')).toBe('25');
-    expect(tickLabel(2.5, 'count')).toBe('2,5');
+    expect(tickLabel(2.5, 'count')).toBe('2.5');
   });
 
   it('turns upstream per-pipe metrics (list or object) into bars without empty pipes', () => {
@@ -49,7 +49,7 @@ describe('chart scale', () => {
     ]);
     expect(pipeBars(list).map((bar) => bar.label)).toEqual(['A', 'C']);
     expect(pipeBars(list, true).map((bar) => bar.label)).toEqual(['C', 'A']);
-    expect(pipeBars(list)[0]).toMatchObject({ value: 5, min: 1, max: 9, detail: '2 metingen' });
+    expect(pipeBars(list)[0]).toMatchObject({ value: 5, min: 1, max: 9, detail: '2 measurements' });
     expect(metrics({ X: { count: 1, avg: 2 } })).toEqual([{ name: 'X', count: 1, avg: 2 }]);
     expect(pipeBars(metrics([]))).toEqual([]);
   });

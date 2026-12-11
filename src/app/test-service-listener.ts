@@ -102,7 +102,7 @@ export class TestServiceListener implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.loadError.set(failureText(error, 'Services ophalen'));
+          this.loadError.set(failureText(error, 'Fetching services'));
         },
       });
   }
@@ -150,20 +150,20 @@ export class TestServiceListener implements OnInit {
     const input = this.input();
     const info = this.info();
     this.confirmation.set({
-      title: 'Service aanroepen',
+      title: 'Call service',
       consequence:
-        'Frank geeft het bericht aan de listener van deze service, die de gekoppelde adapter laat verwerken. Senders in die adapter kunnen berichten versturen of gegevens wijzigen.',
+        'Frank passes the message to the listener of this service, which has the linked adapter process it. Senders in that adapter can send messages or change data.',
       target: [
         ...(info
-          ? [{ label: 'Omgeving', value: `${info.instance.name} · ${info['dtap.stage']}` }]
+          ? [{ label: 'Environment', value: `${info.instance.name} · ${info['dtap.stage']}` }]
           : []),
         { label: 'Service', value: input.service },
-        { label: 'Invoer', value: inputSummary(input) },
+        { label: 'Input', value: inputSummary(input) },
       ],
       warning: ['ACC', 'PRD'].includes(info?.['dtap.stage'] ?? '')
-        ? `Dit is ${info!['dtap.stage']}: neveneffecten raken echte systemen.`
+        ? `This is ${info!['dtap.stage']}: side effects reach real systems.`
         : undefined,
-      confirmLabel: 'Aanroepen',
+      confirmLabel: 'Call',
     });
   }
 
@@ -183,7 +183,7 @@ export class TestServiceListener implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.running.set(false);
-          this.error.set(failureText(error, 'Service aanroepen'));
+          this.error.set(failureText(error, 'Calling the service'));
         },
       });
   }

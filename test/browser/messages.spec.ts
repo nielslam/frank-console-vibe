@@ -152,26 +152,26 @@ async function mockApi(page: Page, options: { links?: string[]; batchStatus?: nu
 test('status to error store, one message and back with filters intact', async ({ page }) => {
   await mockApi(page);
   await page.goto(path + '#/status?configuration=Demo&adapter=InvoiceProcessor');
-  await page.getByRole('link', { name: 'Foutopslag van InvoiceQueue, 3 berichten' }).click();
-  await expect(page.getByRole('heading', { name: 'Foutopslag', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Error store of InvoiceQueue, 3 messages' }).click();
+  await expect(page.getByRole('heading', { name: 'Error store', level: 1 })).toBeVisible();
   await expect(
-    page.getByText(/Foutopslag: berichten waarvan de verwerking is mislukt/),
+    page.getByText(/Error store: messages whose processing failed/),
   ).toBeVisible();
   await page.getByText('Filters', { exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Correlatie-ID' }).fill('corr-b');
-  await page.getByRole('button', { name: 'Filters toepassen' }).click();
+  await page.getByRole('searchbox', { name: 'Correlation ID' }).fill('corr-b');
+  await page.getByRole('button', { name: 'Apply filters' }).click();
   await expect(page).toHaveURL(/correlationId=corr-b/);
-  await expect(page.getByText('1–1 van 1 (gefilterd uit 3)')).toBeVisible();
-  await page.getByRole('link', { name: 'Bericht 2 bekijken' }).click();
-  await expect(page.getByRole('heading', { name: 'Bericht 2' })).toBeVisible();
-  await expect(page.getByText('Ongeldige XML', { exact: true })).toBeVisible();
+  await expect(page.getByText('1–1 of 1 (filtered from 3)')).toBeVisible();
+  await page.getByRole('link', { name: 'View message 2' }).click();
+  await expect(page.getByRole('heading', { name: 'Message 2' })).toBeVisible();
+  await expect(page.getByText('Invalid XML', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/messages\/2\?correlationId=corr-b/);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Bericht 2' })).toBeVisible();
-  await page.getByRole('link', { name: 'Terug naar foutopslag' }).click();
+  await expect(page.getByRole('heading', { name: 'Message 2' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to error store' }).click();
   await expect(page).toHaveURL(/stores\/Error\?correlationId=corr-b$/);
-  await expect(page.getByRole('searchbox', { name: 'Correlatie-ID' })).toHaveValue('corr-b');
-  await page.getByRole('link', { name: 'Terug naar adapter InvoiceProcessor' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Correlation ID' })).toHaveValue('corr-b');
+  await page.getByRole('link', { name: 'Back to adapter InvoiceProcessor' }).click();
   await expect(page).toHaveURL(/status\?configuration=Demo&adapter=InvoiceProcessor/);
 });
 
@@ -180,21 +180,21 @@ test('a batch resend shows source, messages and consequences and reports partial
 }) => {
   const sent = await mockApi(page, { batchStatus: 202 });
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await page.getByRole('checkbox', { name: 'Bericht 1 selecteren' }).check();
-  await page.getByRole('checkbox', { name: 'Bericht 2 selecteren' }).check();
-  await page.getByRole('button', { name: 'Opnieuw verwerken' }).click();
-  const dialog = page.getByRole('dialog', { name: '2 berichten opnieuw verwerken' });
+  await page.getByRole('checkbox', { name: 'Select message 1' }).check();
+  await page.getByRole('checkbox', { name: 'Select message 2' }).check();
+  await page.getByRole('button', { name: 'Resend' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Resend 2 messages' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('InvoiceQueue', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Demo', { exact: true })).toBeVisible();
-  await expect(dialog.getByText(/volledige verwerking/)).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Annuleren' })).toBeFocused();
+  await expect(dialog.getByText(/full processing/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   expect(sent).toHaveLength(0);
-  await page.getByRole('button', { name: 'Opnieuw verwerken' }).click();
-  await dialog.getByRole('button', { name: 'Opnieuw verwerken' }).click();
-  await expect(page.getByText(/1 van 2 berichten opnieuw aangeboden/)).toBeVisible();
+  await page.getByRole('button', { name: 'Resend' }).click();
+  await dialog.getByRole('button', { name: 'Resend' }).click();
+  await expect(page.getByText(/1 of 2 messages resent/)).toBeVisible();
   await expect(page.getByText('unable to retry message with id [2]')).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(new URL(sent[0].url()).pathname).toBe(store);
@@ -206,20 +206,20 @@ test('a batch move shows source, target state and consequence before POSTing to 
 }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await page.getByRole('checkbox', { name: 'Bericht 1 selecteren' }).check();
-  await page.getByRole('checkbox', { name: 'Bericht a/3 selecteren' }).check();
-  const action = page.getByRole('button', { name: /^Naar / });
+  await page.getByRole('checkbox', { name: 'Select message 1' }).check();
+  await page.getByRole('checkbox', { name: 'Select message a/3' }).check();
+  const action = page.getByRole('button', { name: /^To / });
   await action.click();
-  const dialog = page.getByRole('dialog', { name: /^Verplaatsen naar / });
+  const dialog = page.getByRole('dialog', { name: /^Move to / });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('InvoiceQueue', { exact: true })).toBeVisible();
-  await expect(dialog.getByText(/van “Error” naar “Available”/)).toBeVisible();
-  await expect(dialog.getByText(/opnieuw op voor verwerking/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(dialog.getByText(/from “Error” to “Available”/)).toBeVisible();
+  await expect(dialog.getByText(/up again for processing/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
   expect(sent).toHaveLength(0);
   await action.click();
-  await dialog.getByRole('button', { name: 'Verplaatsen' }).click();
+  await dialog.getByRole('button', { name: 'Move' }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0].method()).toBe('POST');
   expect(new URL(sent[0].url()).pathname).toBe(store + '/move/Available');
@@ -231,16 +231,16 @@ test('a ZIP download of the selection posts Base64 ids and saves messages.zip', 
 }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await page.getByRole('checkbox', { name: 'Bericht 1 selecteren' }).check();
-  await page.getByRole('checkbox', { name: 'Bericht a/3 selecteren' }).check();
+  await page.getByRole('checkbox', { name: 'Select message 1' }).check();
+  await page.getByRole('checkbox', { name: 'Select message a/3' }).check();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download als ZIP' }).click();
+  await page.getByRole('button', { name: 'Download as ZIP' }).click();
   expect((await download).suggestedFilename()).toBe('messages.zip');
   expect(sent).toHaveLength(1);
   expect(sent[0].method()).toBe('POST');
   expect(new URL(sent[0].url()).pathname).toBe(store + '/messages/download');
   expect(sent[0].postData()).toContain(btoa('1') + ',' + btoa('a/3'));
-  await expect(page.getByText('2 berichten als ZIP gedownload.')).toBeVisible();
+  await expect(page.getByText('2 messages downloaded as ZIP.')).toBeVisible();
 });
 
 test('single delete from the detail uses the Base64 id and returns to the list', async ({
@@ -251,12 +251,12 @@ test('single delete from the detail uses the Base64 id and returns to the list',
     path +
       '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error/messages/a%2F3?page=1',
   );
-  await expect(page.getByRole('heading', { name: 'Bericht a/3' })).toBeVisible();
-  await page.getByRole('button', { name: 'Verwijderen' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Bericht verwijderen' });
+  await expect(page.getByRole('heading', { name: 'Message a/3' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete message' });
   await expect(dialog.getByText('a/3', { exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Definitief verwijderen' }).click();
-  await expect(page.getByText('Bericht a/3 verwijderd.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(page.getByText('Message a/3 deleted.')).toBeVisible();
   expect(sent[0].method()).toBe('DELETE');
   expect(new URL(sent[0].url()).pathname).toBe(
     store + '/messages/' + encodeURIComponent(btoa('a/3')),
@@ -274,9 +274,9 @@ test('a large payload is bounded and can still be downloaded', async ({ page }) 
   await page.goto(
     path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error/messages/1',
   );
-  await expect(page.getByText(/Eerste 20\.000 van 60\.019 tekens getoond/)).toBeVisible();
+  await expect(page.getByText(/Showing the first 20,000 of 60,019\s+characters/)).toBeVisible();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Volledig bericht downloaden' }).click();
+  await page.getByRole('button', { name: 'Download full message' }).click();
   expect((await download).suggestedFilename()).toBe('msg-1.xml');
 });
 
@@ -285,10 +285,10 @@ test('without browseMessages store links disappear and direct routes are denied'
 }) => {
   await mockApi(page, { links: READ });
   await page.goto(path + '#/status?configuration=Demo&adapter=InvoiceProcessor');
-  await expect(page.getByText('Foutopslag (3)')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Foutopslag/ })).toHaveCount(0);
+  await expect(page.getByText('Error store (3)')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Error store/ })).toHaveCount(0);
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
 });
 
 for (const missing of ['browseMessages', 'browseMessage', 'downloadMessage']) {
@@ -298,27 +298,27 @@ for (const missing of ['browseMessages', 'browseMessage', 'downloadMessage']) {
     await page.goto(path + list);
     const listDenied = missing !== 'downloadMessage';
     await expect(
-      page.getByRole('heading', { name: listDenied ? 'Geen toegang' : 'Foutopslag', level: 1 }),
+      page.getByRole('heading', { name: listDenied ? 'No access' : 'Error store', level: 1 }),
     ).toBeVisible();
     await page.goto(path + list + '/messages/1');
     // Upstream: het bericht vraagt browseMessages + downloadMessage, niet browseMessage.
     if (missing === 'browseMessage')
-      await expect(page.getByRole('heading', { name: 'Geen toegang' })).toHaveCount(0);
-    else await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'No access' })).toHaveCount(0);
+    else await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
   });
 }
 
 test('the error store is found via Ctrl/Cmd+K', async ({ page }) => {
   await mockApi(page);
   await page.goto(path + '#/status');
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await page
-    .getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' })
+    .getByRole('combobox', { name: 'Search page, configuration or adapter' })
     .fill('error store');
-  await page.getByRole('option', { name: /Foutopslag · InvoiceQueue/ }).click();
+  await page.getByRole('option', { name: /Error store · InvoiceQueue/ }).click();
   await expect(page).toHaveURL(
     /#\/Demo\/adapters\/InvoiceProcessor\/receivers\/InvoiceQueue\/stores\/Error$/,
   );
-  await expect(page.getByRole('heading', { name: 'Foutopslag', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Error store', level: 1 })).toBeVisible();
 });

@@ -18,7 +18,7 @@ describe('Frank!Console shell', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.querySelector('.skip-link')?.textContent).toContain('Ga naar inhoud');
+    expect(root.querySelector('.skip-link')?.textContent).toContain('Skip to content');
     expect(root.querySelector('.brand-name')?.textContent).toContain('Frank!');
   });
 

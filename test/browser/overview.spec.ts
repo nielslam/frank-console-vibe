@@ -100,47 +100,52 @@ function mockApi(page: Page, permissions: string[] = TESTER, stats: object = sta
   });
 }
 
-test('grouped menu: Testen, Foutopsporing and Beheer are one click away, in fixed order', async ({
+test('grouped menu: Testing, Troubleshooting and Management are one click away, in fixed order', async ({
   page,
 }) => {
   await mockApi(page);
   await page.goto(path + '#/status');
-  const menu = page.getByRole('navigation', { name: 'Hoofdmenu' });
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
   await expect(menu.getByRole('heading', { level: 2 })).toHaveText([
-    'Overzicht',
-    'Testen',
-    'Foutopsporing',
+    'Overview',
+    'Testing',
+    'Troubleshooting',
+    'Other',
   ]);
-  await expect(menu.getByRole('region', { name: 'Testen' }).getByRole('link')).toHaveText([
-    /^Pipeline testen\s*Test a PipeLine$/,
-    /^ServiceListener testen/,
+  await expect(menu.getByRole('region', { name: 'Testing' }).getByRole('link')).toHaveText([
+    /^Test a PipeLine\s*$/,
+    /^Test Service Listener/,
     'Larva',
     'Ladybug',
   ]);
-  // Old English names are visible as subtitle.
-  await expect(menu.getByRole('link', { name: /Berichtopslag/ })).toContainText(
-    'Ibisstore Summary',
-  );
+  // Upstream names are the menu labels; no item repeats its name as a subtitle.
+  await expect(menu.getByRole('link', { name: 'Ibisstore Summary', exact: true })).toBeVisible();
+  await expect(menu.locator('.nav-legacy')).toHaveCount(0);
   // Rail: shortcuts straight to the tasks.
-  const rail = page.getByRole('navigation', { name: 'Snelkoppelingen', exact: true });
+  const rail = page.getByRole('navigation', { name: 'Shortcuts', exact: true });
   await expect(rail.getByRole('link')).toHaveCount(6);
   await rail.getByRole('link', { name: 'Ladybug' }).click();
   await expect(page).toHaveURL(/#\/testing\/ladybug$/);
-  // Longest match: only Ladybug is current, not the Testen-overzicht.
+  // Longest match: only Ladybug is current, not the Testing Overview.
   await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(menu.getByRole('link', { name: 'Ladybug' })).toHaveAttribute('aria-current', 'page');
-  // Overig opens when the current page lives there.
-  await page.goto(path + '#/advanced');
-  await expect(page.locator('details.nav-group--other')).toHaveAttribute('open', '');
+  await expect(menu.getByRole('link', { name: 'Ladybug', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // Other is a regular group: never collapsed or empty, its items always listed.
+  const other = menu.getByRole('region', { name: 'Other' });
+  await expect(other.getByRole('link')).not.toHaveCount(0);
+  await expect(other.getByRole('link', { name: 'Advanced' })).toBeVisible();
+  await expect(page.locator('details.nav-group--other')).toHaveCount(0);
 });
 
 test('observer sees no tester-only items in menu, rail or shortcuts', async ({ page }) => {
   await mockApi(page, OBSERVER);
   await page.goto(path + '#/status');
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Pipeline testen/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Test a PipeLine/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /JDBC/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /^Testen/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Execute Query|Send Message/ })).toHaveCount(0);
 });
 
 test('status header: KPIs, state chart, attention list and shortcuts from loaded data', async ({
@@ -150,35 +155,35 @@ test('status header: KPIs, state chart, attention list and shortcuts from loaded
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await mockApi(page);
   await page.goto(path + '#/status');
-  const overview = page.getByRole('region', { name: 'Samenvatting' });
-  await expect(overview.getByText('Berichten verwerkt')).toBeVisible();
-  await expect(overview).toContainText('1.240');
-  await expect(overview.getByRole('link', { name: /In foutopslag\s*3/ })).toHaveAttribute(
+  const overview = page.getByRole('region', { name: 'Summary' });
+  await expect(overview.getByText('Messages processed')).toBeVisible();
+  await expect(overview).toContainText('1,240');
+  await expect(overview.getByRole('link', { name: /In error store\s*3/ })).toHaveAttribute(
     'href',
     '#/ibisstore-summary',
   );
-  const chart = overview.getByRole('figure', { name: 'Toestand van adapters' });
-  await expect(chart.getByRole('group')).toHaveAttribute('aria-label', /2 actief.*1 fout/);
-  await chart.getByRole('link', { name: 'Orders · Fout: 1 adapters' }).click();
+  const chart = overview.getByRole('figure', { name: 'Adapter states' });
+  await expect(chart.getByRole('group')).toHaveAttribute('aria-label', /2 started.*1 error/);
+  await chart.getByRole('link', { name: 'Orders · Error: 1 adapters' }).click();
   await expect(page).toHaveURL(
     /configuration=Orders.*state=attention|state=attention.*configuration=Orders/,
   );
   await page.goto(path + '#/status');
-  const attention = overview.getByRole('heading', { name: 'Aandacht nodig' }).locator('..');
+  const attention = overview.getByRole('heading', { name: 'Needs attention' }).locator('..');
   await expect(attention.getByRole('listitem').first()).toContainText('Invoice');
-  await expect(attention.getByRole('link', { name: 'Foutopslag 3 van Invoice' })).toHaveAttribute(
+  await expect(attention.getByRole('link', { name: 'Error store 3 of Invoice' })).toHaveAttribute(
     'href',
     '#/Payments/adapters/Invoice/receivers/InvoiceIn/stores/Error',
   );
-  await expect(page.getByRole('link', { name: 'Testen Invoice' }).first()).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Test Invoice' }).first()).toHaveAttribute(
     'href',
     '#/test-pipeline?configuration=Payments&adapter=Invoice',
   );
   // An adapter in error opens its details without changing the URL.
-  await expect(page.getByRole('button', { name: 'Details sluiten' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Close details' })).toHaveCount(1);
   expect(requests.filter((p) => p.endsWith('/statistics'))).toEqual([]);
   // Table alternative for the chart.
-  await chart.getByRole('button', { name: 'Toon als tabel' }).click();
+  await chart.getByRole('button', { name: 'Show as table' }).click();
   await expect(chart.getByRole('table')).toContainText('Payments');
 });
 
@@ -187,20 +192,20 @@ test('adapter statistics: charts with captions, tooltips by keyboard and table t
 }) => {
   await mockApi(page);
   await page.goto(path + '#/Payments/adapter/Invoice/statistics');
-  const hourly = page.getByRole('figure', { name: /Ontvangen per uur van de dag/ });
-  await expect(hourly).toContainText('Per uur van de dag sinds start (UTC)');
-  await expect(hourly).not.toContainText(/24 uur|laatste/i);
-  const durations = page.getByRole('figure', { name: /Duur per pipe/ });
+  const hourly = page.getByRole('figure', { name: /Received per hour of the day/ });
+  await expect(hourly).toContainText('Per hour of the day since start (UTC)');
+  await expect(hourly).not.toContainText(/24 hours|last/i);
+  const durations = page.getByRole('figure', { name: /Duration per pipe/ });
   await expect(durations.getByRole('img')).toHaveCount(2);
   await durations.getByRole('img').first().focus();
   await expect(durations.locator('.wf-chart__tip')).toHaveText(/Validate: 4 ms/);
-  await page.getByRole('button', { name: 'Traagste eerst' }).click();
+  await page.getByRole('button', { name: 'Slowest first' }).click();
   await expect(durations.getByRole('img').first()).toHaveAttribute('aria-label', /^Store/);
-  await durations.getByRole('button', { name: 'Toon als tabel' }).click();
+  await durations.getByRole('button', { name: 'Show as table' }).click();
   await expect(durations.getByRole('table')).toContainText('100 ms');
   for (const figure of await page.getByRole('figure').all()) {
     await expect(figure.locator('figcaption')).not.toBeEmpty();
-    await expect(figure.getByRole('button', { name: 'Toon als tabel' })).toBeVisible();
+    await expect(figure.getByRole('button', { name: 'Show as table' })).toBeVisible();
   }
   expect(await a11yViolations(page)).toEqual([]);
 });
@@ -216,7 +221,7 @@ test('adapter statistics without messages show text instead of empty charts', as
     hourly: [],
   });
   await page.goto(path + '#/Payments/adapter/Echo/statistics');
-  await expect(page.getByText('Nog geen berichten verwerkt.').first()).toBeVisible();
+  await expect(page.getByText('No messages processed yet.').first()).toBeVisible();
   await expect(page.getByRole('figure')).toHaveCount(0);
 });
 
@@ -225,15 +230,17 @@ test('/statistics compares all adapters without per-adapter calls', async ({ pag
   page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   await mockApi(page, OBSERVER);
   await page.goto(path + '#/statistics');
-  await expect(page.getByRole('heading', { name: 'Statistieken', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
   const rows = page.getByRole('table').getByRole('row');
   await expect(rows.nth(1)).toContainText('Invoice');
-  await page.getByRole('button', { name: 'Meest verwerkt' }).click();
-  await expect(page).toHaveURL(/sort=verwerkt/);
+  await page.getByRole('button', { name: 'Most processed' }).click();
+  await expect(page).toHaveURL(/sort=processed/);
   await expect(rows.nth(1)).toContainText('Echo');
   await page.getByRole('link', { name: 'Echo' }).click();
   await expect(page).toHaveURL(/#\/Payments\/adapter\/Echo\/statistics/);
-  expect(requests.filter((p) => /\/adapters\/[^/]+\/statistics$/.test(p))).toHaveLength(1);
+  await expect
+    .poll(() => requests.filter((p) => /\/adapters\/[^/]+\/statistics$/.test(p)).length)
+    .toBe(1);
 });
 
 test('test pipeline is prefilled from the URL and remembers recent targets', async ({ page }) => {
@@ -245,14 +252,14 @@ test('test pipeline is prefilled from the URL and remembers recent targets', asy
     ),
   );
   await page.goto(path + '#/test-pipeline?configuration=Payments&adapter=Echo');
-  await expect(page.getByLabel('Configuratie', { exact: true })).toHaveValue('Payments');
+  await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('Payments');
   await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('Echo');
-  const recent = page.getByRole('navigation', { name: 'Recent getest' });
+  const recent = page.getByRole('navigation', { name: 'Recently tested' });
   await recent.getByRole('link', { name: /Invoice/ }).click();
   await expect(page).toHaveURL(/configuration=Payments&adapter=Invoice/);
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByRole('group', { name: 'Recent' }).getByRole('option')).toHaveText(
-    /Pipeline testen · Invoice/,
+    /Test a PipeLine · Invoice/,
   );
 });
 
@@ -269,16 +276,16 @@ test.describe('390px', () => {
       ).toBe(true);
     }
     const toggle = page.getByRole('button', { name: 'Menu' });
-    await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeHidden();
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const box = await page
-      .getByRole('navigation', { name: 'Hoofdmenu' })
+      .getByRole('navigation', { name: 'Main menu' })
       .getByRole('link', { name: /Logging/ })
       .boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
     await page
-      .getByRole('navigation', { name: 'Hoofdmenu' })
+      .getByRole('navigation', { name: 'Main menu' })
       .getByRole('link', { name: /Logging/ })
       .click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

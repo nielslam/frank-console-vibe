@@ -67,13 +67,13 @@ Het voorbeeld is niet tegen een echte nginx getest; de lokale proef gebruikt `to
 2. Draai `npm run test:live` tegen een acceptatie-instantie met **dezelfde Frank-versie** als productie. De console is gebouwd en geverifieerd tegen 10.3.0; een andere versie vraagt eerst een nieuwe pariteitsrun (`parity.spec.ts`).
 3. Leg de openstaande afwijkingen uit [pariteitsrapport.md](pariteitsrapport.md#afwijkingen-die-op-akkoord-wachten) voor; zonder akkoord op **A9** (Start/Stop All) niet naar productie.
 4. Zet de proxy neer met `FRANK_CONSOLE=upstream`: gebruikers merken niets, `/iaf/gui-upstream/` werkt al.
-5. Informeer operators: zelfde adres, zelfde aanmelding, oude console bereikbaar via `/iaf/gui-upstream/`, nieuwe zoekfunctie met Ctrl/Cmd+K, specialistische tools onder *Geavanceerd*.
+5. Informeer operators: zelfde adres, zelfde aanmelding, oude console bereikbaar via `/iaf/gui-upstream/`, nieuwe zoekfunctie met Ctrl/Cmd+K, specialistische tools onder *Advanced*.
 
 ### 1. Omschakelen (T)
 
 1. Zet `FRANK_CONSOLE=new` (of `$console new`) en herstart/herlaad de proxy. Frank zelf herstart niet.
 2. Rooktest (5 minuten), als Observer en als beheerrol:
-   - `/iaf/gui/` vraagt aanmelding en toont *Adapterstatus* met instantie, DTAP-stadium en versie;
+   - `/iaf/gui/` vraagt aanmelding en toont *Adapter Status* met instantie, DTAP-stadium en versie;
    - `#/status?configuration=<conf>&adapter=<adapter>` opent de adapter;
    - een logbestand, de scheduler en een berichtopslag openen;
    - `/iaf/gui-upstream/` toont nog steeds de upstream-console;

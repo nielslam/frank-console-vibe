@@ -23,11 +23,11 @@ export type Level = (typeof LEVELS)[number];
 
 /** Keuzes voor het niveaufilter: "vanaf" een niveau, zoals in gangbare logviewers. */
 export const LEVEL_FILTERS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: '', label: 'Alle niveaus' },
-  { value: 'ERROR', label: 'Alleen ERROR' },
-  { value: 'WARN', label: 'WARN en hoger' },
-  { value: 'INFO', label: 'INFO en hoger' },
-  { value: 'DEBUG', label: 'DEBUG en hoger' },
+  { value: '', label: 'All levels' },
+  { value: 'ERROR', label: 'ERROR only' },
+  { value: 'WARN', label: 'WARN and higher' },
+  { value: 'INFO', label: 'INFO and higher' },
+  { value: 'DEBUG', label: 'DEBUG and higher' },
 ];
 
 /** Aantal laatste regels dat de viewer toont; grote bestanden blijven zo bruikbaar. */
@@ -181,7 +181,7 @@ export function formatBytes(bytes: number): string {
     value /= 1024;
     unit++;
   }
-  return `${value.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} ${units[unit]}`;
+  return `${value.toLocaleString('en-GB', { maximumFractionDigits: 1 })} ${units[unit]}`;
 }
 
 /** `GET /environmentvariables`: groepen met sleutel/waarde; waarden alleen tonen, nooit indexeren. */
@@ -260,18 +260,18 @@ export function settingsChanges(
   after: LogSettings,
 ): Array<{ label: string; from: string; to: string }> {
   const rows: Array<{ label: string; from: string; to: string }> = [];
-  const text = (value: boolean) => (value ? 'aan' : 'uit');
+  const text = (value: boolean) => (value ? 'on' : 'off');
   if (before.loglevel !== after.loglevel)
-    rows.push({ label: 'Root-logniveau', from: before.loglevel, to: after.loglevel });
+    rows.push({ label: 'Root log level', from: before.loglevel, to: after.loglevel });
   if (before.logIntermediaryResults !== after.logIntermediaryResults)
     rows.push({
-      label: 'Tussenresultaten loggen',
+      label: 'Log intermediary results',
       from: text(before.logIntermediaryResults),
       to: text(after.logIntermediaryResults),
     });
   if (before.maxMessageLength !== after.maxMessageLength)
     rows.push({
-      label: 'Maximale berichtlengte',
+      label: 'Maximum message length',
       from: lengthText(before.maxMessageLength),
       to: lengthText(after.maxMessageLength),
     });
@@ -285,5 +285,5 @@ export function settingsChanges(
 }
 
 export function lengthText(value: number): string {
-  return value < 0 ? 'onbeperkt (-1)' : `${value} tekens`;
+  return value < 0 ? 'unlimited (-1)' : `${value} characters`;
 }

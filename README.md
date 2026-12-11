@@ -36,28 +36,30 @@ Voor lokale iteratie is er ook `npm run dev` op poort 4200 met de Angular API-pr
 
 ## Navigatie
 
-Het hoofdmenu is gegroepeerd zoals operators werken: **Overzicht**, **Testen**, **Foutopsporing**,
-**Beheer** en een ingeklapte groep **Overig**. Waar de naam afwijkt, staat de naam uit de oude console eronder
-(bijvoorbeeld *Test a PipeLine*, *Ibisstore Summary*). De rail links bevat snelkoppelingen naar
-Status, Statistieken, Pipeline testen, Ladybug, Logging en Berichtopslag. Op een telefoon klapt
+De console is volledig Engelstalig en gebruikt de namen uit de oude console (*Adapter Status*,
+*Test a PipeLine*, *Ibisstore Summary* enzovoort). Het hoofdmenu is gegroepeerd zoals operators werken:
+**Overview**, **Testing**, **Troubleshooting**, **Management** en **Other** (Liquibase, Inline Stores,
+WebSocket Test, Version Information, Ladybug (legacy), Advanced en Testing Overview, voor zover de rol
+ze mag openen). Lege groepen vallen weg. Nederlandse namen blijven zoektermen in het palet. De rail links bevat snelkoppelingen naar
+Adapter Status, Statistics, Test a PipeLine, Ladybug, Logging en Ibisstore Summary. Op een telefoon klapt
 **Menu** het hoofdmenu uit. Alle bestaande routes en directe links werken als voorheen.
 
 ## Adapterstatus
 
-Open **Status** en kies een configuratie, of gebruik een directe link zoals
+Open **Adapter Status** en kies een configuratie, of gebruik een directe link zoals
 `/iaf/gui/#/status?configuration=PaymentsDemo&adapter=PaymentEcho`.
-**Aandacht nodig** vindt onder meer gestopte receivers, foutberichten en waarschuwingen.
+**Needs attention** vindt onder meer gestopte receivers, foutberichten en waarschuwingen.
 Bovenaan het ongefilterde overzicht staan vier kengetallen (adapters, berichten verwerkt en in
 fout sinds start, berichten in foutopslag), een gestapelde balk met de toestand per configuratie
-(elk segment filtert de lijst), **Aandacht nodig** met de vijf adapters met de meeste foutberichten
-en snelkoppelingen naar Pipeline testen, Larva, Ladybug, Logging, Berichtopslag en JDBC-query. Alles
-komt uit de al geladen adapterlijst, zonder extra verzoeken. Elke adapterkaart heeft een vaste takenrij: Foutopslag, Statistieken, Testen
+(elk segment filtert de lijst), **Needs attention** met de vijf adapters met de meeste foutberichten
+en snelkoppelingen naar Test a PipeLine, Larva, Ladybug, Logging, Ibisstore Summary en Execute Query. Alles
+komt uit de al geladen adapterlijst, zonder extra verzoeken. Elke adapterkaart heeft een vaste takenrij: Error store, Statistics, Test
 (met configuratie en adapter ingevuld), Logs en Ladybug. Een adapter in fout klapt zijn details vanzelf open.
-Details tonen de actuele receivers en waarschuwingen. **Statistieken** opent de bestaande
+Details tonen de actuele receivers en waarschuwingen. **Statistics** opent de bestaande
 hashroute voor de geselecteerde adapter. Daar staan kengetallen en grafieken: verwerkt zonder en met fout, ontvangen per uur van de dag sinds start (UTC), duur per pipe met
 min–max (pipelinevolgorde of traagste eerst), grootte en wachttijd per pipe en per receiver
-ontvangen, afgewezen en opnieuw. Bij elke grafiek kun je **Toon als tabel** kiezen.
-**Statistieken** in het menu (`#/statistics`) zet alle adapters naast elkaar. Je kunt sorteren op verwerkt, in fout
+ontvangen, afgewezen en opnieuw. Bij elke grafiek kun je **Show as table** kiezen.
+**Statistics** in het menu (`#/statistics`) zet alle adapters naast elkaar. Je kunt sorteren op verwerkt, in fout
 of foutopslag, en er zijn voorinstellingen `?sort=fouten` en `?sort=verwerkt`. De pagina gebruikt alleen
 `GET /adapters?expanded=all`. Statusgegevens worden als verouderd gemarkeerd
 na een mislukte herlaadactie of na twee minuten zonder geslaagde herlaadactie.
@@ -70,21 +72,21 @@ De live test herstelt de receiver naar gestopt en controleert het verschil tusse
 
 ## Berichtopslag
 
-Open bij een adapter op **Status** de details en kies bij een receiver *Foutopslag*, *Wachtrij* of *Auditlog*, of een berichtlog van een pipe. De hashpaden van de bestaande console blijven werken, bijvoorbeeld
+Open bij een adapter op **Adapter Status** de details en kies bij een receiver *Error store*, *Queue* of *Auditlog*, of een berichtlog van een pipe. De hashpaden van de bestaande console blijven werken, bijvoorbeeld
 `/iaf/gui/#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error`.
 Filters, pagina en sortering staan in de URL. Opnieuw verwerken, verwijderen en verplaatsen vragen altijd eerst een bevestiging met bron, berichten en gevolgen. De configuratie `MessagesDemo` zet bij het opstarten synthetische orders en facturen klaar (waaronder een grote en een ongeldige factuur); gebruik `parity-dataadmin` / `local-dataadmin-only` om ze als DataAdmin te bekijken. Een herstart van de container vult de in-memory opslag opnieuw.
 
 ## Configuraties
 
-**Configuraties** in de zijbalk toont alle geladen configuraties met status, bron en versie; zoeken staat in de URL (`?q=`). Elke rij heeft een actiemenu met *Versies beheren*, *XML bekijken*, *Adapters bekijken* en *Herladen*; *Meer acties* bevat het downloaden van actieve configuraties, de configuratie-XML en *Alle configuraties herladen*. Acties die de rol niet mag, blijven zichtbaar met de reden. Databaseconfiguraties openen `#/configurations/manage/<naam>` met startversie, draaiende versie, Auto Reload en een vergelijking tussen twee versies (`?compare=a,b`). **Configuratie uploaden** controleert type, zip-inhoud, `BuildInfo.properties` en een bestaande versie vóór verzenden. Elke mutatie vraagt eerst een bevestiging met doel en gevolg. De oude paden `#/configurations?name=…&adapter=…&loaded=false`, `#/configurations/manage` en `#/configurations/upload` blijven werken.
+**Manage Configurations** in de zijbalk toont alle geladen configuraties met status, bron en versie; zoeken staat in de URL (`?q=`). Elke rij heeft een actiemenu met *Manage versions*, *Show XML*, *Show adapters* en *Herladen*; *Meer acties* bevat het downloaden van actieve configuraties, de configuratie-XML en *Reload all configurations*. Acties die de rol niet mag, blijven zichtbaar met de reden. Databaseconfiguraties openen `#/configurations/manage/<naam>` met startversie, draaiende versie, Auto Reload en een vergelijking tussen twee versies (`?compare=a,b`). **Upload Configuration** controleert type, zip-inhoud, `BuildInfo.properties` en een bestaande versie vóór verzenden. Elke mutatie vraagt eerst een bevestiging met doel en gevolg. De oude paden `#/configurations?name=…&adapter=…&loaded=false`, `#/configurations/manage` en `#/configurations/upload` blijven werken.
 
 De Compose-fixture zet `configurations.database.autoLoad=true`; de live test uploadt zo nodig de synthetische databaseconfiguratie `ParityUpload` en laadt alleen die. Zie de [bevindingen bij de baseline](docs/console-parity.md#bevindingen-configuratiebeheer-8-live-1030).
 
 ## Zoeken
 
-Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoek adapter, tool of pagina…** in de kopbalk. Per adapter
+Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Search adapter, tool or page…** in de kopbalk. Per adapter
 zijn er ook taken (*‹adapter› · statistieken / foutopslag / testen*), en wie test ziet bovenaan de groep **Recent**.
-Daarin staan de laatste vijf adapters die via Pipeline testen zijn getest. Alleen configuratie en adapter worden
+Daarin staan de laatste vijf adapters die via Test a PipeLine zijn getest. Alleen configuratie en adapter worden
 per browser bewaard in `localStorage`, nooit het bericht. Het commandopalet vindt
 pagina's, configuraties en adapters, ook onder namen uit de bestaande console zoals
 *Adapter Status*, *Show Configurations*, *Manage Configurations*, *Upload Config*, *Log Files*, *Log Settings*, *Environment Variables*, *Connection Overview*, *Schedules* of *Monitoring*. Resultaten zijn gegroepeerd en tonen
@@ -98,22 +100,22 @@ Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-z
 
 ## Logging en runtime-informatie
 
-**Logging** in de zijbalk toont de logmap met een horizontale werkbalk: zoeken (`?q=`), sorteren (`?sort=`) en, bij een afgebroken lijst boven `log.viewer.maxitems`, zoeken op de server (`?wildcard=`). Een bestand opent op `#/logging/<map>/<bestand>` met niveaufilter (`?level=`), zoekterm, aantal laatste regels (`?tail=`) en een gemarkeerde regel (`?line=`). Adapters en configuraties die in de getoonde regels voorkomen, linken terug naar **Status**. Grote bestanden stoppen zichtbaar bij 10 MiB; een mislukte verversing houdt het vorige resultaat met de melding *Mogelijk verouderd*. Download, pop-out en pad kopiëren werken als in de bestaande console.
+**Logging** in de zijbalk toont de logmap met een horizontale werkbalk: zoeken (`?q=`), sorteren (`?sort=`) en, bij een afgebroken lijst boven `log.viewer.maxitems`, zoeken op de server (`?wildcard=`). Een bestand opent op `#/logging/<map>/<bestand>` met niveaufilter (`?level=`), zoekterm, aantal laatste regels (`?tail=`) en een gemarkeerde regel (`?line=`). Adapters en configuraties die in de getoonde regels voorkomen, linken terug naar **Adapter Status**. Grote bestanden stoppen zichtbaar bij 10 MiB; een mislukte verversing houdt het vorige resultaat met de melding *Possibly outdated*. Download, pop-out en pad kopiëren werken als in de bestaande console.
 
-**Loginstellingen** (`#/logging/settings`, ook via *Log Settings* in het palet), **Logger toevoegen**, **Omgevingsvariabelen** en **Verbindingen** staan onder *Geavanceerd* en zijn bereikbaar vanaf Logging. Elke wijziging van logniveaus of herconfiguratie vraagt eerst een bevestiging; Observer ziet alles alleen-lezen. De Compose-fixture koppelt `test/logs` als `/usr/local/tomcat/logs/parity`. Zie de [bevindingen](docs/console-parity.md#bevindingen-logging-en-runtime-informatie-9-live-1030).
+**Log Settings** (`#/logging/settings`, ook via *Log Settings* in het palet), **Add Logger**, **Environment Variables** en **Connection Overview** staan onder *Advanced* en zijn bereikbaar vanaf Logging. Elke wijziging van logniveaus of herconfiguratie vraagt eerst een bevestiging; Observer ziet alles alleen-lezen. De Compose-fixture koppelt `test/logs` als `/usr/local/tomcat/logs/parity`. Zie de [bevindingen](docs/console-parity.md#bevindingen-logging-en-runtime-informatie-9-live-1030).
 
 ## Scheduler en monitors
 
-**Scheduler** (`#/scheduler`, palet: *Schedules*) toont schedulerstatus en jobs met schema, volgende en vorige uitvoering en laatste melding. Alle tijden staan in de **servertijdzone** (`serverTimezone` uit `server/info`), met afwijking, en de pagina meldt het als de browser in een andere zone staat. Filters staan in de URL (`?group=`, `?q=`, `?state=`). Pauzeren, hervatten, nu uitvoeren, wijzigen en verwijderen (databasejobs) en de scheduler pauzeren of starten vragen eerst een bevestiging met job, groep, schema en tijdzone. **Job toevoegen** (`#/scheduler/new`) verschijnt bij `loadDatabaseSchedules.active=true`.
+**Scheduler** (`#/scheduler`, palet: *Schedules*) toont schedulerstatus en jobs met schema, volgende en vorige uitvoering en laatste melding. Alle tijden staan in de **servertijdzone** (`serverTimezone` uit `server/info`), met afwijking, en de pagina meldt het als de browser in een andere zone staat. Filters staan in de URL (`?group=`, `?q=`, `?state=`). Pauzeren, hervatten, nu uitvoeren, wijzigen en verwijderen (databasejobs) en de scheduler pauzeren of starten vragen eerst een bevestiging met job, groep, schema en tijdzone. **Add Job** (`#/scheduler/new`) verschijnt bij `loadDatabaseSchedules.active=true`.
 
 **Monitors** (`#/monitors?configuration=…`, palet: *Monitoring*) toont per configuratie alarmstatus, bron, bestemmingen en triggers. Alarm activeren of wissen, monitor wijzigen of verwijderen, monitor en trigger toevoegen, wijzigen en verwijderen tonen vooraf configuratie en monitor. Bij een fout blijven ingevulde waarden staan. De Compose-fixture laadt de synthetische configuratie `SchedulerDemo`. Zie de [bevindingen](docs/console-parity.md#bevindingen-scheduler-monitors-en-triggers-10-live-1030).
 
 ## Testen
 
-**Testen** (`#/testing`, palet: *Testing*) bundelt de testtools en toont per tool of hij herontworpen of ingebed is en of hij voor jouw rol beschikbaar is. **Pipeline testen** (`#/test-pipeline?configuration=…&adapter=…`, palet: *Test a PipeLine*) en **ServiceListener testen** (`#/test-service-listener?service=…`) zijn herontworpen: tekst of bestand (ZIP voert elk bestand apart uit), tekenset en sessiesleutels, eerst een bevestiging met omgeving en doel, daarna status en uitvoer met links naar Status en Ladybug. Bericht en resultaat komen nooit in de URL of browseropslag. **Larva**, **Ladybug** en **Ladybug (legacy)** (`#/testing/larva`, `#/testing/ladybug`, `#/testing/ladybug-legacy`) blijven de bestaande servlets in een kader met pop-out; de servlet beslist zelf over toegang.
+**Testing** (`#/testing`, palet: *Testing*) bundelt de testtools en toont per tool of hij herontworpen of ingebed is en of hij voor jouw rol beschikbaar is. **Test a PipeLine** (`#/test-pipeline?configuration=…&adapter=…`, palet: *Test a PipeLine*) en **Test Service Listener** (`#/test-service-listener?service=…`) zijn herontworpen: tekst of bestand (ZIP voert elk bestand apart uit), tekenset en sessiesleutels, eerst een bevestiging met omgeving en doel, daarna status en uitvoer met links naar Status en Ladybug. Bericht en resultaat komen nooit in de URL of browseropslag. **Larva**, **Ladybug** en **Ladybug (legacy)** (`#/testing/larva`, `#/testing/ladybug`, `#/testing/ladybug-legacy`) blijven de bestaande servlets in een kader met pop-out; de servlet beslist zelf over toegang.
 
 Frank reserveert testen voor IbisTester: meld je aan als `parity-tester` / `local-tester-only`. De Compose-fixture laadt `TestingDemo` (adapters `GreetingEcho` en `RejectingCheck`) en het Larva-scenario uit `test/larva/`. Zie de [bevindingen](docs/console-parity.md#bevindingen-testing-sectie-11-live-1030).
 
 ## Geavanceerd
 
-**Geavanceerd** (`#/advanced`, palet: *Advanced*) is de vaste plek voor specialistische beheertools, gegroepeerd op taak, met de oude hashpaden: **Query uitvoeren** (`#/jdbc/execute-query`, alleen IbisTester; elke query behalve een leesquery na bevestiging), **Tabellen bekijken** (`#/jdbc/browse-tables?datasource=…&table=…`), **Ibisstore-overzicht** (`#/ibisstore-summary?datasource=…`), **Liquibase**, **JMS-queue bekijken** en **JMS-bericht versturen** (na bevestiging), **Inline stores**, **Webservices**, **Security Items**, **WebSocket-test**, **Versie-informatie** (`#/iaf-update`, zonder externe updatecheck) en custom views (`#/customView/<naam>`). Alle tools zijn ook te vinden via Ctrl/Cmd+K op hun oude consolenaam. De Compose-fixture voegt `AdvancedDemo` (een ApiListener) en twee custom views toe; `test/liquibase/` bevat een synthetische changelog. Zie de [bevindingen](docs/console-parity.md#bevindingen-12-geavanceerd).
+**Advanced** (`#/advanced`, palet: *Advanced*) is de vaste plek voor specialistische beheertools, gegroepeerd op taak, met de oude hashpaden: **Execute Query** (`#/jdbc/execute-query`, alleen IbisTester; elke query behalve een leesquery na bevestiging), **Browse Tables** (`#/jdbc/browse-tables?datasource=…&table=…`), **Ibisstore Summary** (`#/ibisstore-summary?datasource=…`), **Liquibase**, **Browse Queue** en **Send Message** (na bevestiging), **Inline Stores**, **Webservices**, **Security Items**, **WebSocket Test**, **Version Information** (`#/iaf-update`, zonder externe updatecheck) en custom views (`#/customView/<naam>`). Alle tools zijn ook te vinden via Ctrl/Cmd+K op hun oude consolenaam. De Compose-fixture voegt `AdvancedDemo` (een ApiListener) en twee custom views toe; `test/liquibase/` bevat een synthetische changelog. Zie de [bevindingen](docs/console-parity.md#bevindingen-12-geavanceerd).

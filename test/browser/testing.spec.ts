@@ -69,7 +69,7 @@ async function mockApi(page: Page, options: Options = {}) {
           'TestingDemo/GreetingEcho': {
             configuration: 'TestingDemo',
             name: 'GreetingEcho',
-            description: 'Geeft een begroeting terug',
+            description: 'Returns a greeting',
           },
           'TestingDemo/RejectingCheck': { configuration: 'TestingDemo', name: 'RejectingCheck' },
           'PaymentsDemo/GreetingEcho': { configuration: 'PaymentsDemo', name: 'GreetingEcho' },
@@ -94,22 +94,22 @@ test.describe('testing section', () => {
   }) => {
     await mockApi(page);
     await page.goto(path + '#/testing');
-    await expect(page.getByRole('heading', { name: 'Testen', level: 1 })).toBeVisible();
-    const redesigned = page.getByRole('region', { name: 'Herontworpen in de console' });
-    const embedded = page.getByRole('region', { name: 'Ingebed via de bestaande servlet' });
+    await expect(page.getByRole('heading', { name: 'Testing', level: 1 })).toBeVisible();
+    const redesigned = page.getByRole('region', { name: 'Redesigned in the console' });
+    const embedded = page.getByRole('region', { name: 'Embedded via the existing servlet' });
     await expect(redesigned.getByRole('link')).toHaveText([
-      'Pipeline testen',
-      'ServiceListener testen',
+      'Test a PipeLine',
+      'Test Service Listener',
     ]);
     await expect(embedded.getByRole('link')).toHaveText(['Larva', 'Ladybug', 'Ladybug (legacy)']);
-    await expect(embedded.getByRole('listitem').nth(0)).toContainText('Beschikbaar');
+    await expect(embedded.getByRole('listitem').nth(0)).toContainText('Available');
     await expect(embedded.getByRole('listitem').nth(2)).toContainText(
-      'Uitgeschakeld op deze instantie',
+      'Disabled on this instance',
     );
     await expect(
       page
-        .getByRole('navigation', { name: 'Hoofdmenu' })
-        .getByRole('link', { name: 'Testen-overzicht' }),
+        .getByRole('navigation', { name: 'Main menu' })
+        .getByRole('link', { name: 'Testing Overview' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
@@ -118,32 +118,32 @@ test.describe('testing section', () => {
   }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=GreetingEcho');
-    await expect(page.getByLabel('Configuratie', { exact: true })).toHaveValue('TestingDemo');
+    await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('TestingDemo');
     await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('GreetingEcho');
-    await expect(page.getByText('Geeft een begroeting terug')).toBeVisible();
-    await page.getByLabel('Tekst', { exact: true }).fill('<person><name>Ada</name></person>');
-    await page.getByRole('button', { name: 'Sessiesleutel toevoegen' }).click();
-    await expect(page.getByLabel('Naam 1')).toBeFocused();
+    await expect(page.getByText('Returns a greeting')).toBeVisible();
+    await page.getByLabel('Text', { exact: true }).fill('<person><name>Ada</name></person>');
+    await page.getByRole('button', { name: 'Add session key' }).click();
+    await expect(page.getByLabel('Name 1')).toBeFocused();
     await page.keyboard.type('kanaal');
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-    await expect(page.getByText('Geef elke sessiesleutel een naam en een waarde.')).toBeVisible();
-    await expect(page.getByLabel('Naam 1')).toBeFocused();
-    await page.getByLabel('Waarde 1').fill('console');
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
+    await page.getByRole('button', { name: 'Run…' }).click();
+    await expect(page.getByText('Give every session key a name and a value.')).toBeVisible();
+    await expect(page.getByLabel('Name 1')).toBeFocused();
+    await page.getByLabel('Value 1').fill('console');
+    await page.getByRole('button', { name: 'Run…' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Pipeline uitvoeren' });
+    const dialog = page.getByRole('dialog', { name: 'Run pipeline' });
     await expect(dialog).toContainText('FrankTest · ACC');
     await expect(dialog).toContainText('TestingDemo');
     await expect(dialog).toContainText('GreetingEcho');
-    await expect(dialog).toContainText('Tekst · 33 tekens');
+    await expect(dialog).toContainText('Text · 33 characters');
     await expect(dialog).toContainText('kanaal');
-    await expect(dialog.getByRole('button', { name: 'Annuleren' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     expect(sent).toHaveLength(0);
-    await dialog.getByRole('button', { name: 'Uitvoeren' }).click();
+    await dialog.getByRole('button', { name: 'Run' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Resultaat' })).toBeFocused();
-    await expect(page.getByText('Geslaagd')).toBeVisible();
-    await expect(page.getByLabel('Uitvoer van de pipeline')).toHaveText(
+    await expect(page.getByRole('heading', { name: 'Result' })).toBeFocused();
+    await expect(page.getByText('Succeeded')).toBeVisible();
+    await expect(page.getByLabel('Pipeline output')).toHaveText(
       '<greeting>Hallo Ada</greeting>',
     );
     expect(sent).toHaveLength(1);
@@ -154,7 +154,7 @@ test.describe('testing section', () => {
     expect(body).toContain('[{"key":"kanaal","value":"console"}]');
     // Bericht en resultaat komen nooit in de URL.
     expect(page.url()).not.toContain('Ada');
-    await page.getByRole('link', { name: 'Adapter in Status' }).click();
+    await page.getByRole('link', { name: 'Adapter in Adapter Status' }).click();
     await expect(page).toHaveURL(/#\/status\?configuration=TestingDemo&adapter=GreetingEcho$/);
   });
 
@@ -167,14 +167,14 @@ test.describe('testing section', () => {
           : { status: 500, json: { error: 'Access Denied', status: 'Internal Server Error' } },
     });
     await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=RejectingCheck');
-    await page.getByLabel('Tekst', { exact: true }).fill('x');
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Uitvoeren' }).click();
-    await expect(page.getByText('Mislukt')).toBeVisible();
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Uitvoeren' }).click();
-    await expect(page.getByRole('alert')).toContainText('geweigerd voor jouw rol');
-    await expect(page.getByLabel('Tekst', { exact: true })).toHaveValue('x');
+    await page.getByLabel('Text', { exact: true }).fill('x');
+    await page.getByRole('button', { name: 'Run…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Run' }).click();
+    await expect(page.getByText('Failed')).toBeVisible();
+    await page.getByRole('button', { name: 'Run…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Run' }).click();
+    await expect(page.getByRole('alert')).toContainText('for your role');
+    await expect(page.getByLabel('Text', { exact: true })).toHaveValue('x');
   });
 
   test('switching configuration clears the adapter and keeps the choice in the URL', async ({
@@ -183,13 +183,13 @@ test.describe('testing section', () => {
     await mockApi(page);
     await page.goto(path + '#/test-pipeline');
     await expect(page.getByLabel('Adapter', { exact: true })).toBeDisabled();
-    await page.getByLabel('Configuratie', { exact: true }).selectOption('PaymentsDemo');
+    await page.getByLabel('Configuration', { exact: true }).selectOption('PaymentsDemo');
     await page.getByLabel('Adapter', { exact: true }).selectOption('GreetingEcho');
     await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=GreetingEcho/);
-    await page.getByLabel('Configuratie', { exact: true }).selectOption('TestingDemo');
+    await page.getByLabel('Configuration', { exact: true }).selectOption('TestingDemo');
     await expect(page).not.toHaveURL(/adapter=/);
-    await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-    await expect(page.getByText('Kies een adapter.')).toBeVisible();
+    await page.getByRole('button', { name: 'Run…' }).click();
+    await expect(page.getByText('Choose an adapter.')).toBeVisible();
     await expect(page.getByLabel('Adapter', { exact: true })).toBeFocused();
   });
 
@@ -200,14 +200,14 @@ test.describe('testing section', () => {
     await page.goto(path + '#/test-service-listener');
     await page.getByLabel('Service', { exact: true }).selectOption('urn:testingdemo:greeting');
     await expect(page).toHaveURL(/service=urn(%3A|:)testingdemo(%3A|:)greeting/);
-    await page.getByRole('button', { name: 'Aanroepen…' }).click();
-    await expect(page.getByText('Geef een bericht of kies een bestand.')).toBeVisible();
-    await page.getByLabel('Tekst', { exact: true }).fill('<person><name>Bo</name></person>');
-    await page.getByRole('button', { name: 'Aanroepen…' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Service aanroepen' });
+    await page.getByRole('button', { name: 'Call…' }).click();
+    await expect(page.getByText('Enter a message or choose a file.')).toBeVisible();
+    await page.getByLabel('Text', { exact: true }).fill('<person><name>Bo</name></person>');
+    await page.getByRole('button', { name: 'Call…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Call service' });
     await expect(dialog).toContainText('urn:testingdemo:greeting');
-    await dialog.getByRole('button', { name: 'Aanroepen' }).click();
-    await expect(page.getByLabel('Antwoord van de service')).toHaveText(
+    await dialog.getByRole('button', { name: 'Call' }).click();
+    await expect(page.getByLabel('Service response')).toHaveText(
       '<greeting>Hallo Bo</greeting>',
     );
     expect(await multipart(sent[0])).toContain('name="service"\r\n\r\nurn:testingdemo:greeting');
@@ -216,16 +216,16 @@ test.describe('testing section', () => {
     await page.goto(path + '#/status');
     await page.goto(path + '#/test-service-listener?service=ManageDatabase-ws');
     await expect(page.getByLabel('Service', { exact: true })).toHaveValue('ManageDatabase-ws');
-    await expect(page.getByText('Aanroepen vraagt IbisTester')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Aanroepen…' })).toBeDisabled();
+    await expect(page.getByText('Calling requires IbisTester')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Call…' })).toBeDisabled();
   });
 
   test('observer cannot open Test a PipeLine and does not find it', async ({ page }) => {
     await mockApi(page, { links: OBSERVER });
     await page.goto(path + '#/test-pipeline');
-    await expect(page.getByText('Geen toegang').first()).toBeVisible();
+    await expect(page.getByText('No access').first()).toBeVisible();
     await page.goto(path + '#/testing');
-    await expect(page.getByText('Geen toegang voor jouw rol')).toBeVisible();
+    await expect(page.getByText('No access for your role')).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
     await page.keyboard.type('Test a PipeLine');
     await expect(page.getByRole('option')).toHaveCount(0);
@@ -240,11 +240,11 @@ test.describe('embedded tools', () => {
     await expect(frame).toHaveAttribute('src', '/iaf/larva/');
     await expect(frame).toHaveAttribute('title', /Larva/);
     await expect(page.frameLocator('iframe').getByRole('heading')).toHaveText('larva servlet');
-    await expect(page.getByRole('link', { name: /Openen in nieuw tabblad/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /Open in new tab/ })).toHaveAttribute(
       'href',
       '/iaf/larva/',
     );
-    await expect(page.getByRole('link', { name: /Openen in nieuw tabblad/ })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /Open in new tab/ })).toHaveAttribute(
       'target',
       '_blank',
     );
@@ -259,19 +259,19 @@ test.describe('embedded tools', () => {
       'src',
       '/iaf/ladybug/?filter-application=FrankTest',
     );
-    await expect(page.getByText('De debugger staat uit')).toBeVisible();
+    await expect(page.getByText('The debugger is off')).toBeVisible();
     await page.goto(path + '#/testing/larva');
-    await expect(page.getByRole('heading', { name: 'Geen toegang voor jouw rol' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No access for your role' })).toBeVisible();
     await expect(page.locator('iframe')).toHaveCount(0);
     await page.goto(path + '#/testing/ladybug-legacy');
     await expect(
-      page.getByRole('heading', { name: 'Uitgeschakeld op deze instantie' }),
+      page.getByRole('heading', { name: 'Disabled on this instance' }),
     ).toBeVisible();
   });
 });
 
 test.describe('search and navigation', () => {
-  test('task: reach Test a PipeLine via Ctrl/Cmd+K and via the Testen section', async ({
+  test('task: reach Test a PipeLine via Ctrl/Cmd+K and via the Testing section', async ({
     page,
   }) => {
     await mockApi(page);
@@ -279,14 +279,14 @@ test.describe('search and navigation', () => {
     await page.keyboard.press('ControlOrMeta+k');
     await page.keyboard.type('Test a PipeLine');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Pipeline testen', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Test a PipeLine', level: 1 })).toBeVisible();
     // Testen is een vaste menugroep: Ladybug is vanaf elk scherm één klik.
     await page
-      .getByRole('navigation', { name: 'Hoofdmenu' })
+      .getByRole('navigation', { name: 'Main menu' })
       .getByRole('link', { name: 'Ladybug', exact: true })
       .click();
     await expect(page.getByRole('heading', { name: 'Ladybug', level: 1 })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Broodkruimelpad' })).toContainText(
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
       'Ladybug',
     );
   });

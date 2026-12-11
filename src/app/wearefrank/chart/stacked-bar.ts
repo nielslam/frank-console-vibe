@@ -77,7 +77,7 @@ export interface StackRow {
                 ></span>
               }
             } @empty {
-              <span class="stack__none">Geen</span>
+              <span class="stack__none">None</span>
             }
             @if (rows().length > 1 && rest(row) > 0) {
               <span class="stack__rest" [style.flex-grow]="rest(row)" aria-hidden="true"></span>
@@ -98,7 +98,7 @@ export class StackedBar {
   readonly note = input('');
   /** Zelfstandig naamwoord voor de eenheid, bijvoorbeeld "adapters" of "berichten". */
   readonly noun = input('items');
-  readonly rowHeader = input('Groep');
+  readonly rowHeader = input('Group');
 
   readonly keys = computed(() => {
     const keys = new Map<string, { key: string; label: string; tone: SegmentTone; sum: number }>();
@@ -117,7 +117,7 @@ export class StackedBar {
   readonly columns = computed(() => [
     this.rowHeader(),
     ...this.keys().map((key) => key.label),
-    'Totaal',
+    'Total',
   ]);
   readonly table = computed(() =>
     this.rows().map((row) => [
