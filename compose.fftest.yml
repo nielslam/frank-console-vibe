@@ -1,0 +1,38 @@
+# Clusteropzet met FF!Test (de testwebapp van het Frank!Framework, met alle upstream
+# testconfiguraties): een losse Frank!Console die via de Hazelcast-managementbus de
+# data van twee FF!Test-replica's toont. Gebaseerd op upstream docker/console.yml en
+# docker/tomcat-members-debug.yml (v10.3.0).
+#
+# Vereist: docker login private.docker.nexus.frankframework.org
+# Het image bestaat alleen voor amd64; op Apple Silicon draait het via emulatie.
+#
+#   docker compose -p frank-fftest -f compose.fftest.yml up -d
+#   open http://127.0.0.1:18095/  (admin / admin)
+name: frank-fftest
+services:
+  console:
+    image: frankframework/frank-console:10.3.0
+    ports:
+      - "127.0.0.1:${FRANK_FFTEST_CONSOLE_PORT:-18095}:8080"
+    environment:
+      management.gateway.outbound.class: org.frankframework.management.gateway.HazelcastOutboundGateway
+      application.security.console.authentication.type: IN_MEMORY
+      application.security.console.authentication.username: admin
+      application.security.console.authentication.password: admin
+    depends_on:
+      - ff-test
+    networks: [bus]
+
+  ff-test:
+    image: private.docker.nexus.frankframework.org/ff-test:${FFTEST_VERSION:-10.3.0}-tomcat
+    platform: linux/amd64
+    deploy:
+      replicas: 2
+    environment:
+      larva.adapter.active: "false"
+      active.javascript-j2v8: "false"
+      management.gateway.inbound.class: org.frankframework.management.gateway.HazelcastInboundGateway
+    networks: [bus]
+
+networks:
+  bus: {}
