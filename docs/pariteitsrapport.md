@@ -57,10 +57,10 @@ Regels in de volgorde van [console-parity.md](console-parity.md#route--en-functi
 | 18 | Opslagroute (ouder) | P; L *walks from status to the error store, one message and back with filters* | Gelijk |
 | 19 | `stores/:processState` | P; L idem; M *status to error store, one message and back with filters intact* | Gelijk |
 | 20 | Berichtdetail | P; L idem; M *single delete from the detail uses the Base64 id…* | Gelijk |
-| 21 | Downloaden enkel/ZIP | M *a large payload is bounded and can still be downloaded*, *a batch resend…* | Gelijk |
+| 21 | Downloaden enkel/ZIP | M *a large payload is bounded and can still be downloaded* (enkel), *a ZIP download of the selection posts Base64 ids and saves messages.zip* (batch) | Gelijk |
 | 22 | Opnieuw verwerken | L *confirms a resend; Frank reports the failing synthetic pipe and keeps the message*; M *a batch resend shows source, messages and consequences and reports partial failure* | Gelijk |
 | 23 | Verwijderen | M *single delete from the detail…* | Gelijk |
-| 24 | Berichtstatus wijzigen | M *a batch resend…* (actiemenu), messages.spec rechtenketen | Gelijk |
+| 24 | Berichtstatus wijzigen | M *a batch move shows source, target state and consequence before POSTing to move*, messages.spec rechtenketen | Gelijk |
 | 25 | `/configurations` XML | P; L *reads configurations, versions and XML…*; M *XML: shareable name, adapter and loaded/original choice* | Gelijk; regelfragment `#L12` niet (zie #8) |
 | 26 | `/configurations/manage` | P; L *uploads a new version…*; M *overview…* | Gelijk |
 | 27 | `/configurations/upload` | P; L *uploads a new version after checks and confirmation…*; M *upload: wrong type, conflict and success…* | Gelijk; veld *Encoding* vervalt (10.3.0 leest het niet) |
@@ -87,7 +87,7 @@ Regels in de volgorde van [console-parity.md](console-parity.md#route--en-functi
 | 48 | `/inlinestores/overview` | P; M *inline stores, webservices and security items…* | Gelijk |
 | 49 | InlineStore → berichtopslag | M idem (link alleen met `browseMessages`) | Afwijking **A13** |
 | 50 | `/monitors` | P; L *reads monitors and triggers…* | Gelijk |
-| 51 | Monitor-XML exporteren | M *acts on the monitor in the configuration from the URL…* | Gelijk |
+| 51 | Monitor-XML exporteren | M *acts on the monitor in the configuration from the URL…* (href van *XML exporteren* → `monitors?xml=true` van de gekozen configuratie) | Gelijk |
 | 52 | `/monitors/new` | P; L *adds a monitor and trigger, raises and clears the alarm and removes both* | Gelijk |
 | 53 | Monitor wijzigen/status/verwijderen | L idem; L *may raise and edit monitors but not delete them* (DataAdmin) | Gelijk |
 | 54 | `/monitors/:monitor/triggers/new` | P; L idem; M *adds a trigger with threshold validation…* | Gelijk |

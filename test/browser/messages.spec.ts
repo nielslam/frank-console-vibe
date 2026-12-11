@@ -201,6 +201,48 @@ test('a batch resend shows source, messages and consequences and reports partial
   expect(sent[0].postData()).toContain('1,2');
 });
 
+test('a batch move shows source, target state and consequence before POSTing to move', async ({
+  page,
+}) => {
+  const sent = await mockApi(page);
+  await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
+  await page.getByRole('checkbox', { name: 'Bericht 1 selecteren' }).check();
+  await page.getByRole('checkbox', { name: 'Bericht a/3 selecteren' }).check();
+  const action = page.getByRole('button', { name: /^Naar / });
+  await action.click();
+  const dialog = page.getByRole('dialog', { name: /^Verplaatsen naar / });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('InvoiceQueue', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/van “Error” naar “Available”/)).toBeVisible();
+  await expect(dialog.getByText(/opnieuw op voor verwerking/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Annuleren' }).click();
+  await expect(dialog).toBeHidden();
+  expect(sent).toHaveLength(0);
+  await action.click();
+  await dialog.getByRole('button', { name: 'Verplaatsen' }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].method()).toBe('POST');
+  expect(new URL(sent[0].url()).pathname).toBe(store + '/move/Available');
+  expect(sent[0].postData()).toContain('1,a/3');
+});
+
+test('a ZIP download of the selection posts Base64 ids and saves messages.zip', async ({
+  page,
+}) => {
+  const sent = await mockApi(page);
+  await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
+  await page.getByRole('checkbox', { name: 'Bericht 1 selecteren' }).check();
+  await page.getByRole('checkbox', { name: 'Bericht a/3 selecteren' }).check();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download als ZIP' }).click();
+  expect((await download).suggestedFilename()).toBe('messages.zip');
+  expect(sent).toHaveLength(1);
+  expect(sent[0].method()).toBe('POST');
+  expect(new URL(sent[0].url()).pathname).toBe(store + '/messages/download');
+  expect(sent[0].postData()).toContain(btoa('1') + ',' + btoa('a/3'));
+  await expect(page.getByText('2 berichten als ZIP gedownload.')).toBeVisible();
+});
+
 test('single delete from the detail uses the Base64 id and returns to the list', async ({
   page,
 }) => {

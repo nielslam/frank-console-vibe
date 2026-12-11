@@ -424,6 +424,10 @@ test.describe('monitors and triggers', () => {
     await expect(page.getByRole('heading', { name: 'Monitors', level: 1 })).toBeVisible();
     const raised = page.getByRole('listitem').filter({ hasText: 'Parity receiver shutdown' });
     await expect(raised).toContainText('Alarm · WARNING');
+    await expect(page.getByRole('link', { name: /XML exporteren/ })).toHaveAttribute(
+      'href',
+      /\/iaf\/api\/configurations\/SchedulerDemo\/monitors\?xml=true$/,
+    );
     await expect(raised).toContainText('ScheduledPing / ScheduledPingReceiver');
     await expect(raised).toContainText('10 dec 2026, 08:30:00');
     await expect(raised.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
