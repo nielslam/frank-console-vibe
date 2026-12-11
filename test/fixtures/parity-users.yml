@@ -4,3 +4,4 @@ users:
   - {username: parity-admin, password: "local-admin-only", roles: [IbisAdmin]}
   - {username: parity-dataadmin, password: "local-dataadmin-only", roles: [IbisDataAdmin]}
   - {username: parity-tester, password: "local-tester-only", roles: [IbisTester]}
+  - {username: admin, password: "admin", roles: [IbisAdmin, IbisDataAdmin, IbisTester, IbisObserver]}
