@@ -17,8 +17,8 @@ test('lists both replicas and fetches data per member', async ({ page }) => {
     if (request.method() === 'POST' && request.url().endsWith('/iaf/api/cluster/members'))
       posts.push((request.postDataJSON() as { id: string }).id);
   });
-  await page.goto(path);
-  await expect(page).toHaveURL(/#\/instances\?member=/);
+  await page.goto(path + '#/instances?member=all');
+  await expect(page).toHaveURL(/#\/instances\?member=all/);
   const cards = page.getByTestId('instance-card');
   await expect(cards).toHaveCount(workers.length);
   for (const worker of workers)
@@ -42,4 +42,23 @@ test('lists both replicas and fetches data per member', async ({ page }) => {
       return list.find((m: { selectedMember: boolean }) => m.selectedMember)?.id;
     })
     .toBe(second.id);
+});
+
+test('All instances is the default and lists adapters from both replicas', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto(path);
+  await expect(page).toHaveURL(/#\/status\?member=all$/);
+  await expect(page.getByTestId('instance-badge')).toContainText('All instances');
+  await expect(page.getByTestId('instance-breakdown').getByText('Reachable')).toHaveCount(2, {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('replica-group').first()).toContainText('2/2 running');
+  await page.getByRole('button', { name: 'Per instance', exact: true }).click();
+  for (const host of ['frank-cluster-frank-1', 'frank-cluster-frank-2'])
+    await expect(
+      page.getByRole('article', { name: new RegExp(`^InvoiceProcessor on .*${host}`) }),
+    ).toBeVisible();
+  // Statistieken: opgeteld over beide replica's.
+  await page.goto(path + '#/statistics?member=all');
+  await expect(page.getByTestId('answered')).toContainText('Based on 2 of 2 instances');
 });

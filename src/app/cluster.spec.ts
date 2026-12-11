@@ -189,7 +189,7 @@ describe('ClusterService', () => {
 
   it('sets the target once per session, then only when the server reports another one', () => {
     const { cluster, http } = setup();
-    cluster.sync(null).subscribe();
+    cluster.sync('frank-cluster-frank-1').subscribe();
     http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
     // Een nieuwe sessie heeft nog geen echt doel: altijd één keer zetten.
     http.expectOne((r) => r.method === 'POST').flush('');
@@ -199,12 +199,42 @@ describe('ClusterService', () => {
     expect(cluster.selectedId()).toBe('uuid-1');
   });
 
-  it('reports an unknown member key and falls back', () => {
+  it('reports an unknown member key and falls back to all instances', () => {
     const { cluster, http } = setup();
     cluster.sync('ghost').subscribe();
     http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
     expect(cluster.unknownKey()).toBe('ghost');
+    expect(cluster.aggregated()).toBe(true);
+    expect(cluster.selectedId()).toBeNull();
+  });
+
+  it('defaults to all instances with more than one worker, without touching the target', () => {
+    const { cluster, http } = setup();
+    cluster.sync(null).subscribe();
+    http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
+    http.expectNone((r) => r.method === 'POST');
+    expect(cluster.aggregated()).toBe(true);
+    expect(memberParam.key).toBe('all');
+    // Een instantie kiezen zoomt in, ?member=all gaat terug.
+    cluster.sync('frank-cluster-frank-2').subscribe();
+    http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
+    http.expectOne((r) => r.method === 'POST').flush('');
+    expect(cluster.aggregated()).toBe(false);
+    expect(cluster.selectedId()).toBe('uuid-2');
+    cluster.sync('all').subscribe();
+    http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
+    expect(cluster.aggregated()).toBe(true);
+    memberParam.key = '';
+  });
+
+  it('treats ?member=all as the only member when there is just one worker', () => {
+    const { cluster, http } = setup();
+    cluster.sync('all').subscribe();
+    http.expectOne((r) => r.url.endsWith('cluster/members')).flush([replicas[0]]);
+    expect(cluster.aggregated()).toBe(false);
+    expect(cluster.unknownKey()).toBeNull();
     expect(cluster.selectedId()).toBe('uuid-1');
+    memberParam.key = '';
   });
 
   it('runs member calls serially, each after switching the target', async () => {

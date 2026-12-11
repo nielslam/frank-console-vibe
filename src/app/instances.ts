@@ -1,27 +1,20 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin, map } from 'rxjs';
+import { Aggregator } from './aggregator';
 import {
-  MEMBER_CALL,
   REACH_TEXT,
   CellState,
   ClusterMember,
   ClusterService,
-  MemberAdapter,
   MemberSnapshot,
   POLL_INTERVAL,
   buildMatrix,
   memberHost,
   runningSince,
 } from './cluster';
-import { FrankApi } from './frank-api';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
-
-/** Calls van het overzicht lopen al via forMember op hun eigen member. */
-const MEMBER_CONTEXT = new HttpContext().set(MEMBER_CALL, true);
 
 const CELL_TEXT: Record<CellState, string> = {
   ok: 'Running',
@@ -282,98 +275,30 @@ const CELL_TEXT: Record<CellState, string> = {
 })
 export class Instances implements OnInit, OnDestroy {
   protected readonly cluster = inject(ClusterService);
-  private readonly http = inject(HttpClient);
-  private readonly api = inject(FrankApi);
+  private readonly aggregator = inject(Aggregator);
   private timer?: ReturnType<typeof setInterval>;
-  private destroyed = false;
-  readonly busy = signal(false);
-  private readonly data = signal<Record<string, MemberSnapshot>>({});
-
-  readonly snapshots = computed(() =>
-    [...this.cluster.members(), ...this.cluster.departed()].map(
-      (member): MemberSnapshot =>
-        this.cluster.departed().includes(member)
-          ? { ...(this.data()[member.id] ?? { configurations: [], adapters: [] }), member, reach: 'gone' }
-          : this.data()[member.id] ?? {
-          member,
-          reach: this.cluster.reach()[member.id]?.reach ?? 'loading',
-          configurations: [],
-          adapters: [],
-        },
-    ),
-  );
+  readonly busy = this.aggregator.busy;
+  readonly snapshots = this.aggregator.snapshots;
   readonly rows = computed(() => buildMatrix(this.snapshots()));
   readonly partial = computed(() =>
-    this.snapshots()
-      .filter((s) => s.reach === 'timeout' || s.reach === 'error')
+    this.aggregator
+      .missing()
       .map((s) => this.cluster.label(s.member))
       .join(', '),
   );
 
   ngOnInit(): void {
-    void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), POLL_INTERVAL);
+    // Verse data van Adapter Status (zelfde aggregator) wordt hergebruikt.
+    void this.aggregator.refresh(POLL_INTERVAL / 2);
+    this.timer = setInterval(() => void this.aggregator.refresh(), POLL_INTERVAL);
   }
 
   ngOnDestroy(): void {
-    this.destroyed = true;
     clearInterval(this.timer);
   }
 
-  /** Serieel per member; een timeout bij de één blokkeert de ander niet langer dan MEMBER_TIMEOUT. */
-  async refresh(): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(true);
-    const members = this.cluster.members();
-    for (const member of members) {
-      if (this.destroyed) break;
-      await this.fetch(member);
-    }
-    await this.cluster.restore();
-    this.busy.set(false);
-  }
-
-  private async fetch(member: ClusterMember): Promise<void> {
-    const previous = this.data()[member.id];
-    try {
-      const result = await this.cluster.forMember(member.id, () =>
-        forkJoin({
-          configurations: this.http.get<Array<{ name: string; state?: string }>>(
-            this.api.apiRoot + 'server/configurations',
-            { context: MEMBER_CONTEXT },
-          ),
-          adapters: this.http
-            .get<Record<string, MemberAdapter>>(this.api.apiRoot + 'adapters', {
-              context: MEMBER_CONTEXT,
-            })
-            .pipe(map((all) => Object.values(all ?? {}))),
-        }),
-      );
-      const at = Date.now();
-      this.cluster.mark(member.id, 'ok', at);
-      this.store({
-        member,
-        reach: 'ok',
-        fetchedAt: at,
-        configurations: result.configurations.map(({ name, state }) => ({ name, state })),
-        adapters: result.adapters,
-      });
-    } catch (error) {
-      const reach = (error as { name?: string })?.name === 'TimeoutError' ? 'timeout' : 'error';
-      this.cluster.mark(member.id, reach);
-      // Oude data blijft niet staan als actueel: alleen de tijd van de laatste geslaagde ophaling.
-      this.store({
-        member,
-        reach,
-        fetchedAt: previous?.fetchedAt,
-        configurations: [],
-        adapters: [],
-      });
-    }
-  }
-
-  private store(snapshot: MemberSnapshot): void {
-    this.data.update((all) => ({ ...all, [snapshot.member.id]: snapshot }));
+  refresh(): Promise<void> {
+    return this.aggregator.refresh();
   }
 
   tone(reach: string): 'good' | 'warn' | 'error' | 'neutral' {

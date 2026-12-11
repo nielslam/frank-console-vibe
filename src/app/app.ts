@@ -6,6 +6,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Subscription, filter, map, switchMap } from 'rxjs';
 import {
+  ALL_MEMBERS,
   REACH_TEXT,
   ClusterMember,
   ClusterService,
@@ -17,7 +18,9 @@ import {
 } from './cluster';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
+import { InstancePicker } from './instance-picker';
 import { NAVIGATION, RAIL, menuItemFor, navLabel, navigation, permitted } from './search-index';
+import { Aggregator } from './aggregator';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
@@ -27,11 +30,16 @@ type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'log
 const RETURN = 'frank-console:return';
 /** Afgeleid recht: alleen met clusterleden bestaat het scherm Instances. */
 export const CLUSTER_PERMISSION = 'clusterMembers';
-/** Zonder hashpad opent de console het instantieoverzicht zodra er meer dan één worker is. */
-const LANDING =
-  !window.location.hash || window.location.hash === '#/' || window.location.hash === '#';
 function belongsTo(path: string, destination: string): boolean {
   return path === destination || path.startsWith(destination + '/');
+}
+
+/**
+ * Schermen die in 'All instances' alle members samen tonen. Andere schermen werken per instantie
+ * en vragen dan eerst expliciet welke (geen stille keuze).
+ */
+export function aggregatable(path: string): boolean {
+  return ['/status', '/instances', '/statistics'].includes(path) || isStatistics(path);
 }
 
 function isStatistics(path: string): boolean {
@@ -133,7 +141,16 @@ const ICONS: Record<string, string> = {
 
 @Component({
   selector: 'app-root',
-  imports: [CommandPalette, DtapChip, Icon, NgTemplateOutlet, RouterLink, RouterOutlet, StatusChip],
+  imports: [
+    CommandPalette,
+    DtapChip,
+    Icon,
+    InstancePicker,
+    NgTemplateOutlet,
+    RouterLink,
+    RouterOutlet,
+    StatusChip,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: { '(document:click)': 'onDocumentClick($event)' },
@@ -143,7 +160,7 @@ export class App implements OnInit {
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   protected readonly cluster = inject(ClusterService);
-  private landing = LANDING;
+  private readonly aggregator = inject(Aggregator);
   private readonly documentTitle = inject(Title);
   /** Browsertab: '<pagina> - Frank!Console'. */
   private readonly syncTitle = effect(() => {
@@ -162,8 +179,13 @@ export class App implements OnInit {
     // In een cluster komt de data van het gekozen member; de instantienaam van de console zegt dan niets.
     const member = this.cluster.selected();
     return {
-      stage: server['dtap.stage'],
-      instance: member ? this.cluster.label(member) : server.instance.name,
+      // Over alle instanties is er geen eenduidige stage (server/info komt van één willekeurig member).
+      stage: this.cluster.aggregated() ? '' : (server['dtap.stage'] ?? ''),
+      instance: this.cluster.aggregated()
+        ? 'All instances'
+        : member
+          ? this.cluster.label(member)
+          : server.instance.name,
     };
   });
   readonly navigation = computed(() => navigation(this.links()));
@@ -218,6 +240,18 @@ export class App implements OnInit {
 
   /** Instantie waar de getoonde data vandaan komt (alleen met clusterleden). */
   readonly instance = computed(() => {
+    if (this.cluster.aggregated()) {
+      const members = this.cluster.members();
+      const reach = this.cluster.reach();
+      const down = members.filter((m) => ['timeout', 'error'].includes(reach[m.id]?.reach ?? ''));
+      return {
+        label: 'All instances',
+        host: `${members.length} instances`,
+        address: down.length ? `${down.length} not answering` : 'combined view',
+        version: '',
+        reach: down.length ? 'timeout' : 'ok',
+      };
+    }
     const member = this.cluster.selected();
     if (!member) return null;
     const reach = this.cluster.reach()[member.id]?.reach;
@@ -272,6 +306,24 @@ export class App implements OnInit {
 
   memberHost(member: ClusterMember): string {
     return member.attributes?.name ?? memberHost(member);
+  }
+
+  /** Dit scherm werkt per instantie; in 'All instances' kiest de gebruiker er eerst één. */
+  readonly needsInstance = computed(
+    () =>
+      this.cluster.aggregated() &&
+      !aggregatable(this.currentPath()) &&
+      this.pageTitle() !== 'Page Not Found' &&
+      !['/error', '/login', '/logout'].includes(this.currentPath()),
+  );
+
+  /** Terug naar alle instanties samen; schermen per instantie vragen dan om een keuze. */
+  switchToAll(): void {
+    this.switchOpen.set(false);
+    void this.router.navigate([], {
+      queryParams: { member: ALL_MEMBERS },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** Wisselt alleen het doel: het huidige scherm laadt opnieuw met data van het andere member. */
@@ -347,10 +399,14 @@ export class App implements OnInit {
     // Direct de sleutel zetten: routerLinks herberekenen hun href na deze NavigationEnd.
     const resolved = resolveMember(this.cluster.members(), member);
     if (resolved) memberParam.key = this.cluster.key(resolved);
+    else if (member === ALL_MEMBERS && this.cluster.members().length > 1)
+      memberParam.key = ALL_MEMBERS;
     const sameMember =
       !member ||
       !this.cluster.active() ||
-      resolveMember(this.cluster.members(), member)?.id === this.cluster.selectedId();
+      (member === ALL_MEMBERS
+        ? this.cluster.aggregated()
+        : !this.cluster.aggregated() && resolved?.id === this.cluster.selectedId());
     if (
       this.router.navigated &&
       path === this.currentPath() &&
@@ -397,13 +453,16 @@ export class App implements OnInit {
       });
   }
 
-  /** URL bijwerken met de gekozen instantie; startpagina wordt het overzicht bij >1 worker. */
+  /** URL bijwerken met de gekozen instantie, of `member=all` bij alle instanties samen. */
   private afterSync(): void {
-    const landing = this.landing;
-    this.landing = false;
     if (!this.cluster.active()) return;
-    if (landing && this.cluster.members().length > 1 && this.currentPath() === '/status') {
-      void this.router.navigateByUrl('/instances', { replaceUrl: true });
+    if (this.cluster.aggregated()) {
+      if (this.requestedMember !== ALL_MEMBERS)
+        void this.router.navigate([], {
+          queryParams: { member: ALL_MEMBERS },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
       return;
     }
     const selected = this.cluster.selected();
@@ -446,6 +505,7 @@ export class App implements OnInit {
   }
 
   private clear(state: Connection): void {
+    this.aggregator.reset();
     this.info.set(null);
     this.links.set(new Set());
     this.state.set(state);

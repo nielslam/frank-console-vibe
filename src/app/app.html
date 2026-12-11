@@ -41,10 +41,12 @@
               <span class="context-sub"
                 >Frank!Framework <code>{{ server.framework.version }}</code></span
               >
-              <span class="context-stage"
-                ><span class="visually-hidden">Environment </span
-                ><wf-dtap-chip [stage]="server['dtap.stage']"
-              /></span>
+              @if (environment()?.stage) {
+                <span class="context-stage"
+                  ><span class="visually-hidden">Environment </span
+                  ><wf-dtap-chip [stage]="environment()!.stage"
+                /></span>
+              }
             </div>
           </div>
           <button
@@ -147,6 +149,24 @@
             </button>
             @if (switchOpen()) {
               <ul id="instance-menu" class="instance-menu" aria-label="Instances">
+                @if (cluster.members().length > 1) {
+                  <li>
+                    <button
+                      type="button"
+                      data-testid="switch-all"
+                      [attr.aria-current]="cluster.aggregated() ? 'true' : null"
+                      (click)="switchToAll()"
+                    >
+                      <span class="instance-dot" aria-hidden="true"></span>
+                      <span class="instance-text">
+                        <strong>All instances</strong>
+                        <span class="instance-meta"
+                          >Combined view of {{ cluster.members().length }} instances</span
+                        >
+                      </span>
+                    </button>
+                  </li>
+                }
                 @for (member of cluster.members(); track member.id) {
                   <li>
                     <button
@@ -173,7 +193,9 @@
                 }
                 @if (links().has('clusterMembers')) {
                   <li>
-                    <a routerLink="/instances" (click)="switchOpen.set(false)">All instances…</a>
+                    <a routerLink="/instances" (click)="switchOpen.set(false)"
+                      >Instances overview…</a
+                    >
                   </li>
                 }
               </ul>
@@ -259,7 +281,9 @@
           </section>
         }
         @case ('ready') {
-          @if (allowed()) {
+          @if (allowed() && needsInstance()) {
+            <app-instance-picker [page]="pageTitle()" />
+          } @else if (allowed()) {
             <router-outlet />
           } @else {
             <section class="empty-state" role="alert">

@@ -1,9 +1,4 @@
-import {
-  HttpClient,
-  HttpContext,
-  HttpContextToken,
-  HttpInterceptorFn,
-} from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DefaultUrlSerializer, UrlTree } from '@angular/router';
 import { Observable, catchError, from, map, of, switchMap, tap, timeout } from 'rxjs';
@@ -189,6 +184,9 @@ export function runningSince(adapters: readonly MemberAdapter[]): number | undef
   return times.length ? Math.min(...times) : undefined;
 }
 
+/** `?member=all`: alle instanties samen (standaard bij meer dan één worker). */
+export const ALL_MEMBERS = 'all';
+
 /** Houdt de gekozen sleutel bij voor de URL-serializer (buiten Angular DI bereikbaar). */
 export const memberParam = { key: '' };
 
@@ -214,6 +212,8 @@ export function memberFromUrl(url: string): string | null {
 /** Markeert een call die al via forMember op een bepaald member loopt; de interceptor laat hem met rust. */
 export const MEMBER_CALL = new HttpContextToken<boolean>(() => false);
 const memberCall = () => new HttpContext().set(MEMBER_CALL, true);
+/** Context voor calls die al via forMember lopen (overzicht, aggregatie, acties per rij). */
+export const MEMBER_CONTEXT = memberCall();
 
 /**
  * Bindt gewone schermcalls aan het gekozen member. Het sessiedoel wordt gedeeld door alle tabs;
@@ -244,6 +244,8 @@ export class ClusterService {
   /** Laatste bereikbaarheid per member, bijgewerkt door het overzicht. */
   readonly reach = signal<Record<string, { reach: Reachability; at?: number }>>({});
   readonly active = computed(() => this.members().length > 0);
+  /** Alle instanties samen: geen gekozen member, schermen aggregeren of vragen om een instantie. */
+  readonly aggregated = signal(false);
   readonly selected = computed(() => this.members().find((m) => m.id === this.selectedId()));
   /** Het sessiedoel is onbekend (nieuwe sessie) of gewisseld (overzicht); de volgende sync zet het. */
   private dirty = true;
@@ -287,13 +289,27 @@ export class ClusterService {
           this.departed.update((gone) => gone.filter((g) => !members.some((m) => m.id === g.id)));
           if (!members.length) {
             this.selectedId.set(null);
+            this.aggregated.set(false);
             memberParam.key = '';
             return of(undefined);
           }
           const wanted = resolveMember(members, requested);
-          this.unknownKey.set(requested && !wanted ? requested : this.lost());
+          this.unknownKey.set(
+            requested && requested !== ALL_MEMBERS && !wanted ? requested : this.lost(),
+          );
           this.lost.set(null);
           const current = members.find((m) => m.id === this.selectedId());
+          // Meer dan één worker: zonder (geldige) keuze toont de console alle instanties samen.
+          if (
+            members.length > 1 &&
+            (requested === ALL_MEMBERS || (!wanted && (!current || this.aggregated())))
+          ) {
+            this.aggregated.set(true);
+            this.selectedId.set(null);
+            memberParam.key = ALL_MEMBERS;
+            return of(undefined);
+          }
+          this.aggregated.set(false);
           const target = wanted ?? current ?? members.find((m) => m.selectedMember) ?? members[0];
           this.selectedId.set(target.id);
           memberParam.key = memberKey(target, members);

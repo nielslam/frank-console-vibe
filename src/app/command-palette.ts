@@ -12,7 +12,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
-import { ClusterService, memberHost } from './cluster';
+import { Aggregator } from './aggregator';
+import { ClusterService, POLL_INTERVAL, memberHost } from './cluster';
 import { FrankApi } from './frank-api';
 import { RecentTargets } from './recent-targets';
 import { Icon } from './wearefrank/icon';
@@ -38,6 +39,27 @@ export class CommandPalette {
   private readonly destroy = inject(DestroyRef);
   private readonly recent = inject(RecentTargets);
   private readonly cluster = inject(ClusterService);
+  private readonly aggregator = inject(Aggregator);
+  /** All instances: namen uit de gedeelde aggregator, elke adapter met zijn instantie. */
+  private readonly aggregatedObjects = computed<Pick<SearchSource, 'configurations' | 'adapters'>>(
+    () => ({
+      configurations: this.aggregator.configurations().map(({ name, type }) => ({ name, type })),
+      adapters: this.aggregator.adapters().map((adapter) => ({
+        configuration: adapter.configuration,
+        name: adapter.name,
+        receivers: (adapter.receivers ?? []).map((receiver) => receiver.name),
+        stores: (adapter.receivers ?? []).flatMap((receiver) =>
+          Object.values(receiver.transactionalStores ?? {}).map((store) => ({
+            receiver: receiver.name,
+            state: store.name,
+          })),
+        ),
+        instance: adapter.instance
+          ? { key: adapter.instance.memberKey, label: adapter.instance.memberLabel }
+          : undefined,
+      })),
+    }),
+  );
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private request?: Subscription;
@@ -76,7 +98,7 @@ export class CommandPalette {
       buildIndex({
         permissions: this.api.permissions(),
         environment: this.environment(),
-        ...this.objects(),
+        ...(this.cluster.aggregated() ? this.aggregatedObjects() : this.objects()),
         jobs: this.jobs(),
         recent: this.recent.items(),
         instances: this.cluster.members().map((member) => ({
@@ -196,6 +218,12 @@ export class CommandPalette {
   }
 
   private load(): void {
+    if (this.cluster.aggregated()) {
+      // Geen calls op een willekeurig sessiedoel: jobs zijn per instantie, adapters uit de aggregator.
+      this.jobs.set([]);
+      if (this.api.permissions().has('getAdapters')) void this.aggregator.refresh(POLL_INTERVAL);
+      return;
+    }
     this.loadJobs();
     if (!this.api.permissions().has('getAdapters')) {
       this.objects.set({});
