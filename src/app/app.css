@@ -55,6 +55,26 @@
   border-radius: var(--radius-sm);
   color: var(--color-muted);
 }
+.rail-item {
+  position: relative;
+}
+/* Tooltip met de naam; de link draagt dezelfde naam als aria-label. */
+.rail-item[data-tip]:hover::after,
+.rail-item[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 3;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-black);
+  color: #fff;
+  font: 600 0.75rem/1.2 var(--font-heading);
+  white-space: nowrap;
+  pointer-events: none;
+}
 .rail-item:hover {
   background: var(--color-surface-subtle);
   color: var(--color-ink);
@@ -104,11 +124,38 @@
 .context-stage {
   margin-top: 4px;
 }
+.menu-toggle {
+  display: none;
+}
 .nav-list {
   display: grid;
-  gap: 2px;
+  gap: 14px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--color-border);
+}
+.nav-group ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nav-heading {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  color: var(--color-muted);
+  font: 700 0.6875rem/1.4 var(--font-heading);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nav-group--other summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.nav-group--other summary:hover {
+  color: var(--color-ink);
 }
 .nav-list a {
   display: flex;
@@ -119,6 +166,17 @@
   border-radius: var(--radius-sm);
   color: var(--color-muted);
   font: 600 0.8125rem/1.2 var(--font-heading);
+}
+.nav-list a wf-icon {
+  flex: none;
+}
+.nav-text {
+  display: grid;
+  min-width: 0;
+}
+.nav-legacy {
+  color: var(--color-muted);
+  font: 500 0.6875rem/1.3 var(--font-ui);
 }
 .nav-list a:hover {
   background: var(--color-surface-subtle);
@@ -247,7 +305,7 @@
   .rail {
     flex-direction: row;
     width: auto;
-    height: 56px;
+    height: 60px;
     padding: 8px 16px;
     border-right: 0;
     border-bottom: 1px solid var(--color-border);
@@ -287,15 +345,37 @@
   .context-stage {
     margin: 0;
   }
-  .nav-list {
-    display: flex;
-    gap: 4px;
-    padding-bottom: 0;
-    border-bottom: 0;
-    overflow-x: auto;
+  .brand {
+    display: none;
   }
-  .nav-list a {
-    flex: none;
+  .rail-nav {
+    gap: 4px;
+  }
+  .rail-item {
+    width: 44px;
+    height: 44px;
+  }
+  .rail-item[data-tip]:hover::after,
+  .rail-item[data-tip]:focus-visible::after {
+    left: 50%;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+  }
+  .menu-toggle {
+    display: inline-flex;
+    justify-content: flex-start;
+    min-height: 44px;
+  }
+  .nav-list {
+    display: none;
+    padding-bottom: 0;
+  }
+  .nav-list.open {
+    display: grid;
+  }
+  .nav-list a,
+  .nav-group--other summary {
+    min-height: 44px;
   }
   .topbar {
     flex-wrap: nowrap;

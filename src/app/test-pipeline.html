@@ -21,6 +21,30 @@
   </div>
 }
 
+@if (allowed() && recent().length) {
+  <nav class="recent-targets" aria-label="Recent getest">
+    <h2 class="recent-title">Recent getest</h2>
+    <ul>
+      @for (target of recent(); track target.configuration + '/' + target.adapter) {
+        <li>
+          <a
+            class="chip-link"
+            routerLink="/test-pipeline"
+            [queryParams]="{ configuration: target.configuration, adapter: target.adapter }"
+            [attr.aria-current]="
+              target.configuration === configuration() && target.adapter === adapter()
+                ? 'true'
+                : null
+            "
+            ><strong>{{ target.adapter }}</strong
+            ><span class="muted">{{ target.configuration }}</span></a
+          >
+        </li>
+      }
+    </ul>
+  </nav>
+}
+
 <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
   <fieldset class="form-section">
     <legend>Doel</legend>

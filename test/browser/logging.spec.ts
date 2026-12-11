@@ -167,7 +167,10 @@ test('task: find a log file, read it focused, and return to the adapter (keyboar
 }) => {
   await mockApi(page);
   await page.goto(path + '#/status');
-  await page.getByRole('link', { name: 'Logging' }).click();
+  await page
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: 'Logging' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Logging', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Map' })).toContainText('tomcat');
   const searchbox = page.getByRole('searchbox', { name: 'Zoek bestand of map' });

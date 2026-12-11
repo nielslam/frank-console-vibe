@@ -13,16 +13,19 @@
           <span class="brand-name visually-hidden">Frank!Console</span>
         </a>
         @if (info(); as server) {
-          <nav class="rail-nav" aria-label="Applicatie">
-            <a
-              class="rail-item active"
-              aria-current="true"
-              routerLink="/status"
-              [attr.aria-label]="'Instantie ' + server.instance.name"
-              [attr.title]="'Instantie ' + server.instance.name"
-            >
-              <wf-icon name="grid" />
-            </a>
+          <nav class="rail-nav" aria-label="Snelkoppelingen">
+            @for (item of rail(); track item.path) {
+              <a
+                class="rail-item"
+                [routerLink]="item.path"
+                [class.active]="inSection(item.path)"
+                [attr.aria-current]="inSection(item.path) ? 'page' : null"
+                [attr.aria-label]="navLabel(item)"
+                [attr.data-tip]="navLabel(item)"
+              >
+                <wf-icon [name]="iconFor(item.path)" />
+              </a>
+            }
           </nav>
           <a
             class="rail-item rail-logout"
@@ -49,17 +52,55 @@
               /></span>
             </div>
           </div>
-          <nav class="nav-list" aria-label="Werkruimte">
-            @for (item of navigation(); track item.path) {
-              <a
-                [routerLink]="item.path"
-                [class.active]="inSection(item.path)"
-                [attr.aria-current]="inSection(item.path) ? 'page' : null"
-              >
-                <wf-icon [name]="iconFor(item.path)" [size]="18" />{{ item.title }}
-              </a>
+          <button
+            type="button"
+            class="menu-toggle"
+            aria-controls="main-menu"
+            [attr.aria-expanded]="menuOpen()"
+            (click)="menuOpen.set(!menuOpen())"
+          >
+            <wf-icon [name]="menuOpen() ? 'close' : 'grid'" [size]="18" />Menu
+          </button>
+          <nav id="main-menu" class="nav-list" aria-label="Hoofdmenu" [class.open]="menuOpen()">
+            @for (group of navigation(); track group.id) {
+              @if (group.id === 'overig') {
+                <details class="nav-group nav-group--other" [open]="otherOpen()">
+                  <summary class="nav-heading">{{ group.label }}</summary>
+                  <ng-container
+                    *ngTemplateOutlet="items; context: { $implicit: group.items }"
+                  ></ng-container>
+                </details>
+              } @else {
+                <section class="nav-group" [attr.aria-labelledby]="'nav-' + group.id">
+                  <h2 class="nav-heading" [id]="'nav-' + group.id">{{ group.label }}</h2>
+                  <ng-container
+                    *ngTemplateOutlet="items; context: { $implicit: group.items }"
+                  ></ng-container>
+                </section>
+              }
             }
           </nav>
+          <ng-template #items let-items>
+            <ul>
+              @for (item of items; track item.path) {
+                <li>
+                  <a
+                    [routerLink]="item.path"
+                    [class.active]="inSection(item.path)"
+                    [attr.aria-current]="inSection(item.path) ? 'page' : null"
+                  >
+                    <wf-icon [name]="iconFor(item.path)" [size]="18" />
+                    <span class="nav-text"
+                      >{{ navLabel(item) }}
+                      @if (item.legacyName && item.legacyName !== navLabel(item)) {
+                        <span class="nav-legacy">{{ item.legacyName }}</span>
+                      }
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </ng-template>
         </div>
       } @else if (state() === 'loading') {
         <div class="context-panel" aria-hidden="true">

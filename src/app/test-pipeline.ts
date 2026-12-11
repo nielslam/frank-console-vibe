@@ -14,6 +14,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi, ServerInfo } from './frank-api';
 import { failureText } from './message-store-api';
+import { RecentTargets } from './recent-targets';
 import { AdapterChoice, TestingApi } from './testing-api';
 import {
   FieldErrors,
@@ -54,6 +55,8 @@ export class TestPipeline implements OnInit {
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly recentTargets = inject(RecentTargets);
+  readonly recent = this.recentTargets.items;
 
   readonly adapters = signal<AdapterChoice[]>([]);
   readonly loading = signal(true);
@@ -103,6 +106,9 @@ export class TestPipeline implements OnInit {
   });
 
   ngOnInit(): void {
+    // "Opnieuw testen" vanuit een bericht geeft de inhoud via routerstatus mee, nooit via de URL.
+    const replay: unknown = history.state?.message;
+    if (typeof replay === 'string') this.message.set(replay);
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
       this.configuration.set(params.get('configuration') ?? '');
       this.adapter.set(params.get('adapter') ?? '');
@@ -212,6 +218,8 @@ export class TestPipeline implements OnInit {
     if (!this.allowed()) return;
     const input = this.input();
     const summary = inputSummary(input);
+    // Alleen configuratie en adapter onthouden; bericht en sessiesleutels nooit.
+    this.recentTargets.add(input.configuration, input.adapter);
     this.running.set(true);
     this.run.set(null);
     this.api

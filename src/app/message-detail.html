@@ -17,6 +17,36 @@
     </a>
   </p>
 
+  <nav class="context-strip" aria-label="Context van dit bericht">
+    @if (can('getAdapters')) {
+      <a
+        class="btn btn--ghost"
+        routerLink="/status"
+        [queryParams]="{ configuration: loc.configuration, adapter: loc.adapter }"
+        ><wf-icon name="status" [size]="16" />Adapterstatus</a
+      >
+    }
+    @if (can('getAdapterStatistics')) {
+      <a
+        class="btn btn--ghost"
+        [routerLink]="['/', loc.configuration, 'adapter', loc.adapter, 'statistics']"
+        ><wf-icon name="stats" [size]="16" />Statistieken<span class="visually-hidden">
+          van {{ loc.adapter }}</span
+        ></a
+      >
+    }
+    @if (can('getLogDirectory')) {
+      <a class="btn btn--ghost" routerLink="/logging"
+        ><wf-icon name="logging" [size]="16" />Logging</a
+      >
+    }
+    @if (can('testPipeLine') && message()?.message != null) {
+      <button type="button" class="btn btn--ghost" (click)="retest()">
+        <wf-icon name="testing" [size]="16" />Opnieuw testen
+      </button>
+    }
+  </nav>
+
   <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Soort opslag">
     <wf-status-chip [tone]="description()!.tone">
       {{ description()!.title }} · {{ loc.processState }}

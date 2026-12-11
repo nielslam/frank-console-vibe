@@ -247,10 +247,10 @@ describe('scheduler and monitor navigation', () => {
     expect(destinationFor('/scheduler/new')?.permission).toBe('createSchedule');
   });
 
-  it('finds Scheduler and Monitors under Geavanceerd by their old names', () => {
+  it('finds Scheduler and Monitors as menu pages by their old names', () => {
     const index = buildIndex({ permissions: new Set(['getSchedules', 'getMonitors']) });
     expect(search(index, 'Schedules')[0]).toEqual(
-      expect.objectContaining({ title: 'Scheduler', group: 'Geavanceerd' }),
+      expect.objectContaining({ title: 'Scheduler', group: "Pagina's" }),
     );
     expect(search(index, 'Monitoring')[0].title).toBe('Monitors');
     expect(search(index, 'Add new schedule')).toEqual([]);

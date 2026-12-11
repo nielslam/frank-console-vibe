@@ -173,7 +173,7 @@ describe('routes and search for logging', () => {
     expect(destinationFor('/logging/%2Fx')?.title).toBe('Logging');
   });
 
-  it('finds the runtime screens by their old names, under Geavanceerd and only with the right', () => {
+  it('finds the runtime screens by their old names, as menu pages and only with the right', () => {
     const permissions = new Set([
       'getLogDirectory',
       'getLogDefinitions',
@@ -183,7 +183,7 @@ describe('routes and search for logging', () => {
     const index = buildIndex({ permissions });
     expect(search(index, 'Log Settings')[0]).toMatchObject({
       url: '/logging/settings',
-      group: 'Geavanceerd',
+      group: "Pagina's",
     });
     expect(search(index, 'Environment Variables')[0].url).toBe('/environment-variables');
     expect(search(index, 'Connection Overview')[0].url).toBe('/connections');

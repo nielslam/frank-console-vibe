@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 import { FrankApi } from './frank-api';
+import { RecentTargets } from './recent-targets';
 import { Icon } from './wearefrank/icon';
 import { GROUPS, SearchResult, SearchSource, buildIndex, search } from './search-index';
 
@@ -34,6 +35,7 @@ export class CommandPalette {
   private readonly api = inject(FrankApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly recent = inject(RecentTargets);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private request?: Subscription;
@@ -57,6 +59,9 @@ export class CommandPalette {
           '▤': 'configurations',
           '◴': 'scheduler',
           '◉': 'monitors',
+          '⚗': 'testing',
+          '▥': 'stats',
+          '▣': 'empty',
         } as Record<string, string>
       )[glyph] ?? 'grid'
     );
@@ -71,6 +76,7 @@ export class CommandPalette {
         environment: this.environment(),
         ...this.objects(),
         jobs: this.jobs(),
+        recent: this.recent.items(),
       }),
       this.query(),
     ),

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,6 +6,15 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest, forkJoin, Subscription, timer } from 'rxjs';
 import { FrankApi } from './frank-api';
 import { StorageSource, describeStore, storePath } from './message-store';
+import {
+  BarChart,
+  BarDatum,
+  StackRow,
+  StackedBar,
+  Stat,
+  compact,
+  formatValue,
+} from './wearefrank/chart';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 
@@ -52,16 +61,46 @@ interface Metric {
 }
 interface AdapterStatistics {
   totalMessageProccessingTime?: Metric;
-  receivers?: Array<{ name: string; messagesReceived?: number; messagesRetried?: number }>;
+  receivers?: Array<{
+    name: string;
+    messagesReceived?: number;
+    messagesRejected?: number;
+    messagesRetried?: number;
+  }>;
   durationPerPipe?: Metric[] | Record<string, Metric>;
+  sizePerPipe?: Metric[] | Record<string, Metric>;
+  waitTimePerPipe?: Metric[] | Record<string, Metric>;
+  pipeline?: { processed?: number; inError?: number; inProcess?: number };
   hourly?: Array<{ time: string; count: number }>;
+}
+
+/** Upstream levert per pipe een lijst of (oudere versies) een object; altijd als lijst. */
+export function metrics(
+  value?: Metric[] | Record<string, Metric>,
+): Array<Metric & { name: string }> {
+  if (Array.isArray(value)) return value.map((metric) => ({ ...metric, name: metric.name ?? '' }));
+  return Object.entries(value ?? {}).map(([name, metric]) => ({ ...metric, name }));
+}
+
+/** Staafdata per pipe; alleen pipes met metingen, optioneel traagste eerst. */
+export function pipeBars(list: Array<Metric & { name: string }>, slowestFirst = false): BarDatum[] {
+  const bars = list
+    .filter((metric) => metric.count > 0)
+    .map((metric) => ({
+      label: metric.name,
+      value: metric.avg ?? 0,
+      min: metric.min,
+      max: metric.max,
+      detail: `${metric.count.toLocaleString('nl-NL')} metingen`,
+    }));
+  return slowestFirst ? [...bars].sort((a, b) => b.value - a.value) : bars;
 }
 type Lifecycle = 'start' | 'stop' | 'incthread' | 'decthread';
 type Filter = '' | 'attention' | 'started' | 'stopped';
 
 @Component({
   selector: 'app-adapter-status',
-  imports: [DatePipe, Icon, RouterLink, StatusChip],
+  imports: [BarChart, DatePipe, Icon, NgTemplateOutlet, RouterLink, StackedBar, Stat, StatusChip],
   templateUrl: './adapter-status.html',
   styleUrl: './adapter-status.css',
 })
@@ -132,11 +171,176 @@ export class AdapterStatus implements OnInit {
         adapter.configuration === this.configuration() && adapter.name === this.selected(),
     ),
   );
-  readonly pipeStats = computed(() => {
-    const value = this.statistics()?.durationPerPipe;
-    if (Array.isArray(value)) return value;
-    return Object.entries(value ?? {}).map(([name, metric]) => ({ ...metric, name }));
+  readonly pipeStats = computed(() => metrics(this.statistics()?.durationPerPipe));
+  readonly slowestFirst = signal(false);
+  readonly durationBars = computed(() => pipeBars(this.pipeStats(), this.slowestFirst()));
+  readonly sizeBars = computed(() =>
+    pipeBars(metrics(this.statistics()?.sizePerPipe)).map((bar) => ({
+      ...bar,
+      min: undefined,
+      max: undefined,
+    })),
+  );
+  readonly waitBars = computed(() => pipeBars(metrics(this.statistics()?.waitTimePerPipe)));
+  readonly hourlyBars = computed<BarDatum[]>(() =>
+    (this.statistics()?.hourly ?? []).map((hour) => ({
+      label: `${hour.time} UTC`,
+      short: hour.time.slice(0, 2),
+      value: hour.count,
+    })),
+  );
+  readonly outcome = computed<StackRow[]>(() => {
+    const pipeline = this.statistics()?.pipeline;
+    if (!pipeline) return [];
+    const errors = pipeline.inError ?? 0;
+    return [
+      {
+        label: 'Pipeline',
+        segments: [
+          {
+            key: 'ok',
+            label: 'Zonder fout',
+            value: Math.max(0, (pipeline.processed ?? 0) - errors),
+            tone: 'series',
+          },
+          { key: 'error', label: 'In fout', value: errors, tone: 'error' },
+        ],
+      },
+    ];
   });
+  readonly receiverBars = computed(() =>
+    (this.statistics()?.receivers ?? []).map((receiver) => ({
+      name: receiver.name,
+      bars: [
+        { label: 'Ontvangen', value: receiver.messagesReceived ?? 0 },
+        { label: 'Afgewezen', value: receiver.messagesRejected ?? 0 },
+        { label: 'Opnieuw', value: receiver.messagesRetried ?? 0 },
+      ],
+    })),
+  );
+
+  // Kop van /status: alleen uit de al geladen adapterlijst, geen extra verzoeken.
+  readonly totals = computed(() => {
+    const adapters = this.adapters();
+    const count = (state: string) => adapters.filter((adapter) => adapter.state === state).length;
+    const errorStates = adapters.filter(
+      (a) => a.state === 'error' || a.state === 'exception',
+    ).length;
+    return {
+      adapters: adapters.length,
+      started: count('started'),
+      stopped: adapters.length - count('started') - errorStates,
+      error: errorStates,
+      processed: adapters.reduce((sum, adapter) => sum + (adapter.messagesProcessed ?? 0), 0),
+      inError: adapters.reduce((sum, adapter) => sum + (adapter.messagesInError ?? 0), 0),
+      errorStore: adapters.reduce((sum, adapter) => sum + (adapter.errorStoreMessageCount ?? 0), 0),
+    };
+  });
+  readonly stateRows = computed<StackRow[]>(() => {
+    const adapters = this.adapters();
+    const row = (label: string, list: Adapter[], configuration?: string): StackRow => {
+      const errors = list.filter((a) => a.state === 'error' || a.state === 'exception').length;
+      const started = list.filter((a) => a.state === 'started').length;
+      const query = (state?: string) => ({
+        ...(configuration ? { configuration } : {}),
+        ...(state ? { state } : {}),
+      });
+      return {
+        label,
+        segments: [
+          {
+            key: 'started',
+            label: 'Actief',
+            value: started,
+            tone: 'ok',
+            link: { path: '/status', query: query('started') },
+          },
+          {
+            key: 'stopped',
+            label: 'Gestopt of bezig',
+            value: list.length - started - errors,
+            tone: 'neutral',
+            link: { path: '/status', query: query('stopped') },
+          },
+          {
+            key: 'error',
+            label: 'Fout',
+            value: errors,
+            tone: 'error',
+            link: { path: '/status', query: query('attention') },
+          },
+        ],
+      };
+    };
+    const names = [...new Set(adapters.map((adapter) => adapter.configuration))];
+    if (names.length <= 1) return [row('Alle adapters', adapters)];
+    return names
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) =>
+        row(
+          name,
+          adapters.filter((adapter) => adapter.configuration === name),
+          name,
+        ),
+      );
+  });
+  /** Hoogstens vijf adapters met de meeste foutberichten in opslag, daarna op toestand. */
+  readonly needsAttention = computed(() =>
+    this.adapters()
+      .filter((adapter) => this.attention(adapter))
+      .sort(
+        (a, b) =>
+          (b.errorStoreMessageCount ?? 0) - (a.errorStoreMessageCount ?? 0) ||
+          Number(a.state === 'started') - Number(b.state === 'started') ||
+          (b.messagesInError ?? 0) - (a.messagesInError ?? 0) ||
+          a.name.localeCompare(b.name),
+      )
+      .slice(0, 5),
+  );
+  readonly attentionCount = computed(
+    () => this.adapters().filter((adapter) => this.attention(adapter)).length,
+  );
+  /** De kop staat alleen op het onbewerkte overzicht, niet bij een filter of gekozen adapter. */
+  readonly overview = computed(
+    () => !this.statisticsMode() && !this.configuration() && !this.search() && !this.filter(),
+  );
+  readonly shortcuts = computed(() =>
+    [
+      {
+        path: '/test-pipeline',
+        label: 'Pipeline testen',
+        icon: 'testing',
+        permission: 'testPipeLine',
+      },
+      {
+        path: '/testing/larva',
+        label: 'Larva',
+        icon: 'testing',
+        permission: 'getServiceListeners',
+      },
+      {
+        path: '/testing/ladybug',
+        label: 'Ladybug',
+        icon: 'search',
+        permission: 'getServiceListeners',
+      },
+      { path: '/logging', label: 'Logging', icon: 'logging', permission: 'getLogDirectory' },
+      {
+        path: '/ibisstore-summary',
+        label: 'Berichtopslag',
+        icon: 'empty',
+        permission: 'getIbisStoreSummary',
+      },
+      {
+        path: '/jdbc/execute-query',
+        label: 'JDBC-query',
+        icon: 'code',
+        permission: 'executeJdbcQuery',
+      },
+    ].filter((item) => this.permissions().has(item.permission)),
+  );
+  readonly compact = compact;
+  readonly format = formatValue;
 
   ngOnInit(): void {
     timer(15_000, 15_000)
@@ -187,7 +391,31 @@ export class AdapterStatus implements OnInit {
     this.updateQuery({ state: value || null });
   }
 
+  statisticsLink(adapter: Adapter): string[] {
+    return ['/', adapter.configuration, 'adapter', adapter.name, 'statistics'];
+  }
+
+  canBrowse(): boolean {
+    return this.permissions().has('browseMessages') && this.permissions().has('browseMessage');
+  }
+
+  /** Adapters in fout staan open zonder dat de URL verandert; sluiten onthoudt de keuze. */
+  private readonly autoOpen = signal<ReadonlySet<string>>(new Set());
+
+  isOpen(adapter: Adapter): boolean {
+    if (this.statisticsMode()) return false;
+    return (
+      this.selectedAdapter() === adapter ||
+      this.autoOpen().has(adapter.configuration + '/' + adapter.name)
+    );
+  }
+
   toggleDetails(adapter: Adapter): void {
+    const key = adapter.configuration + '/' + adapter.name;
+    if (this.autoOpen().has(key) && this.selectedAdapter() !== adapter) {
+      this.autoOpen.update((keys) => new Set([...keys].filter((item) => item !== key)));
+      return;
+    }
     const current = this.selectedAdapter();
     const closing =
       current?.configuration === adapter.configuration && current.name === adapter.name;
@@ -292,6 +520,14 @@ export class AdapterStatus implements OnInit {
           this.configurations.set(configurations);
           this.adapters.set(Object.values(adapters));
           this.loadedAt.set(Date.now());
+          if (!this.loaded())
+            this.autoOpen.set(
+              new Set(
+                this.adapters()
+                  .filter((adapter) => adapter.state === 'error' || adapter.state === 'exception')
+                  .map((adapter) => adapter.configuration + '/' + adapter.name),
+              ),
+            );
           this.loaded.set(true);
           this.refreshing.set(false);
           this.error.set('');

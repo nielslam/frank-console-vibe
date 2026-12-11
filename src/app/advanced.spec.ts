@@ -39,12 +39,13 @@ const observer = new Set([
 ]);
 
 describe('advanced tools', () => {
-  it('routes every tool with its legacy hash path and registers it under Geavanceerd', () => {
+  it('routes every tool with its legacy hash path and gives it a menu group', () => {
     const paths = routes.map((route) => '/' + route.path);
     for (const tool of ADVANCED_TOOLS) {
       expect(paths).toContain(tool.path);
       const item = NAVIGATION.find((entry) => entry.path === tool.path)!;
-      expect(item.advanced).toBe(true);
+      expect(['foutopsporing', 'beheer', 'overig']).toContain(item.group);
+      expect(item.primary).not.toBe(false);
       expect(item.permission).toBe(tool.permission);
       expect(item.synonyms).toContain(tool.legacy);
       expect(sectionOf(tool.path)).toBe('advanced');
@@ -52,7 +53,7 @@ describe('advanced tools', () => {
     }
     expect(paths).toContain('/customView/:name');
     const hub = NAVIGATION.find((entry) => entry.path === '/advanced')!;
-    expect(hub.advanced).toBeFalsy();
+    expect(hub.group).toBe('overig');
     expect([...hub.permission].sort()).toEqual(
       HUB_PERMISSIONS.filter((p) => p !== 'getServiceListeners').sort(),
     );
@@ -72,7 +73,7 @@ describe('advanced tools', () => {
     });
     expect(search(tester, 'execute jdbc')[0]).toMatchObject({
       title: 'Query uitvoeren',
-      group: 'Geavanceerd',
+      group: "Pagina's",
       url: '/jdbc/execute-query',
     });
   });
@@ -139,7 +140,10 @@ describe('jdbc', () => {
       readOnlyQuery({ queryType: 'AUTO', query: 'with a as (select 1) select * from a' }),
     ).toBe(false);
     expect(
-      readOnlyQuery({ queryType: 'SELECT', query: 'WITH d AS (DELETE FROM x RETURNING *) SELECT 1' }),
+      readOnlyQuery({
+        queryType: 'SELECT',
+        query: 'WITH d AS (DELETE FROM x RETURNING *) SELECT 1',
+      }),
     ).toBe(false);
     expect(readOnlyQuery({ queryType: 'AUTO', query: 'select 1; delete from x' })).toBe(false);
     expect(readOnlyQuery({ queryType: 'AUTO', query: 'update x set y=1' })).toBe(false);

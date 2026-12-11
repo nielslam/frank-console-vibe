@@ -66,9 +66,14 @@ test('direct URL, context, navigation, browser Back and keyboard skip', async ({
   await expect(page.getByRole('link', { name: 'Ga naar inhoud' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
-  await page.getByRole('link', { name: 'Logging' }).click();
+  await page
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: 'Logging' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Logging' })).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Logging' }),
+  ).toHaveAttribute('aria-current', 'page');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
   await expect(page.getByText('Demo', { exact: true })).toBeVisible();
@@ -256,7 +261,10 @@ test('task: open an adapter in a specific configuration via normal navigation', 
 }) => {
   await currentApi(page, duplicates);
   await page.goto(path + '#/logging');
-  await page.getByRole('link', { name: 'Status' }).click();
+  await page
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: /^Status/ })
+    .click();
   await page.getByLabel('Configuratie', { exact: true }).selectOption('PaymentsDemo');
   await page.getByRole('button', { name: 'Details en waarschuwingen' }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=Echo/);
@@ -269,7 +277,7 @@ test('task: find configurations by the old name via keyboard and via the sidebar
   await currentApi(page);
   await page.goto(path + '#/status');
   await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
-  const trigger = page.getByRole('button', { name: /Zoeken/ });
+  const trigger = page.getByRole('button', { name: /Zoek adapter/ });
   await trigger.focus();
   await page.keyboard.press('Enter');
   await page.keyboard.type('Manage Configurations');
@@ -290,7 +298,10 @@ test('task: find configurations by the old name via keyboard and via the sidebar
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
   await expect(page).toHaveURL(/#\/configurations\/manage$/);
-  await page.getByRole('link', { name: 'Status' }).click();
+  await page
+    .getByRole('navigation', { name: 'Hoofdmenu' })
+    .getByRole('link', { name: /^Status/ })
+    .click();
   await page.getByRole('link', { name: 'Configuraties' }).click();
   await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
 });

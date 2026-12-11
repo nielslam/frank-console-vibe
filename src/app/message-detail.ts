@@ -54,6 +54,17 @@ export class MessageDetail implements OnInit {
   readonly limit = signal(PREVIEW_LIMIT);
   readonly wrap = signal(true);
 
+  /** Inhoud naar Pipeline testen via routerstatus (history.state), nooit in de URL. */
+  retest(): void {
+    const location = this.location();
+    const content = this.message()?.message;
+    if (!location || typeof content !== 'string') return;
+    void this.router.navigate(['/test-pipeline'], {
+      queryParams: { configuration: location.configuration, adapter: location.adapter },
+      state: { message: content },
+    });
+  }
+
   readonly can = (name: string) => this.permissions().has(name);
   readonly description = computed(() => {
     const location = this.location();

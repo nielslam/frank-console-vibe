@@ -34,13 +34,32 @@ npm run test:live
 
 Voor lokale iteratie is er ook `npm run dev` op poort 4200 met de Angular API-proxy. Gebruik `npm start` voor het browser-aanmeldproces van Frank. De lokale Node-server geeft de bestaande Frank-aanmeldchallenge door. De appshell haalt rollen en toegestane links apart uit de Frank API, bewaart alleen een interne terugkeerroute bij sessieverloop en laat authenticatie en de uiteindelijke autorisatie bij Frank. De document- en API-paden blijven gescheiden, zodat de appshell ook onder een deploymentcontext te bundelen is met de relatieve base href.
 
+## Navigatie
+
+Het hoofdmenu is gegroepeerd zoals operators werken: **Overzicht**, **Testen**, **Foutopsporing**,
+**Beheer** en een ingeklapte groep **Overig**. Waar de naam afwijkt, staat de naam uit de oude console eronder
+(bijvoorbeeld *Test a PipeLine*, *Ibisstore Summary*). De rail links bevat snelkoppelingen naar
+Status, Statistieken, Pipeline testen, Ladybug, Logging en Berichtopslag. Op een telefoon klapt
+**Menu** het hoofdmenu uit. Alle bestaande routes en directe links werken als voorheen.
+
 ## Adapterstatus
 
 Open **Status** en kies een configuratie, of gebruik een directe link zoals
 `/iaf/gui/#/status?configuration=PaymentsDemo&adapter=PaymentEcho`.
 **Aandacht nodig** vindt onder meer gestopte receivers, foutberichten en waarschuwingen.
+Bovenaan het ongefilterde overzicht staan vier kengetallen (adapters, berichten verwerkt en in
+fout sinds start, berichten in foutopslag), een gestapelde balk met de toestand per configuratie
+(elk segment filtert de lijst), **Aandacht nodig** met de vijf adapters met de meeste foutberichten
+en snelkoppelingen naar Pipeline testen, Larva, Ladybug, Logging, Berichtopslag en JDBC-query. Alles
+komt uit de al geladen adapterlijst, zonder extra verzoeken. Elke adapterkaart heeft een vaste takenrij: Foutopslag, Statistieken, Testen
+(met configuratie en adapter ingevuld), Logs en Ladybug. Een adapter in fout klapt zijn details vanzelf open.
 Details tonen de actuele receivers en waarschuwingen. **Statistieken** opent de bestaande
-hashroute voor de geselecteerde adapter. Statusgegevens worden als verouderd gemarkeerd
+hashroute voor de geselecteerde adapter. Daar staan kengetallen en grafieken: verwerkt zonder en met fout, ontvangen per uur van de dag sinds start (UTC), duur per pipe met
+min–max (pipelinevolgorde of traagste eerst), grootte en wachttijd per pipe en per receiver
+ontvangen, afgewezen en opnieuw. Bij elke grafiek kun je **Toon als tabel** kiezen.
+**Statistieken** in het menu (`#/statistics`) zet alle adapters naast elkaar. Je kunt sorteren op verwerkt, in fout
+of foutopslag, en er zijn voorinstellingen `?sort=fouten` en `?sort=verwerkt`. De pagina gebruikt alleen
+`GET /adapters?expanded=all`. Statusgegevens worden als verouderd gemarkeerd
 na een mislukte herlaadactie of na twee minuten zonder geslaagde herlaadactie.
 
 De lokale Compose-configuratie laadt de synthetische adapter `PaymentEcho` met receiver
@@ -63,7 +82,10 @@ De Compose-fixture zet `configurations.database.autoLoad=true`; de live test upl
 
 ## Zoeken
 
-Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoeken** in de kopbalk. Het commandopalet vindt
+Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoek adapter, tool of pagina…** in de kopbalk. Per adapter
+zijn er ook taken (*‹adapter› · statistieken / foutopslag / testen*), en wie test ziet bovenaan de groep **Recent**.
+Daarin staan de laatste vijf adapters die via Pipeline testen zijn getest. Alleen configuratie en adapter worden
+per browser bewaard in `localStorage`, nooit het bericht. Het commandopalet vindt
 pagina's, configuraties en adapters, ook onder namen uit de bestaande console zoals
 *Adapter Status*, *Show Configurations*, *Manage Configurations*, *Upload Config*, *Log Files*, *Log Settings*, *Environment Variables*, *Connection Overview*, *Schedules* of *Monitoring*. Resultaten zijn gegroepeerd en tonen
 configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat dezelfde adapternaam

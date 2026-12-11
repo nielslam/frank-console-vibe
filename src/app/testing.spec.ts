@@ -146,7 +146,7 @@ describe('testing navigation and search', () => {
   it('finds the old console names and hides Test a PipeLine without IbisTester', () => {
     expect(search(buildIndex({ permissions: tester }), 'test a pipeline')[0]).toMatchObject({
       url: '/test-pipeline',
-      group: 'Geavanceerd',
+      group: "Pagina's",
     });
     expect(search(buildIndex({ permissions: observer }), 'test a pipeline')).toEqual([]);
     expect(search(buildIndex({ permissions: observer }), 'test a servicelistener')[0].url).toBe(
@@ -155,7 +155,7 @@ describe('testing navigation and search', () => {
     expect(search(buildIndex({ permissions: observer }), 'larva')[0].url).toBe('/testing/larva');
     expect(search(buildIndex({ permissions: observer }), 'testing')[0]).toMatchObject({
       url: '/testing',
-      group: "Pagina's",
+      group: 'Geavanceerd',
     });
     expect(search(buildIndex({ permissions: new Set(['getAdapters']) }), 'ladybug')).toEqual([]);
   });

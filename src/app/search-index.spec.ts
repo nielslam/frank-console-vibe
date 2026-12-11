@@ -1,5 +1,13 @@
 import { routes } from './app.routes';
-import { NAVIGATION, SearchSource, buildIndex, search } from './search-index';
+import {
+  NAVIGATION,
+  NAV_GROUPS,
+  SearchSource,
+  buildIndex,
+  menuItemFor,
+  navigation,
+  search,
+} from './search-index';
 
 const all = new Set(['getAdapters', 'getLogDirectory', 'getAllConfigurations']);
 const source: SearchSource = {
@@ -19,9 +27,11 @@ describe('search index', () => {
     const xml = buildIndex({ ...source, permissions: new Set([...all, 'getConfigurationXML']) });
     expect(search(xml, 'show configuration')[0]).toMatchObject({
       url: '/configurations',
-      group: 'Geavanceerd',
+      group: "Pagina's",
     });
-    expect(search(buildIndex(source), 'manage configurations')[0].url).toBe('/configurations/manage');
+    expect(search(buildIndex(source), 'manage configurations')[0].url).toBe(
+      '/configurations/manage',
+    );
     expect(search(buildIndex(source), 'log files')[0].title).toBe('Logging');
   });
 
@@ -76,6 +86,7 @@ describe('search index', () => {
     expect(search(buildIndex(source), '').map((r) => r.title)).toEqual([
       'Configuraties',
       'Logging',
+      'Statistieken',
       'Status',
     ]);
     const paths = routes.map((route) => '/' + route.path);
@@ -134,5 +145,112 @@ describe('search index', () => {
     const observer = buildIndex({ ...source, configurations });
     expect(search(observer, 'upload config')).toEqual([]);
     expect(search(observer, 'paritydb').some((r) => r.id.startsWith('versions:'))).toBe(false);
+  });
+
+  it('groups the menu in a fixed order and hides empty groups', () => {
+    const everything = new Set(NAVIGATION.flatMap((item) => [item.permission].flat()));
+    const groups = navigation(everything);
+    expect(groups.map((group) => group.label)).toEqual([
+      'Overzicht',
+      'Testen',
+      'Foutopsporing',
+      'Beheer',
+      'Overig',
+    ]);
+    expect(groups[1].items.map((item) => item.title)).toEqual([
+      'Pipeline testen',
+      'ServiceListener testen',
+      'Larva',
+      'Ladybug',
+    ]);
+    expect(groups[2].items.map((item) => item.navLabel ?? item.title)).toEqual([
+      'Logging',
+      'Berichtopslag',
+      'JDBC-query',
+      'Tabellen bekijken',
+      'JMS-queue bekijken',
+      'JMS-bericht versturen',
+    ]);
+    // Toevoegschermen staan niet in het menu, wel in de zoekindex.
+    const menu = groups.flatMap((group) => group.items.map((item) => item.path));
+    for (const path of [
+      '/logging/settings/add',
+      '/scheduler/new',
+      '/monitors/new',
+      '/configurations/upload',
+    ])
+      expect(menu).not.toContain(path);
+    // Elk menu-item hoort bij een bestaande bestemming en staat er één keer in.
+    const listed = NAV_GROUPS.flatMap((group) => group.items);
+    expect(new Set(listed).size).toBe(listed.length);
+    for (const item of NAVIGATION.filter((entry) => entry.primary !== false))
+      expect(listed).toContain(item.path);
+    expect(navigation(new Set(['getLogDirectory'])).map((group) => group.id)).toEqual([
+      'foutopsporing',
+    ]);
+  });
+
+  it('marks exactly one menu item active using the longest match', () => {
+    expect(menuItemFor('/testing/ladybug')).toBe('/testing/ladybug');
+    expect(menuItemFor('/testing')).toBe('/testing');
+    expect(menuItemFor('/logging/settings/add')).toBe('/logging/settings');
+    expect(menuItemFor('/configurations/upload')).toBe('/configurations/manage');
+    expect(menuItemFor('/scheduler/new')).toBe('/scheduler');
+    expect(menuItemFor('/logging/tomcat/x.log')).toBe('/logging');
+    expect(menuItemFor('/onbekend')).toBeUndefined();
+  });
+
+  it('finds Dutch pages by their old English menu names', () => {
+    const everything = new Set(NAVIGATION.flatMap((item) => [item.permission].flat()));
+    const index = buildIndex({ permissions: everything });
+    expect(search(index, 'Test a PipeLine')[0].title).toBe('Pipeline testen');
+    expect(search(index, 'Environment Variables')[0].title).toBe('Omgevingsvariabelen');
+    expect(search(index, 'Browse Queue')[0].title).toBe('JMS-queue bekijken');
+    expect(search(index, 'statistics')[0].url).toBe('/statistics');
+  });
+
+  it('adds per-adapter tasks only with the matching permissions', () => {
+    const adapters = [
+      {
+        configuration: 'PaymentsDemo',
+        name: 'Echo',
+        receivers: ['Inbox'],
+        stores: [{ receiver: 'Inbox', state: 'Error' }],
+      },
+    ];
+    const tester = buildIndex({
+      ...source,
+      adapters,
+      permissions: new Set([
+        ...all,
+        'getAdapterStatistics',
+        'testPipeLine',
+        'browseMessages',
+        'browseMessage',
+      ]),
+    });
+    const tasks = search(tester, 'echo').filter((r) => r.id.startsWith('adapter-'));
+    expect(tasks.map((r) => [r.title, r.url])).toEqual([
+      ['Echo · foutopslag', '/PaymentsDemo/adapters/Echo/receivers/Inbox/stores/Error'],
+      ['Echo · statistieken', '/PaymentsDemo/adapter/Echo/statistics'],
+      ['Echo · testen', '/test-pipeline?configuration=PaymentsDemo&adapter=Echo'],
+    ]);
+    const observer = buildIndex({ ...source, adapters });
+    expect(search(observer, 'echo').filter((r) => r.id.startsWith('adapter-'))).toEqual([]);
+  });
+
+  it('lists recent test targets first, only for testers and without payloads', () => {
+    const recent = [{ configuration: 'PaymentsDemo', adapter: 'Echo' }];
+    const tester = buildIndex({
+      ...source,
+      recent,
+      permissions: new Set([...all, 'testPipeLine']),
+    });
+    expect(search(tester, '')[0]).toMatchObject({
+      group: 'Recent',
+      title: 'Pipeline testen · Echo',
+      url: '/test-pipeline?configuration=PaymentsDemo&adapter=Echo',
+    });
+    expect(buildIndex({ ...source, recent }).some((entry) => entry.group === 'Recent')).toBe(false);
   });
 });

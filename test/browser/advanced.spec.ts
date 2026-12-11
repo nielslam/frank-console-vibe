@@ -238,7 +238,7 @@ test.describe('advanced section', () => {
     );
     await expect(
       page
-        .getByRole('navigation', { name: 'Werkruimte' })
+        .getByRole('navigation', { name: 'Hoofdmenu' })
         .getByRole('link', { name: 'Geavanceerd' }),
     ).toHaveAttribute('aria-current', 'page');
   });
@@ -359,7 +359,7 @@ test.describe('advanced section', () => {
       destination: 'Q.IN',
       type: 'QUEUE',
     });
-    await page.getByRole('link', { name: 'Bericht versturen' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Bericht versturen' }).click();
     await expect(page).toHaveURL(/#\/jms\/send-message\?.*destination=Q.IN/);
     await page.getByLabel('Tekst').fill('<order/>');
     await page.getByRole('button', { name: 'Versturen…' }).click();

@@ -40,7 +40,15 @@ export const routes: Routes = [
     component: AdapterStatus,
     data: { title: 'Status' },
   },
-  { path: ':configuration/adapter/:name/statistics', component: AdapterStatus },
+  {
+    path: 'statistics',
+    loadComponent: () => import('./statistics-overview').then((m) => m.StatisticsOverview),
+    data: { title: 'Statistieken' },
+  },
+  {
+    path: ':configuration/adapter/:name/statistics',
+    component: AdapterStatus,
+  },
   // Berichtopslag met de hashpaden van de bestaande console (Message Log, Message Store, Error Store).
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName',

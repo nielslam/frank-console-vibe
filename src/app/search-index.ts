@@ -11,8 +11,110 @@ export interface Destination {
   permission: string | readonly string[];
   /** Namen uit de bestaande console en andere zoektermen. */
   synonyms: string[];
-  /** Specialistische schermen verschijnen onder Geavanceerd, niet in de zijbalk. */
-  advanced?: boolean;
+  /** Menugroep in de zijbalk; zie NAV_GROUPS en docs/werkwijze-zoekbaarheid.md. */
+  group: NavGroupId;
+  /** `false`: niet in het menu, wel via zoeken en een knop op het ouderscherm. Standaard `true`. */
+  primary?: boolean;
+  /** Naam in de oude console wanneer die afwijkt; ondertitel in het menu en zoekterm. */
+  legacyName?: string;
+  /** Kortere menunaam wanneer die afwijkt van de paginatitel. */
+  navLabel?: string;
+  /** Menu-item dat actief is op dit niet-primaire scherm. */
+  parent?: string;
+}
+
+export type NavGroupId = 'overzicht' | 'testen' | 'foutopsporing' | 'beheer' | 'overig';
+
+/** Vaste volgorde van groepen en items in de zijbalk. */
+export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; items: string[] }> = [
+  {
+    id: 'overzicht',
+    label: 'Overzicht',
+    items: ['/status', '/statistics', '/configurations/manage', '/configurations'],
+  },
+  {
+    id: 'testen',
+    label: 'Testen',
+    items: ['/test-pipeline', '/test-service-listener', '/testing/larva', '/testing/ladybug'],
+  },
+  {
+    id: 'foutopsporing',
+    label: 'Foutopsporing',
+    items: [
+      '/logging',
+      '/ibisstore-summary',
+      '/jdbc/execute-query',
+      '/jdbc/browse-tables',
+      '/jms/browse-queue',
+      '/jms/send-message',
+    ],
+  },
+  {
+    id: 'beheer',
+    label: 'Beheer',
+    items: [
+      '/scheduler',
+      '/monitors',
+      '/environment-variables',
+      '/connections',
+      '/webservices',
+      '/security-items',
+      '/logging/settings',
+    ],
+  },
+  {
+    id: 'overig',
+    label: 'Overig',
+    items: [
+      '/liquibase',
+      '/inlinestores/overview',
+      '/websocket-test',
+      '/iaf-update',
+      '/testing/ladybug-legacy',
+      '/advanced',
+      '/testing',
+    ],
+  },
+];
+
+export interface NavGroup {
+  id: NavGroupId;
+  label: string;
+  items: Destination[];
+}
+
+/** Snelkoppelingen in de rail en op de statuspagina: de taken waarvoor de console het vaakst open gaat. */
+export const RAIL = [
+  '/status',
+  '/statistics',
+  '/test-pipeline',
+  '/testing/ladybug',
+  '/logging',
+  '/ibisstore-summary',
+];
+
+export function navLabel(item: Destination): string {
+  return item.navLabel ?? item.title;
+}
+
+/** Gegroepeerd menu voor deze rechten; lege groepen vallen weg. */
+export function navigation(permissions: ReadonlySet<string>): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: group.items
+      .map((path) => NAVIGATION.find((item) => item.path === path)!)
+      .filter((item) => item && item.primary !== false && permitted(item, permissions)),
+  })).filter((group) => group.items.length);
+}
+
+/** Langste overeenkomst onder de menu-items; niet-primaire schermen lichten hun ouder op. */
+export function menuItemFor(path: string): string | undefined {
+  const match = NAVIGATION.filter(
+    (item) => path === item.path || path.startsWith(item.path + '/'),
+  ).sort((a, b) => b.path.length - a.path.length)[0];
+  if (!match) return undefined;
+  return match.primary === false ? match.parent : match.path;
 }
 
 // Alleen gerouteerde schermen. Een scherm zonder route hoort hier pas bij zodra
@@ -25,9 +127,20 @@ export function permitted(item: Pick<Destination, 'permission'>, permissions: Re
 
 export const NAVIGATION: Destination[] = [
   {
+    path: '/statistics',
+    title: 'Statistieken',
+    icon: '▥',
+    group: 'overzicht',
+    legacyName: 'Statistics',
+    permission: 'getAdapters',
+    synonyms: ['Statistics', 'Adapterstatistieken', 'Berichten verwerkt', 'Fouten', 'Grafieken'],
+  },
+  {
     path: '/status',
     title: 'Status',
     icon: '◷',
+    group: 'overzicht',
+    legacyName: 'Adapter Status',
     permission: 'getAdapters',
     synonyms: ['Adapter Status', 'Adapterstatus', 'Adapters', 'Dashboard', 'Receivers'],
   },
@@ -35,6 +148,7 @@ export const NAVIGATION: Destination[] = [
     path: '/logging',
     title: 'Logging',
     icon: '≋',
+    group: 'foutopsporing',
     permission: 'getLogDirectory',
     synonyms: ['Log Files', 'Logbestanden', 'Logs', 'Show Directory', 'Logmap', 'File Viewer'],
   },
@@ -42,9 +156,10 @@ export const NAVIGATION: Destination[] = [
     path: '/logging/settings',
     title: 'Loginstellingen',
     icon: '≋',
+    group: 'beheer',
+    legacyName: 'Log Settings',
     // De bestaande console opent dit scherm met getLogConfiguration óf getLogDefinitions.
     permission: ['getLogConfiguration', 'getLogDefinitions'],
-    advanced: true,
     synonyms: [
       'Log Settings',
       'Logging settings',
@@ -61,16 +176,19 @@ export const NAVIGATION: Destination[] = [
     path: '/logging/settings/add',
     title: 'Logger toevoegen',
     icon: '≋',
+    group: 'beheer',
+    primary: false,
+    parent: '/logging/settings',
     permission: 'createLogDefinition',
-    advanced: true,
     synonyms: ['Add Logger', 'Add Logging', 'Logdefinitie toevoegen'],
   },
   {
     path: '/environment-variables',
     title: 'Omgevingsvariabelen',
     icon: '⚙',
+    group: 'beheer',
+    legacyName: 'Environment Variables',
     permission: 'getEnvironmentVariables',
-    advanced: true,
     synonyms: [
       'Environment Variables',
       'Application Constants',
@@ -83,14 +201,17 @@ export const NAVIGATION: Destination[] = [
     path: '/connections',
     title: 'Verbindingen',
     icon: '⇄',
+    group: 'beheer',
+    legacyName: 'Connection Overview',
     permission: 'getConnections',
-    advanced: true,
     synonyms: ['Connection Overview', 'Connections', 'Verbindingsoverzicht', 'Overview'],
   },
   {
     path: '/configurations/manage',
     title: 'Configuraties',
     icon: '▤',
+    group: 'overzicht',
+    legacyName: 'Manage Configurations',
     permission: 'getAllConfigurations',
     synonyms: [
       'Configurations',
@@ -108,9 +229,11 @@ export const NAVIGATION: Destination[] = [
     path: '/configurations',
     title: 'Configuratie-XML',
     icon: '▤',
+    group: 'overzicht',
+    legacyName: 'Show Configuration',
     permission: 'getConfigurationXML',
-    advanced: true,
     synonyms: [
+      'Configurations',
       'Show Configurations',
       'Show configuration',
       'Configuratiebron',
@@ -122,16 +245,18 @@ export const NAVIGATION: Destination[] = [
     path: '/configurations/upload',
     title: 'Configuratie uploaden',
     icon: '▤',
+    group: 'overzicht',
+    primary: false,
+    parent: '/configurations/manage',
     permission: 'uploadConfiguration',
-    advanced: true,
     synonyms: ['Upload Config', 'Upload Configuration', 'Uploaden', 'Nieuwe versie'],
   },
   {
     path: '/scheduler',
     title: 'Scheduler',
     icon: '◴',
+    group: 'beheer',
     permission: 'getSchedules',
-    advanced: true,
     synonyms: [
       'Schedules',
       'Jobs',
@@ -148,30 +273,37 @@ export const NAVIGATION: Destination[] = [
     path: '/scheduler/new',
     title: 'Job toevoegen',
     icon: '◴',
+    group: 'beheer',
+    primary: false,
+    parent: '/scheduler',
     permission: 'createSchedule',
-    advanced: true,
     synonyms: ['Add new schedule', 'New schedule', 'Schedule toevoegen', 'Databasejob'],
   },
   {
     path: '/monitors',
     title: 'Monitors',
     icon: '◉',
+    group: 'beheer',
     permission: 'getMonitors',
-    advanced: true,
     synonyms: ['Monitoring', 'Alarmen', 'Alarm', 'Triggers', 'Raise', 'Clear', 'Export XML'],
   },
   {
     path: '/monitors/new',
     title: 'Monitor toevoegen',
     icon: '◉',
+    group: 'beheer',
+    primary: false,
+    parent: '/monitors',
     permission: 'addMonitor',
-    advanced: true,
     synonyms: ['Add monitor', 'New monitor', 'Nieuwe monitor'],
   },
   {
     path: '/testing',
     title: 'Testen',
     icon: '⚗',
+    group: 'overig',
+    legacyName: 'Testing',
+    navLabel: 'Testen-overzicht',
     // Iedere consolerol mag de servicelijst lezen; Pipeline testen vraagt IbisTester.
     permission: ['getServiceListeners', 'testPipeLine'],
     synonyms: ['Testing', 'Testtools', 'Test tools', 'Testomgeving'],
@@ -180,8 +312,9 @@ export const NAVIGATION: Destination[] = [
     path: '/test-pipeline',
     title: 'Pipeline testen',
     icon: '⚗',
+    group: 'testen',
+    legacyName: 'Test a PipeLine',
     permission: 'testPipeLine',
-    advanced: true,
     synonyms: [
       'Test a PipeLine',
       'Test Pipeline',
@@ -194,8 +327,9 @@ export const NAVIGATION: Destination[] = [
     path: '/test-service-listener',
     title: 'ServiceListener testen',
     icon: '⚗',
+    group: 'testen',
+    legacyName: 'Test Service Listener',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: [
       'Test a ServiceListener',
       'Test ServiceListener',
@@ -208,24 +342,24 @@ export const NAVIGATION: Destination[] = [
     path: '/testing/larva',
     title: 'Larva',
     icon: '⚗',
+    group: 'testen',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: ['Larva Test Tool', 'Scenarios', "Scenario's", 'Testscenario'],
   },
   {
     path: '/testing/ladybug',
     title: 'Ladybug',
     icon: '⚗',
+    group: 'testen',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: ['Ladybug Test Tool', 'Test Tool', 'Debugger', 'Rapporten', 'Reports'],
   },
   {
     path: '/testing/ladybug-legacy',
     title: 'Ladybug (legacy)',
     icon: '⚗',
+    group: 'overig',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: ['Ladybug legacy', 'Echo2', 'Oude Ladybug', 'testtool'],
   },
   // Geavanceerd (#12): vaste plek voor specialistische beheertools, gegroepeerd op taak.
@@ -233,6 +367,7 @@ export const NAVIGATION: Destination[] = [
     path: '/advanced',
     title: 'Geavanceerd',
     icon: '⚙',
+    group: 'overig',
     // Eén leesrecht volstaat; elk scherm toetst daarna zijn eigen upstream-recht.
     permission: [
       'executeJdbcQuery',
@@ -264,32 +399,37 @@ export const NAVIGATION: Destination[] = [
     path: '/jdbc/execute-query',
     title: 'Query uitvoeren',
     icon: '⛁',
+    group: 'foutopsporing',
+    legacyName: 'Execute Query',
+    navLabel: 'JDBC-query',
     permission: 'executeJdbcQuery',
-    advanced: true,
     synonyms: ['Execute JDBC Query', 'JDBC', 'SQL', 'Database query', 'Query'],
   },
   {
     path: '/jdbc/browse-tables',
     title: 'Tabellen bekijken',
     icon: '⛁',
+    group: 'foutopsporing',
+    legacyName: 'Browse Tables',
     permission: 'browseJdbcTable',
-    advanced: true,
     synonyms: ['Browse JDBC Tables', 'JDBC', 'Database', 'Tabel', 'Browse Tables'],
   },
   {
     path: '/ibisstore-summary',
     title: 'Ibisstore-overzicht',
     icon: '⛁',
+    group: 'foutopsporing',
+    legacyName: 'Ibisstore Summary',
+    navLabel: 'Berichtopslag',
     permission: 'getIbisStoreSummary',
-    advanced: true,
     synonyms: ['Ibisstore Summary', 'IBISSTORE', 'Ibisstore', 'JDBC', 'Slots'],
   },
   {
     path: '/liquibase',
     title: 'Liquibase',
     icon: '⛁',
+    group: 'overig',
     permission: 'generateSQL',
-    advanced: true,
     synonyms: [
       'Liquibase Script',
       'Changelog',
@@ -302,40 +442,42 @@ export const NAVIGATION: Destination[] = [
     path: '/jms/browse-queue',
     title: 'JMS-queue bekijken',
     icon: '⇆',
+    group: 'foutopsporing',
+    legacyName: 'Browse Queue',
     permission: 'browseQueue',
-    advanced: true,
     synonyms: ['Browse JMS Queue', 'JMS', 'Queue', 'Topic', 'Wachtrij bekijken'],
   },
   {
     path: '/jms/send-message',
     title: 'JMS-bericht versturen',
     icon: '⇆',
+    group: 'foutopsporing',
+    legacyName: 'Send Message',
     permission: 'putJmsMessage',
-    advanced: true,
     synonyms: ['Send JMS Message', 'JMS', 'Queue', 'Bericht op queue zetten'],
   },
   {
     path: '/inlinestores/overview',
     title: 'Inline stores',
     icon: '⇆',
+    group: 'overig',
     permission: 'getMessageBrowsers',
-    advanced: true,
     synonyms: ['InlineStore Overview', 'InlineStore', 'Inline store', 'Message browsers'],
   },
   {
     path: '/webservices',
     title: 'Webservices',
     icon: '⇄',
+    group: 'beheer',
     permission: 'getWebServices',
-    advanced: true,
     synonyms: ['Webservices', 'WSDL', 'OpenAPI', 'API listeners', 'REST', 'Servicecontracten'],
   },
   {
     path: '/security-items',
     title: 'Security Items',
     icon: '⚿',
+    group: 'beheer',
     permission: 'getSecurityItems',
-    advanced: true,
     synonyms: ['Security Items', 'Beveiliging', 'Certificaten', 'Rollen', 'Roles', 'TLS'],
   },
   // Geen upstream-routeguard; getServiceListeners staat voor "iedere consolerol".
@@ -343,16 +485,16 @@ export const NAVIGATION: Destination[] = [
     path: '/websocket-test',
     title: 'WebSocket-test',
     icon: '⚙',
+    group: 'overig',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: ['Websocket Test', 'WebSocket', 'STOMP', 'Live updates', 'Verbindingsdiagnose'],
   },
   {
     path: '/iaf-update',
     title: 'Versie-informatie',
     icon: '⚙',
+    group: 'overig',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: ['FF! update', 'IAF update', 'Update', 'Versie', 'Release', 'Frank!Framework versie'],
   },
 ];
@@ -370,12 +512,14 @@ export interface SearchSource {
     /** Alleen receivernaam en opslagstatus; nooit tellingen, berichten of payloads. */
     stores?: ReadonlyArray<{ receiver: string; state: string }>;
   }>;
+  /** Recent geteste adapters (Pipeline testen); alleen configuratie en adapternaam. */
+  recent?: ReadonlyArray<{ configuration: string; adapter: string }>;
   /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
   jobs?: ReadonlyArray<{ group: string; name: string }>;
 }
 
 export type SearchGroup =
-  "Pagina's" | 'Configuraties' | 'Adapters' | 'Berichtopslag' | 'Geavanceerd';
+  'Recent' | "Pagina's" | 'Configuraties' | 'Adapters' | 'Berichtopslag' | 'Geavanceerd';
 
 export interface SearchEntry {
   id: string;
@@ -394,6 +538,7 @@ export interface SearchResult extends SearchEntry {
 }
 
 export const GROUPS: SearchGroup[] = [
+  'Recent',
   "Pagina's",
   'Configuraties',
   'Adapters',
@@ -427,13 +572,33 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
     permitted(item, source.permissions),
   ).map((item) => ({
     id: 'page:' + item.path,
-    group: item.advanced ? 'Geavanceerd' : "Pagina's",
+    group: item.group === 'overig' || item.primary === false ? 'Geavanceerd' : "Pagina's",
     title: item.title,
     context: environment,
     url: item.path,
     icon: item.icon,
-    terms: [item.title, ...item.synonyms],
+    terms: [
+      item.title,
+      ...(item.navLabel ? [item.navLabel] : []),
+      ...(item.legacyName ? [item.legacyName] : []),
+      ...item.synonyms,
+    ],
   }));
+  if (allowed('testPipeLine'))
+    for (const target of source.recent ?? []) {
+      entries.push({
+        id: `recent:${target.configuration}/${target.adapter}`,
+        group: 'Recent',
+        title: `Pipeline testen · ${target.adapter}`,
+        context: [target.configuration, environment].filter(Boolean).join(' · '),
+        url: link('/test-pipeline', {
+          configuration: target.configuration,
+          adapter: target.adapter,
+        }),
+        icon: '⚗',
+        terms: [`Pipeline testen · ${target.adapter}`, target.adapter, 'Recent', 'Opnieuw testen'],
+      });
+    }
   // Versiebeheer bestaat alleen voor databaseconfiguraties en volgt het eigen leesrecht.
   if (allowed('getConfigurationDetailsByName'))
     for (const configuration of source.configurations ?? []) {
@@ -489,6 +654,50 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       icon: '◷',
       terms: [adapter.name, ...(adapter.receivers ?? [])],
     });
+    // Taken per adapter: in één stap naar statistieken, foutopslag of testen.
+    const tasks: Array<[string, string, string, string[]]> = [];
+    if (allowed('getAdapterStatistics'))
+      tasks.push([
+        'statistieken',
+        `/${encodeURIComponent(adapter.configuration)}/adapter/${encodeURIComponent(adapter.name)}/statistics`,
+        '▥',
+        ['Statistics'],
+      ]);
+    const errorStore = adapter.stores?.find((store) => store.state === 'Error');
+    if (errorStore && allowed('browseMessages') && allowed('browseMessage'))
+      tasks.push([
+        'foutopslag',
+        storePath({
+          configuration: adapter.configuration,
+          adapter: adapter.name,
+          source: 'receivers',
+          sourceName: errorStore.receiver,
+          processState: 'Error',
+        }),
+        '▣',
+        ['Error Store'],
+      ]);
+    if (allowed('testPipeLine'))
+      tasks.push([
+        'testen',
+        link('/test-pipeline', { configuration: adapter.configuration, adapter: adapter.name }),
+        '⚗',
+        ['Test a PipeLine'],
+      ]);
+    for (const [task, url, icon, legacy] of tasks)
+      entries.push({
+        id: `adapter-${task}:${adapter.configuration}/${adapter.name}`,
+        group: 'Adapters',
+        title: `${adapter.name} · ${task}`,
+        context: [adapter.configuration, environment].filter(Boolean).join(' · '),
+        url,
+        icon,
+        terms: [
+          `${adapter.name} · ${task}`,
+          `${adapter.name} ${task}`,
+          ...legacy.map((l) => `${adapter.name} ${l}`),
+        ],
+      });
   }
   // Opslag volgt de routeketen van de bestaande console: browseMessages + browseMessage.
   if (!allowed('browseMessages') || !allowed('browseMessage')) return entries;
@@ -526,7 +735,7 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
   const ranked: Array<{ result: SearchResult; score: number }> = [];
   for (const entry of index) {
     if (!needle) {
-      if (entry.group === "Pagina's" || entry.group === 'Geavanceerd')
+      if (entry.group === 'Recent' || entry.group === "Pagina's" || entry.group === 'Geavanceerd')
         ranked.push({ result: entry, score: 0 });
       continue;
     }

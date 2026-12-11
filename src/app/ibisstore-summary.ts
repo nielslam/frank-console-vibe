@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -7,6 +7,7 @@ import { STORE_TYPES, SummaryRow, SummarySlot, summaryLink } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
+import { BarChart, BarDatum } from './wearefrank/chart';
 import { Icon } from './wearefrank/icon';
 
 /**
@@ -16,7 +17,7 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-ibisstore-summary',
-  imports: [Icon, RouterLink],
+  imports: [BarChart, Icon, RouterLink],
   template: `
     <header class="page-header">
       <div>
@@ -62,6 +63,20 @@ import { Icon } from './wearefrank/icon';
       <section class="card result-card" aria-labelledby="summary-title">
         <div class="result-card__head">
           <h2 id="summary-title" tabindex="-1">Samenvatting · {{ shownFor() }}</h2>
+        </div>
+        <div class="summary-chart">
+          <wf-bar-chart
+            caption="Berichten per slot"
+            [note]="
+              slotBars().length > 12
+                ? 'De 12 grootste slots; de tabel hieronder toont alles.'
+                : 'Per type en slot'
+            "
+            labelHeader="Slot"
+            valueHeader="Berichten"
+            [data]="slotBars().slice(0, 12)"
+            empty="Geen berichten in de IBISSTORE."
+          />
         </div>
         <div class="table-scroll">
           <table class="table">
@@ -139,6 +154,18 @@ export class IbisstoreSummary implements OnInit {
   private readonly destroy = inject(DestroyRef);
 
   readonly types = STORE_TYPES;
+  /** Grootste slots eerst; label met type en adapter, zodat de staaf zonder tabel leesbaar is. */
+  readonly slotBars = computed<BarDatum[]>(() =>
+    (this.rows() ?? [])
+      .flatMap((row) =>
+        (row.slots ?? []).map((slot) => ({
+          label: `${row.type} · ${slot.adapter ?? slot.id}`,
+          value: slot.msgcount,
+          detail: `${this.types[row.type] ?? row.name} · slot ${slot.id}`,
+        })),
+      )
+      .sort((a, b) => b.value - a.value),
+  );
   readonly datasources = signal<string[]>([]);
   readonly datasource = signal(this.route.snapshot.queryParamMap.get('datasource') ?? '');
   readonly shownFor = signal('');

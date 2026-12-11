@@ -107,7 +107,9 @@ test.describe('testing section', () => {
       'Uitgeschakeld op deze instantie',
     );
     await expect(
-      page.getByRole('navigation', { name: 'Werkruimte' }).getByRole('link', { name: 'Testen' }),
+      page
+        .getByRole('navigation', { name: 'Hoofdmenu' })
+        .getByRole('link', { name: 'Testen-overzicht' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
@@ -278,11 +280,11 @@ test.describe('search and navigation', () => {
     await page.keyboard.type('Test a PipeLine');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Pipeline testen', level: 1 })).toBeVisible();
+    // Testen is een vaste menugroep: Ladybug is vanaf elk scherm één klik.
     await page
-      .getByRole('navigation', { name: 'Werkruimte' })
-      .getByRole('link', { name: 'Testen' })
+      .getByRole('navigation', { name: 'Hoofdmenu' })
+      .getByRole('link', { name: 'Ladybug', exact: true })
       .click();
-    await page.getByRole('link', { name: 'Ladybug', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Ladybug', level: 1 })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Broodkruimelpad' })).toContainText(
       'Ladybug',

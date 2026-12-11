@@ -31,7 +31,10 @@ test.describe('signed-in Observer', () => {
     expect(security.securityRoles.filter((role: { allowed: boolean }) => role.allowed)).toEqual([
       { name: 'IbisObserver', allowed: true },
     ]);
-    await page.getByRole('link', { name: 'Logging' }).click();
+    await page
+      .getByRole('navigation', { name: 'Hoofdmenu' })
+      .getByRole('link', { name: 'Logging' })
+      .click();
     await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
     const logout = page.waitForResponse((response) => response.url().endsWith('/iaf/api/logout'));
     await page.getByRole('link', { name: 'Afmelden' }).click();
@@ -105,10 +108,10 @@ test.describe('synthetic adapter lifecycle', () => {
     await change('stop');
     await expect.poll(state).toBe('stopped');
 
-    await page.getByRole('link', { name: 'Statistieken' }).click();
+    await page.getByRole('link', { name: 'Statistieken van PaymentEcho' }).click();
     await expect(page).toHaveURL(/#\/PaymentsDemo\/adapter\/PaymentEcho\/statistics/);
-    await expect(page.getByRole('heading', { name: 'Verwerkingsstatistieken' })).toBeVisible();
-    await expect(page.getByText('Er zijn nog geen verwerkingsmetingen.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verwerkingsstatistieken' })).toBeAttached();
+    await expect(page.getByText('Nog geen berichten verwerkt.').first()).toBeVisible();
     await page.getByRole('link', { name: 'Terug naar adapterstatus' }).click();
     await expect(page.getByText('PaymentReceiver', { exact: true })).toBeVisible();
   });
@@ -127,7 +130,7 @@ test.describe('synthetic adapter as Observer', () => {
         name: /Adapter starten|Adapter stoppen|Receiver starten|Receiver stoppen/,
       }),
     ).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Statistieken' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Statistieken van PaymentEcho' })).toBeVisible();
   });
 });
 
@@ -1003,5 +1006,26 @@ test.describe('advanced tools (#12)', () => {
       );
       await expect(page.getByRole('alert')).toBeVisible();
     });
+  });
+});
+
+test.describe('statistics and charts against the real 10.3.0 data', () => {
+  test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+  test('status header, adapter charts and the cross-adapter overview', async ({ page }) => {
+    await page.goto(path + '#/status');
+    const summary = page.getByRole('region', { name: 'Samenvatting' });
+    await expect(summary.getByText('Berichten verwerkt')).toBeVisible();
+    await expect(summary.getByRole('figure', { name: /Toestand van adapters/ })).toBeVisible();
+    await page.goto(path + '#/MessagesDemo/adapter/InvoiceProcessor/statistics');
+    const hourly = page.getByRole('figure', { name: /Ontvangen per uur van de dag/ });
+    await expect(hourly).toContainText('sinds start (UTC)');
+    await hourly.getByRole('button', { name: 'Toon als tabel' }).click();
+    await expect(hourly.getByRole('row')).toHaveCount(25);
+    await expect(page.getByRole('figure', { name: /Duur per pipe/ })).toContainText(
+      'RejectInvoice',
+    );
+    await page.goto(path + '#/statistics?sort=fouten');
+    await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText('InvoiceProcessor');
   });
 });

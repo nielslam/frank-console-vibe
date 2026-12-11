@@ -387,6 +387,7 @@ test('task: open configuration upload via keyboard search and via the overview, 
   await page.setViewportSize({ width: 390, height: 800 });
   await mockApi(page);
   await page.goto(path + '#/status');
+  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('Upload Config');
   const option = page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option').first();

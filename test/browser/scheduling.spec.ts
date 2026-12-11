@@ -583,7 +583,7 @@ test.describe('search and navigation', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Monitors', level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/configuration=MessagesDemo/);
-    await page.getByRole('link', { name: 'Scheduler', exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Scheduler', exact: true }).click();
     await page
       .getByRole('navigation', { name: 'Verwant' })
       .getByRole('link', { name: 'Monitors' })

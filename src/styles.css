@@ -37,6 +37,16 @@
   --color-dtap-acc: #6d28d9;
   --color-dtap-acc-tint: #ede9fe;
   /* Vorm */
+  /* Grafieken (dataviz): elke merkkleur ≥3:1 op wit, gevalideerd met validate_palette.js */
+  --chart-1: #4338ca;
+  --chart-1-strong: #312e81;
+  --chart-ok: #15803d;
+  --chart-neutral: #6b7280;
+  --chart-warn: #c2410c;
+  --chart-error: #b91c1c;
+  --chart-grid: #eceef1;
+  --chart-axis: #8a919b;
+
   --radius-sm: 5px;
   --radius: 6px;
   --radius-lg: 8px;

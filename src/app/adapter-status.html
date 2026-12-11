@@ -52,6 +52,150 @@
   </p>
 }
 
+<ng-template #tasks let-adapter>
+  <div class="tasks" role="group" [attr.aria-label]="'Taken voor ' + adapter.name">
+    @if (adapter.errorStoreMessageCount && canBrowse()) {
+      @if (errorStore(adapter); as link) {
+        <a [routerLink]="link" class="btn task task--error"
+          ><wf-icon name="warn" [size]="16" />Foutopslag
+          <span class="badge">{{ adapter.errorStoreMessageCount }}</span><span
+            class="visually-hidden"
+          >
+            van {{ adapter.name }}</span
+          ></a
+        >
+      }
+    }
+    @if (permissions().has('getAdapterStatistics')) {
+      <a [routerLink]="statisticsLink(adapter)" class="btn btn--ghost task"
+        ><wf-icon name="stats" [size]="16" />Statistieken<span class="visually-hidden">
+          van {{ adapter.name }}</span
+        ></a
+      >
+    }
+    @if (permissions().has('testPipeLine')) {
+      <a
+        routerLink="/test-pipeline"
+        [queryParams]="{ configuration: adapter.configuration, adapter: adapter.name }"
+        class="btn btn--ghost task"
+        ><wf-icon name="testing" [size]="16" />Testen<span class="visually-hidden">
+          {{ adapter.name }}</span
+        ></a
+      >
+    }
+    @if (permissions().has('getLogDirectory')) {
+      <a routerLink="/logging" class="btn btn--ghost task"
+        ><wf-icon name="logging" [size]="16" />Logs<span class="visually-hidden">
+          voor {{ adapter.name }}</span
+        ></a
+      >
+    }
+    @if (permissions().has('getServiceListeners')) {
+      <a routerLink="/testing/ladybug" class="btn btn--ghost task"
+        ><wf-icon name="search" [size]="16" />Ladybug<span class="visually-hidden">
+          voor {{ adapter.name }}</span
+        ></a
+      >
+    }
+  </div>
+</ng-template>
+
+@if (overview() && loaded() && adapters().length) {
+  <section class="overview" aria-labelledby="overview-title">
+    <h2 id="overview-title" class="visually-hidden">Samenvatting</h2>
+    <div class="kpis">
+      <wf-stat
+        label="Adapters"
+        [value]="totals().adapters"
+        [hint]="
+          totals().started +
+          ' actief · ' +
+          totals().stopped +
+          ' gestopt' +
+          (totals().error ? ' · ' + totals().error + ' in fout' : '')
+        "
+        [tone]="totals().error ? 'error' : totals().stopped ? 'warn' : 'ok'"
+      />
+      <wf-stat
+        label="Berichten verwerkt"
+        [value]="compact(totals().processed)"
+        hint="sinds start"
+      />
+      <wf-stat
+        label="Berichten in fout"
+        [value]="compact(totals().inError)"
+        [hint]="totals().inError ? 'sinds start' : 'geen fouten sinds start'"
+        [tone]="totals().inError ? 'error' : 'ok'"
+      />
+      <wf-stat
+        label="In foutopslag"
+        [value]="compact(totals().errorStore)"
+        [hint]="totals().errorStore ? 'wachten op afhandeling' : 'foutopslag leeg'"
+        [tone]="totals().errorStore ? 'warn' : 'ok'"
+        [link]="permissions().has('getIbisStoreSummary') ? '/ibisstore-summary' : null"
+      />
+    </div>
+    <div class="overview-grid">
+      <div class="panel overview-panel">
+        <wf-stacked-bar
+          caption="Toestand van adapters"
+          [note]="
+            stateRows().length > 1
+              ? 'Per configuratie; kies een segment om te filteren.'
+              : 'Kies een segment om te filteren.'
+          "
+          noun="adapters"
+          rowHeader="Configuratie"
+          [rows]="stateRows()"
+        />
+      </div>
+      <div class="panel overview-panel">
+        <h3 class="overview-heading">Aandacht nodig</h3>
+        @if (needsAttention().length) {
+          <ul class="attention-list">
+            @for (adapter of needsAttention(); track adapter.configuration + '/' + adapter.name) {
+              <li>
+                <div class="attention-name">
+                  <a
+                    routerLink="/status"
+                    [queryParams]="{ configuration: adapter.configuration, adapter: adapter.name }"
+                    >{{ adapter.name }}</a
+                  >
+                  <span class="muted">{{ adapter.configuration }}</span>
+                  <wf-status-chip [tone]="stateTone(adapter.state)">{{
+                    stateLabel(adapter.state)
+                  }}</wf-status-chip>
+                </div>
+                <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter }" />
+              </li>
+            }
+          </ul>
+          @if (attentionCount() > needsAttention().length) {
+            <p class="more-link">
+              <a routerLink="/status" [queryParams]="{ state: 'attention' }"
+                >Alle {{ attentionCount() }} adapters die aandacht nodig hebben</a
+              >
+            </p>
+          }
+        } @else {
+          <p class="all-good">
+            <wf-icon name="check" [size]="16" /><span
+              >Alles draait. Geen adapter vraagt aandacht.</span
+            >
+          </p>
+        }
+      </div>
+    </div>
+    <nav class="shortcuts" aria-label="Snelkoppelingen naar tools">
+      @for (shortcut of shortcuts(); track shortcut.path) {
+        <a class="btn" [routerLink]="shortcut.path"
+          ><wf-icon [name]="shortcut.icon" [size]="16" />{{ shortcut.label }}</a
+        >
+      }
+    </nav>
+  </section>
+}
+
 @if (!statisticsMode()) {
   <section class="panel filters" aria-label="Adapterfilters">
     <div class="filter">
@@ -113,7 +257,7 @@
   }
   <section class="results" aria-label="Adapters">
     @for (adapter of visibleAdapters(); track adapter.configuration + '/' + adapter.name) {
-      <article class="panel adapter-card" [class.open]="selectedAdapter() === adapter">
+      <article class="panel adapter-card" [class.open]="isOpen(adapter)">
         <div class="adapter-row">
           <div>
             <h2>{{ adapter.name }}</h2>
@@ -130,40 +274,23 @@
           <p class="counts">
             {{ adapter.receivers?.length ?? 0 }} receivers · Foutberichten:
             {{ adapter.messagesInError ?? 'onbekend' }}
-            @if (adapter.errorStoreMessageCount && permissions().has('browseMessages') && permissions().has('browseMessage')) {
-              @if (errorStore(adapter); as link) {
-                ·
-                <a [routerLink]="link" class="store-link store-link--error"
-                  >Foutopslag ({{ adapter.errorStoreMessageCount }})</a
-                >
-              }
-            }
           </p>
           @if (!statisticsMode()) {
             <div class="actions">
+              <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter }" />
               <button
                 type="button"
                 class="btn toggle"
                 (click)="toggleDetails(adapter)"
-                [attr.aria-expanded]="selectedAdapter() === adapter"
+                [attr.aria-expanded]="isOpen(adapter)"
               >
-                {{
-                  selectedAdapter() === adapter ? 'Details sluiten' : 'Details en waarschuwingen'
-                }}
+                {{ isOpen(adapter) ? 'Details sluiten' : 'Details en waarschuwingen' }}
                 <wf-icon class="chevron" name="chevronDown" [size]="16" />
               </button>
-              @if (permissions().has('getAdapterStatistics')) {
-                <a
-                  [routerLink]="['/', adapter.configuration, 'adapter', adapter.name, 'statistics']"
-                  queryParamsHandling="preserve"
-                  class="btn btn--ghost"
-                  ><wf-icon name="stats" [size]="16" />Statistieken</a
-                >
-              }
             </div>
           }
         </div>
-        @if (selectedAdapter() === adapter && !statisticsMode()) {
+        @if (isOpen(adapter)) {
           <section class="details" aria-label="Adapterdetails">
             @if (adapter.description) {
               <p>{{ adapter.description }}</p>
@@ -213,7 +340,10 @@
                         <td>
                           <div class="stores">
                             @for (store of stores(receiver); track store.name) {
-                              @if (permissions().has('browseMessages') && permissions().has('browseMessage')) {
+                              @if (
+                                permissions().has('browseMessages') &&
+                                permissions().has('browseMessage')
+                              ) {
                                 <a
                                   class="store-link"
                                   [class.store-link--error]="
@@ -315,7 +445,9 @@
               <ul class="pipe-logs">
                 @for (pipe of loggedPipes(adapter); track pipe.name) {
                   <li>
-                    @if (permissions().has('browseMessages') && permissions().has('browseMessage')) {
+                    @if (
+                      permissions().has('browseMessages') && permissions().has('browseMessage')
+                    ) {
                       <a
                         class="store-link"
                         [routerLink]="storeLink(adapter, 'pipes', pipe.name, 'Done')"
@@ -373,50 +505,148 @@
 }
 
 @if (statisticsMode()) {
-  <section class="panel stats" aria-label="Verwerkingsstatistieken">
-    <h2>Verwerkingsstatistieken</h2>
+  <section class="stats" aria-labelledby="stats-title">
+    <h2 id="stats-title" class="visually-hidden">Verwerkingsstatistieken</h2>
     @if (statisticsLoading()) {
       <p role="status">Statistieken laden…</p>
     } @else if (statisticsError()) {
       <p role="alert">{{ statisticsError() }}</p>
     } @else if (statistics(); as data) {
-      @if (data.totalMessageProccessingTime; as total) {
-        @if (total.count) {
-          <p>
-            {{ total.count }} metingen · gemiddeld {{ duration(total.avg) }} · minimaal
-            {{ duration(total.min) }} · maximaal {{ duration(total.max) }}
-          </p>
-        } @else {
-          <p>Er zijn nog geen verwerkingsmetingen.</p>
-        }
+      <div class="kpis">
+        <wf-stat
+          label="Metingen"
+          [value]="compact(data.totalMessageProccessingTime?.count ?? 0)"
+          hint="verwerkte berichten sinds start"
+        />
+        <wf-stat
+          label="Gemiddelde duur"
+          [value]="format(data.totalMessageProccessingTime?.avg, 'ms')"
+          [hint]="
+            'min ' +
+            format(data.totalMessageProccessingTime?.min, 'ms') +
+            ' · max ' +
+            format(data.totalMessageProccessingTime?.max, 'ms')
+          "
+        />
+        <wf-stat
+          label="In fout"
+          [value]="compact(data.pipeline?.inError ?? 0)"
+          [hint]="
+            (data.pipeline?.inError ?? 0) ? 'berichten sinds start' : 'geen fouten sinds start'
+          "
+          [tone]="(data.pipeline?.inError ?? 0) ? 'error' : 'ok'"
+        />
+        <wf-stat
+          label="In verwerking"
+          [value]="compact(data.pipeline?.inProcess ?? 0)"
+          hint="op dit moment"
+        />
+      </div>
+      @if (!data.totalMessageProccessingTime?.count) {
+        <p class="panel empty-note">
+          Nog geen berichten verwerkt. De grafieken vullen zich zodra deze adapter berichten
+          verwerkt.
+        </p>
       }
-      <h3>Per receiver</h3>
-      <ul>
-        @for (receiver of data.receivers ?? []; track receiver.name) {
-          <li>
-            {{ receiver.name }} · {{ receiver.messagesReceived ?? 0 }} ontvangen ·
-            {{ receiver.messagesRetried ?? 0 }} opnieuw geprobeerd
-          </li>
-        } @empty {
-          <li>Geen receiverstatistieken.</li>
+      <div class="chart-grid">
+        @if (outcome().length && (data.pipeline?.processed ?? 0) > 0) {
+          <div class="panel chart-panel">
+            <wf-stacked-bar
+              caption="Verwerkt: zonder fout en in fout"
+              note="Sinds start van de adapter"
+              noun="berichten"
+              rowHeader="Onderdeel"
+              [rows]="outcome()"
+            />
+          </div>
         }
-      </ul>
-      <h3>Duur per pipe</h3>
-      <ul>
-        @for (pipe of pipeStats(); track $index) {
-          <li>{{ pipe.name }} · {{ pipe.count }} metingen · gemiddeld {{ duration(pipe.avg) }}</li>
-        } @empty {
-          <li>Geen pipegegevens.</li>
+        <div class="panel chart-panel chart-panel--wide">
+          <wf-bar-chart
+            caption="Ontvangen per uur van de dag"
+            note="Per uur van de dag sinds start (UTC), alle dagen opgeteld"
+            orientation="vertical"
+            labelHeader="Uur (UTC)"
+            valueHeader="Ontvangen"
+            [labelEvery]="3"
+            [data]="hourlyBars()"
+            empty="Nog geen berichten verwerkt."
+          />
+        </div>
+        <div class="panel chart-panel chart-panel--wide">
+          <div class="chart-tools">
+            <span class="muted">Volgorde</span>
+            <div class="segmented" role="group" aria-label="Volgorde van pipes">
+              <button
+                type="button"
+                [attr.aria-pressed]="!slowestFirst()"
+                (click)="slowestFirst.set(false)"
+              >
+                Pipeline
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="slowestFirst()"
+                (click)="slowestFirst.set(true)"
+              >
+                Traagste eerst
+              </button>
+            </div>
+          </div>
+          <wf-bar-chart
+            caption="Duur per pipe (gem., ms)"
+            note="Staaf is het gemiddelde; het streepje loopt van minimum tot maximum."
+            unit="ms"
+            labelHeader="Pipe"
+            valueHeader="Gemiddeld"
+            [data]="durationBars()"
+            [zeroIsData]="true"
+            empty="Nog geen berichten verwerkt."
+          />
+        </div>
+        <div class="panel chart-panel">
+          <wf-bar-chart
+            caption="Grootte per pipe (bytes)"
+            note="Gemiddelde berichtgrootte"
+            unit="bytes"
+            labelHeader="Pipe"
+            valueHeader="Gemiddeld"
+            [data]="sizeBars()"
+            [zeroIsData]="true"
+            empty="Nog geen berichten verwerkt."
+          />
+        </div>
+        @if (waitBars().length) {
+          <div class="panel chart-panel">
+            <wf-bar-chart
+              caption="Wachttijd per pipe (ms)"
+              note="Gemiddelde wachttijd; streepje van minimum tot maximum"
+              unit="ms"
+              labelHeader="Pipe"
+              valueHeader="Gemiddeld"
+              [data]="waitBars()"
+            [zeroIsData]="true"
+              empty="Geen wachttijden gemeten."
+            />
+          </div>
         }
-      </ul>
-      @if (data.hourly?.length) {
-        <h3>Ontvangen per uur</h3>
-        <ul>
-          @for (hour of data.hourly ?? []; track $index) {
-            <li>{{ hour.time }} · {{ hour.count }}</li>
-          }
-        </ul>
-      }
+      </div>
+      <h3 class="section-heading">Per receiver</h3>
+      <div class="chart-grid">
+        @for (receiver of receiverBars(); track receiver.name) {
+          <div class="panel chart-panel">
+            <wf-bar-chart
+              [caption]="receiver.name"
+              note="Berichten sinds start"
+              labelHeader="Soort"
+              valueHeader="Berichten"
+              [data]="receiver.bars"
+              empty="Nog geen berichten ontvangen."
+            />
+          </div>
+        } @empty {
+          <p class="muted">Geen receiverstatistieken.</p>
+        }
+      </div>
     }
   </section>
 }

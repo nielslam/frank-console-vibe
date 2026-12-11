@@ -4,7 +4,7 @@ import { parityRoutes, roles } from './parity-routes';
 
 // Browserscenario's (#13) tegen de live 10.3.0-instantie: toegankelijkheid per route in licht en
 // donker, toetsenbordfocus, 390px zonder horizontaal scrollen en foutafhandeling.
-const hubs = ['advanced', 'testing'];
+const hubs = ['advanced', 'testing', 'statistics'];
 const hashes = [...parityRoutes.map((route) => route.hash), ...hubs];
 
 async function open(page: import('@playwright/test').Page, hash: string) {
