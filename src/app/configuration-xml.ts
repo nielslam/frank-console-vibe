@@ -1,5 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  Type,
+  ViewContainerRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -7,18 +18,46 @@ import { ConfigurationsApi } from './configurations-api';
 import { ConfigurationInfo } from './configurations';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
+import type { XmlEditor } from './xml-editor';
 import { Icon } from './wearefrank/icon';
 
 /** Regels van het adapterblok `<Adapter name="…">…</Adapter>` (1-gebaseerd, inclusief). */
 export function adapterLines(lines: string[], adapter: string): [number, number] | null {
   if (!adapter) return null;
-  const quoted = adapter.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const open = new RegExp(`<adapter\\b[^>]*\\bname=["']${quoted}["']`, 'i');
-  const start = lines.findIndex((line) => open.test(line));
-  if (start < 0) return null;
-  for (let index = start; index < lines.length; index++)
-    if (/<\/adapter\s*>|<adapter\b[^>]*\/>/i.test(lines[index])) return [start + 1, index + 1];
-  return [start + 1, start + 1];
+  const xml = lines.join('\n');
+  // Scan whole tags so multiline attributes and quoted ">" characters do not end a tag early.
+  const tags =
+    /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<(\/?)([\w:.-]+)((?:"[^"]*"|'[^']*'|[^"'<>])*)>/g;
+  const lineAt = (offset: number) => xml.slice(0, offset).split('\n').length;
+  let start: number | undefined;
+  let depth = 0;
+
+  for (const tag of xml.matchAll(tags)) {
+    const [, closing, name, attributes] = tag;
+    if (name?.toLowerCase() !== 'adapter') continue;
+    const selfClosing = attributes.endsWith('/');
+    const end = tag.index + tag[0].length - 1;
+
+    if (start === undefined) {
+      if (closing) continue;
+      const matchesName = Array.from(
+        attributes.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g),
+      ).some(
+        ([, key, doubleQuoted, singleQuoted]) =>
+          key.toLowerCase() === 'name' &&
+          (doubleQuoted ?? singleQuoted).toLowerCase() === adapter.toLowerCase(),
+      );
+      if (!matchesName) continue;
+      start = lineAt(tag.index);
+      if (selfClosing) return [start, lineAt(end)];
+      depth = 1;
+    } else if (closing) {
+      if (--depth === 0) return [start, lineAt(end)];
+    } else if (!selfClosing) {
+      depth++;
+    }
+  }
+  return start === undefined ? null : [start, start];
 }
 
 /** `/configurations` uit de bestaande console: geladen of oorspronkelijke XML, met `name`, `adapter` en `loaded=false`. */
@@ -45,8 +84,39 @@ export class ConfigurationXml implements OnInit {
   readonly copied = signal('');
   readonly can = (permission: string) => this.permissions().has(permission);
 
-  readonly lines = computed(() => (this.xml() ?? '').split(/\r?\n/));
-  readonly highlight = computed(() => adapterLines(this.lines(), this.adapter()));
+  readonly highlight = computed(() =>
+    adapterLines((this.xml() ?? '').split(/\r\n|\r|\n/), this.adapter()),
+  );
+
+  // Monaco wordt pas met deze route geladen (dynamische import, geen @defer-runtime in main);
+  // lukt dat niet, dan toont de pagina de XML als platte tekst.
+  private readonly viewerHost = viewChild('viewerHost', { read: ViewContainerRef });
+  private readonly editorType = signal<Type<XmlEditor> | null>(null);
+  readonly viewerFailed = signal(false);
+  readonly viewerReady = computed(() => this.editorType() !== null);
+
+  constructor() {
+    import('./xml-editor').then(
+      (module) => this.editorType.set(module.XmlEditor),
+      () => this.viewerFailed.set(true),
+    );
+    effect((onCleanup) => {
+      const host = this.viewerHost();
+      const type = this.editorType();
+      const xml = this.xml();
+      if (!host || !type || xml === null) return;
+      const ref = host.createComponent(type);
+      ref.setInput('xml', xml);
+      ref.setInput('highlight', this.highlight());
+      ref.setInput(
+        'label',
+        'XML of ' +
+          (this.name() || 'all configurations') +
+          (this.loaded() ? ', loaded' : ', original'),
+      );
+      onCleanup(() => ref.destroy());
+    });
+  }
 
   ngOnInit(): void {
     this.configurations
@@ -70,11 +140,6 @@ export class ConfigurationXml implements OnInit {
 
   setLoaded(loaded: boolean): void {
     this.navigate({ loaded: loaded ? null : 'false' });
-  }
-
-  isHit(line: number): boolean {
-    const range = this.highlight();
-    return !!range && line >= range[0] && line <= range[1];
   }
 
   async copy(): Promise<void> {
@@ -108,14 +173,7 @@ export class ConfigurationXml implements OnInit {
       .xml(name, this.loaded())
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
-        next: (xml) => {
-          this.xml.set(xml);
-          const range = this.highlight();
-          if (range)
-            setTimeout(() =>
-              document.getElementById('xml-line-' + range[0])?.scrollIntoView({ block: 'center' }),
-            );
-        },
+        next: (xml) => this.xml.set(xml ?? ''),
         error: (error: HttpErrorResponse) =>
           this.error.set(failureText(error, 'Fetching the configuration XML')),
       });
