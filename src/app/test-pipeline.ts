@@ -65,6 +65,8 @@ export class TestPipeline implements OnInit {
   readonly configuration = signal('');
   readonly adapter = signal('');
   readonly message = signal('');
+  /** Bericht vooraf ingevuld vanuit een foutbericht (Investigate of Test again). */
+  readonly preloaded = signal(false);
   readonly encoding = signal('');
   readonly file = signal<File | null>(null);
   readonly sessionKeys = signal<SessionKey[]>([]);
@@ -108,7 +110,10 @@ export class TestPipeline implements OnInit {
   ngOnInit(): void {
     // "Opnieuw testen" vanuit een bericht geeft de inhoud via routerstatus mee, nooit via de URL.
     const replay: unknown = history.state?.message;
-    if (typeof replay === 'string') this.message.set(replay);
+    if (typeof replay === 'string') {
+      this.message.set(replay);
+      this.preloaded.set(true);
+    }
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
       this.configuration.set(params.get('configuration') ?? '');
       this.adapter.set(params.get('adapter') ?? '');

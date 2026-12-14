@@ -48,6 +48,12 @@ export class TestingEmbed implements OnInit {
   readonly instance = signal('');
   readonly stage = signal('');
   readonly debugger = signal<boolean | undefined>(undefined);
+  /** Melding van Investigate (bijv. gekopieerd correlatie-id), via routerstatus. */
+  readonly notice = signal<string>(
+    typeof history !== 'undefined' && typeof history.state?.notice === 'string'
+      ? history.state.notice
+      : '',
+  );
   readonly text = AVAILABILITY_TEXT;
   readonly tone = availabilityTone;
   readonly url = computed(() => servletUrl(this.api.consoleBase, this.tool, this.instance()));

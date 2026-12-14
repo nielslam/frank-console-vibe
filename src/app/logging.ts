@@ -99,6 +99,20 @@ export function levelOf(line: string): Level | null {
   return match[1] as Level;
 }
 
+/**
+ * Tijdstip aan het begin van een logregel in de gangbare Frank-layouts
+ * (`2026-12-14 10:15:30,123`, `2026-12-14T10:15:30.123`), in lokale tijd van de browser.
+ */
+export function timeOf(line: string): number | null {
+  const match = /^\D{0,3}(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:[,.](\d{1,3}))?/.exec(
+    line,
+  );
+  if (!match) return null;
+  const [, y, mo, d, h, mi, s, ms] = match;
+  const value = new Date(+y, +mo - 1, +d, +h, +mi, +s, ms ? +ms.padEnd(3, '0') : 0).getTime();
+  return Number.isFinite(value) ? value : null;
+}
+
 export interface LogLine {
   /** 1-gebaseerd regelnummer in het geladen bestand. */
   number: number;
@@ -127,6 +141,7 @@ export function viewLines(
   minLevel: string,
   tail: number,
   around = 0,
+  window: { from: number; to: number } | null = null,
 ): LineView {
   const all = text.split(/\r?\n/);
   if (all.length && all[all.length - 1] === '') all.pop();
@@ -134,11 +149,17 @@ export function viewLines(
   const threshold = minLevel ? LEVELS.indexOf(minLevel as Level) : -1;
   const matched: LogLine[] = [];
   let inherited: Level | null = null;
+  // Vervolgregels (stacktraces) erven het tijdstip van de regel erboven.
+  let time: number | null = null;
   for (let index = 0; index < all.length; index++) {
     const line = all[index];
     const own = levelOf(line);
     if (own) inherited = own;
     const level = own ?? inherited;
+    if (window) {
+      time = timeOf(line) ?? time;
+      if (time === null || time < window.from || time > window.to) continue;
+    }
     if (threshold >= 0 && (level === null || LEVELS.indexOf(level) < threshold)) continue;
     if (needle && !line.toLocaleLowerCase().includes(needle)) continue;
     matched.push({ number: index + 1, text: line, level: own });

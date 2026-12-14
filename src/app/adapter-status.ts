@@ -48,6 +48,8 @@ import { AdvancedOnly, SimpleOnly } from './wearefrank/view-only';
 import { CellTemplate, DataTable, DetailTemplate, TableColumn } from './wearefrank/data-table';
 import { ViewMode } from './settings/view-mode';
 import { StatusChip } from './wearefrank/status-chip';
+import { InvestigateLink, investigateLinks } from './investigate';
+import { InvestigatePanel } from './investigate-panel';
 
 type Adapter = AggAdapter;
 export { metrics };
@@ -88,6 +90,7 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
     SimpleOnly,
     DatePipe,
     Icon,
+    InvestigatePanel,
     NgTemplateOutlet,
     PageHeader,
     RouterLink,
@@ -480,6 +483,30 @@ export class AdapterStatus implements OnInit {
       )
       .slice(0, 5),
   );
+  /** Investigate per adapter in Needs attention: logs rond de laatste waarschuwing of fout. */
+  readonly investigateLinks = computed(() => {
+    const can = (name: string) => this.permissions().has(name);
+    const links = new Map<string, InvestigateLink[]>();
+    for (const adapter of this.needsAttention()) {
+      const moments = (adapter.messages ?? [])
+        .filter((message) => ['WARN', 'ERROR'].includes(message.level) && message.date)
+        .map((message) => message.date);
+      links.set(
+        this.rowKey(adapter),
+        investigateLinks(
+          {
+            configuration: adapter.configuration,
+            adapter: adapter.name,
+            at: moments.length ? Math.max(...moments) : undefined,
+            member: adapter.instance?.memberKey,
+            omitStatus: true,
+          },
+          can,
+        ),
+      );
+    }
+    return links;
+  });
   readonly attentionCount = computed(
     () => this.adapters().filter((adapter) => this.attention(adapter)).length,
   );

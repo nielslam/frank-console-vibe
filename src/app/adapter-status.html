@@ -247,6 +247,11 @@
                   <ng-container
                     *ngTemplateOutlet="tasks; context: { $implicit: adapter, all: view.advanced() }"
                   />
+                  <app-investigate
+                    variant="compact"
+                    [subject]="adapter.name"
+                    [links]="investigateLinks().get(rowKey(adapter)) ?? []"
+                  />
                 </li>
               }
             </ul>

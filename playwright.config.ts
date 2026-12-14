@@ -23,6 +23,7 @@ export default defineConfig({
           '**/overview.spec.ts',
           '**/cluster.spec.ts',
           '**/settings.spec.ts',
+          '**/investigate.spec.ts',
         ],
   use: {
     baseURL: url,

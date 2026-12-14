@@ -113,6 +113,17 @@ Open bij een adapter op **Adapter Status** de details en kies bij een receiver *
 `/iaf/gui/#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error`.
 Filters, pagina en sortering staan in de URL. Opnieuw verwerken, verwijderen en verplaatsen vragen altijd eerst een bevestiging met bron, berichten en gevolgen. De configuratie `MessagesDemo` zet bij het opstarten synthetische orders en facturen klaar (waaronder een grote en een ongeldige factuur); gebruik `parity-dataadmin` / `local-dataadmin-only` om ze als DataAdmin te bekijken. Een herstart van de container vult de in-memory opslag opnieuw.
 
+### Van fout naar context (Investigate)
+
+Een bericht in een foutopslag en elke adapter onder *Needs attention* hebben een rustig blok **Investigate**:
+
+- **Logs around this moment** opent het logbestand dat het moment waarschijnlijk bevat met alleen de regels van ±30 s rondom (`?around=<epoch ms>&window=<seconden>`). De viewer toont het venster, kan verbreden (±2 min, ±10 min, ±1 uur) of alles tonen. Zonder recht `getFileContent` opent de logmap met hetzelfde venster en een voorgesteld bestand. Tijden worden in de tijdzone van de browser gelezen.
+- **Ladybug report** opent Ladybug en kopieert het correlatie-id (of bericht-id) naar het klembord, met een melding op de Ladybug-pagina. Ladybug 10.3.0 kent geen filter via de URL.
+- **Test with this message** opent *Test a PipeLine* voor dezelfde configuratie en adapter, met het bericht vooraf ingevuld via routerstatus (nooit in de URL); uitvoeren vraagt nog steeds een bevestiging.
+- **Statistics** en **Adapter Status** van de adapter.
+
+Links waarvoor de rol geen recht heeft, verschijnen niet. In een cluster blijft het gekozen member in de links; vanuit *All instances* gaat de instantie van de adapter mee.
+
 ## Configuraties
 
 **Manage Configurations** in de zijbalk toont alle geladen configuraties met status, bron en versie; zoeken staat in de URL (`?q=`). Elke rij heeft een actiemenu met *Manage versions*, *Show XML*, *Show adapters* en *Herladen*; *Meer acties* bevat het downloaden van actieve configuraties, de configuratie-XML en *Reload all configurations*. Acties die de rol niet mag, blijven zichtbaar met de reden. Databaseconfiguraties openen `#/configurations/manage/<naam>` met startversie, draaiende versie, Auto Reload en een vergelijking tussen twee versies (`?compare=a,b`). **Upload Configuration** controleert type, zip-inhoud, `BuildInfo.properties` en een bestaande versie vóór verzenden. Elke mutatie vraagt eerst een bevestiging met doel en gevolg. De oude paden `#/configurations?name=…&adapter=…&loaded=false`, `#/configurations/manage` en `#/configurations/upload` blijven werken.

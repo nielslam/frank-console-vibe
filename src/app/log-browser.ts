@@ -15,6 +15,13 @@ import {
   pathCrumbs,
   sortEntries,
 } from './logging';
+import {
+  TimeWindow,
+  pickLogFile,
+  windowFromParams,
+  windowLabel,
+  windowParams,
+} from './investigate';
 import { failureText } from './message-store-api';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
@@ -59,6 +66,19 @@ export class LogBrowser implements OnInit {
   readonly now = signal(Date.now());
   readonly copied = signal('');
   readonly can = (name: string) => this.frank.permissions().has(name);
+  /** Tijdvenster uit Investigate; bestandslinks nemen het mee. */
+  readonly window = signal<TimeWindow | null>(null);
+  protected readonly windowLabel = windowLabel;
+  readonly fileQuery = computed(() => {
+    const params = windowParams(this.window());
+    return params.around ? params : null;
+  });
+  /** Bestand dat het moment waarschijnlijk bevat. */
+  readonly suggested = computed(() => {
+    const window = this.window();
+    const data = this.data();
+    return window && data ? pickLogFile(data.list, window.around) : null;
+  });
 
   readonly crumbs = computed(() => pathCrumbs(this.data()?.directory ?? ''));
   readonly visible = computed(() => {
@@ -113,6 +133,7 @@ export class LogBrowser implements OnInit {
           return;
         }
         this.query.set(query.get('q') ?? '');
+        this.window.set(windowFromParams(query.get('around'), query.get('window')));
         this.sort.set(
           SORTS.some((sort) => sort.value === query.get('sort')) ? query.get('sort')! : 'name',
         );
