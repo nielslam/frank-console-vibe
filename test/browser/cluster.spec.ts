@@ -138,9 +138,10 @@ test('lands on All instances; a timeout stays isolated and shows partial data', 
   await expect(page.getByText('EchoOnTwo')).toHaveCount(0);
   // Groepen tellen het stille member mee: geen groen '1/1 running'.
   await expect(page.getByText('1/1 running')).toHaveCount(0);
-  await expect(
-    page.getByText(/No data from FrankCluster \(frank-cluster-frank-2\)/).first(),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'EchoOnOne', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'EchoOnOne', exact: true })).toContainText(
+    /No data from\s*FrankCluster \(frank-cluster-frank-2\)/,
+  );
   const breakdown = page.getByTestId('instance-breakdown');
   await expect(breakdown.getByRole('row', { name: /frank-cluster-frank-1/ })).toContainText(
     'Reachable',
@@ -191,9 +192,13 @@ test('All instances: replicas grouped, error store opens on the owning instance'
   test.setTimeout(45_000);
   await mockCluster(page);
   await page.goto(path + '#/status?member=all');
-  const group = page.getByRole('article', { name: 'EchoOnTwo in Payments' });
+  await page.getByRole('button', { name: 'EchoOnTwo', exact: true }).click();
+  const group = page
+    .getByRole('region', { name: 'EchoOnTwo', exact: true })
+    .getByTestId('replica-group');
   await expect(group).toContainText('1/2 running');
-  await expect(group).toContainText('Not on FrankCluster (frank-cluster-frank-1)');
+  await expect(group).toContainText(/Not deployed on\s*FrankCluster \(frank-cluster-frank-1\)/);
+  await expect(page).toHaveURL(/adapter=EchoOnTwo/);
   await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
   await expect(page.locator('.attention-list')).toContainText(
     'on FrankCluster (frank-cluster-frank-2)',
@@ -201,11 +206,12 @@ test('All instances: replicas grouped, error store opens on the owning instance'
   // Plat: een rij per instantie met de instantie erbij.
   await page.getByRole('button', { name: 'Per instance', exact: true }).click();
   await expect(page).toHaveURL(/view=flat/);
-  const row = page.getByRole('article', {
-    name: 'EchoOnTwo on FrankCluster (frank-cluster-frank-2)',
-  });
+  await expect(page.getByTestId('adapter-table')).toContainText(
+    'FrankCluster (frank-cluster-frank-2)',
+  );
+  const row = page.getByRole('region', { name: 'EchoOnTwo', exact: true });
   await expect(row.getByTestId('row-instance')).toHaveText('FrankCluster (frank-cluster-frank-2)');
-  const store = row.getByRole('link', { name: /Error store/ });
+  const store = row.getByRole('link', { name: /^Error store \d+ of EchoOnTwo/ });
   await expect(store).toHaveAttribute('href', /member=frank-cluster-frank-2/);
   await store.click();
   await expect(page).toHaveURL(
@@ -218,10 +224,9 @@ test('All instances: an action from a row goes to that instance and names it', a
   test.setTimeout(45_000);
   const mock = await mockCluster(page);
   await page.goto(path + '#/status?member=all&view=flat');
-  const row = page.getByRole('article', {
-    name: 'EchoOnTwo on FrankCluster (frank-cluster-frank-2)',
-  });
-  await row.getByRole('button', { name: 'Details and warnings' }).click();
+  await page.getByRole('button', { name: 'EchoOnTwo', exact: true }).click();
+  const row = page.getByRole('region', { name: 'EchoOnTwo', exact: true });
+  await expect(row.getByTestId('row-instance')).toHaveText('FrankCluster (frank-cluster-frank-2)');
   let question = '';
   page.once('dialog', (dialog) => {
     question = dialog.message();

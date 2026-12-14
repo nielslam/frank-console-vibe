@@ -53,11 +53,12 @@ test('All instances is the default and lists adapters from both replicas', async
   await expect(page.getByTestId('instance-breakdown').getByText('Reachable')).toHaveCount(2, {
     timeout: 30_000,
   });
-  await expect(page.getByTestId('replica-group').first()).toContainText('2/2 running');
+  const table = page.getByTestId('adapter-table');
+  await expect(table.getByRole('row', { name: /InvoiceProcessor/ })).toContainText('2/2 running');
   await page.getByRole('button', { name: 'Per instance', exact: true }).click();
   for (const host of ['frank-cluster-frank-1', 'frank-cluster-frank-2'])
     await expect(
-      page.getByRole('article', { name: new RegExp(`^InvoiceProcessor on .*${host}`) }),
+      table.getByRole('row', { name: new RegExp(`InvoiceProcessor.*${host}`) }),
     ).toBeVisible();
   // Statistieken: opgeteld over beide replica's.
   await page.goto(path + '#/statistics?member=all');

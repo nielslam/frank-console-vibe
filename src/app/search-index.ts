@@ -84,16 +84,6 @@ export interface NavGroup {
   items: Destination[];
 }
 
-/** Snelkoppelingen in de rail en op de statuspagina: de taken waarvoor de console het vaakst open gaat. */
-export const RAIL = [
-  '/status',
-  '/statistics',
-  '/test-pipeline',
-  '/testing/ladybug',
-  '/logging',
-  '/ibisstore-summary',
-];
-
 export function navLabel(item: Destination): string {
   return item.navLabel ?? item.title;
 }

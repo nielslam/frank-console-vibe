@@ -146,6 +146,16 @@ export class CommandPalette {
     this.load();
   }
 
+  /** Openen met tekst die al getypt werd voordat het venster bestond. */
+  showWith(text: string, submit = false): void {
+    this.show();
+    if (!text) return;
+    this.field().nativeElement.value = text;
+    this.changeQuery(text);
+    const result = submit ? this.results()[0] : undefined;
+    if (result) this.go(result.url);
+  }
+
   close(): void {
     if (!this.open()) return;
     this.open.set(false);

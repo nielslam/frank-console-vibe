@@ -44,12 +44,22 @@ import {
 import { Icon } from './wearefrank/icon';
 import { MenuItem } from './wearefrank/action-menu';
 import { PageHeader } from './wearefrank/page-header';
-import { AdvancedOnly } from './wearefrank/view-only';
+import { AdvancedOnly, SimpleOnly } from './wearefrank/view-only';
+import { CellTemplate, DataTable, DetailTemplate, TableColumn } from './wearefrank/data-table';
 import { ViewMode } from './settings/view-mode';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Adapter = AggAdapter;
 export { metrics };
+
+/** Eén tabelrij: een adapter, of in 'All instances' (gegroepeerd) een groep replica's. */
+export interface StatusRow {
+  key: string;
+  name: string;
+  configuration: string;
+  adapter?: Adapter;
+  group?: ReplicaGroup;
+}
 
 /** Staafdata per pipe; alleen pipes met metingen, optioneel traagste eerst. */
 export function pipeBars(list: Array<Metric & { name: string }>, slowestFirst = false): BarDatum[] {
@@ -72,6 +82,10 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
   imports: [
     AdvancedOnly,
     BarChart,
+    CellTemplate,
+    DataTable,
+    DetailTemplate,
+    SimpleOnly,
     DatePipe,
     Icon,
     NgTemplateOutlet,
@@ -101,7 +115,8 @@ export class AdapterStatus implements OnInit {
   readonly grouped = signal(true);
   /** Instantie van de geopende adapter in 'All instances' (`?on=`). */
   readonly openOn = signal('');
-  readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
+  /** Configuratie van de geopende adapter (`?in=`), los van het configuratiefilter. */
+  readonly openIn = signal('');
   readonly snapshots = this.aggregator.snapshots;
   readonly responding = this.aggregator.responding;
   readonly missingInstances = computed(() =>
@@ -226,7 +241,7 @@ export class AdapterStatus implements OnInit {
   readonly selectedAdapter = computed(() =>
     this.adapters().find(
       (adapter) =>
-        adapter.configuration === this.configuration() &&
+        adapter.configuration === (this.openIn() || this.configuration()) &&
         adapter.name === this.selected() &&
         (!adapter.instance || !this.openOn() || adapter.instance.memberKey === this.openOn()),
     ),
@@ -238,10 +253,122 @@ export class AdapterStatus implements OnInit {
       this.aggregator.missing().map((s) => this.aggregator.ref(s.member)),
     ),
   );
-  readonly visibleGroups = computed(() => this.groups().slice(0, this.limit()));
+  /** Net als visibleAdapters: een geselecteerde groep buiten de pagina komt erbij (deep links). */
+  readonly visibleGroups = computed(() => {
+    const groups = this.groups();
+    const page = groups.slice(0, this.limit());
+    const configuration = this.openIn() || this.configuration();
+    const selected = this.selected()
+      ? groups.find((g) => g.name === this.selected() && g.configuration === configuration)
+      : undefined;
+    return selected && !page.includes(selected) ? [...page.slice(0, -1), selected] : page;
+  });
   readonly groupedView = computed(
     () => this.aggregated() && this.grouped() && !this.statisticsMode(),
   );
+  readonly tableRows = computed<StatusRow[]>(() =>
+    this.groupedView()
+      ? this.visibleGroups().map((group) => ({
+          key: 'group|' + group.id,
+          name: group.name,
+          configuration: group.configuration,
+          group,
+        }))
+      : this.visibleAdapters().map((adapter) => ({
+          key: this.rowKey(adapter),
+          name: adapter.name,
+          configuration: adapter.configuration,
+          adapter,
+        })),
+  );
+  readonly statusKey = (row: StatusRow) => row.key;
+  readonly statusName = (row: StatusRow) => row.name;
+  /** Simple: naam, configuratie, status, verwerkt en fouten. Advanced: ook opslag, receivers, ids. */
+  readonly columns = computed<TableColumn<StatusRow>[]>(() => {
+    const flatCluster = this.aggregated() && !this.groupedView();
+    const first = (row: StatusRow) => row.adapter ?? row.group?.rows[0];
+    return [
+      { key: 'name', label: 'Adapter' },
+      { key: 'configuration', label: 'Configuration' },
+      ...(flatCluster
+        ? [
+            {
+              key: 'instance',
+              label: 'Instance',
+              value: (row: StatusRow) => row.adapter?.instance?.memberLabel,
+            },
+          ]
+        : []),
+      { key: 'state', label: 'State' },
+      {
+        key: 'processed',
+        label: 'Processed',
+        align: 'end',
+        value: (row) =>
+          row.group
+            ? compact(row.group.processed)
+            : row.adapter?.messagesProcessed === undefined
+              ? undefined
+              : compact(row.adapter.messagesProcessed),
+      },
+      {
+        key: 'errors',
+        label: 'Errors',
+        align: 'end',
+        value: (row) => (row.group ? row.group.inError : row.adapter?.messagesInError),
+      },
+      {
+        key: 'errorStore',
+        label: 'Error store',
+        align: 'end',
+        advancedOnly: true,
+        value: (row) =>
+          row.group ? row.group.errorStore : (row.adapter?.errorStoreMessageCount ?? 0),
+      },
+      {
+        key: 'receivers',
+        label: 'Receivers',
+        align: 'end',
+        advancedOnly: true,
+        value: (row) => first(row)?.receivers?.length ?? 0,
+      },
+      {
+        key: 'id',
+        label: 'Id',
+        mono: true,
+        advancedOnly: true,
+        value: (row) => (row.group ? row.group.id : row.key),
+      },
+    ];
+  });
+  /** De gekozen rij volgt de URL (?adapter=&in=&on=), dus deep links openen het paneel. */
+  readonly selectedKey = computed<string | null>(() => {
+    if (this.statisticsMode() || !this.selected()) return null;
+    if (this.groupedView()) {
+      const configuration = this.openIn() || this.configuration();
+      const group = this.groups().find(
+        (g) => g.name === this.selected() && g.configuration === configuration,
+      );
+      return group ? 'group|' + group.id : null;
+    }
+    const adapter = this.selectedAdapter();
+    return adapter ? this.rowKey(adapter) : null;
+  });
+
+  selectRow(key: string | null): void {
+    if (key === null) {
+      this.updateQuery({ adapter: null, in: null, on: null });
+      return;
+    }
+    const row = this.tableRows().find((r) => r.key === key);
+    if (!row) return;
+    this.updateQuery({
+      adapter: row.name,
+      in: row.configuration === this.configuration() ? null : row.configuration,
+      on: row.adapter?.instance?.memberKey ?? null,
+    });
+  }
+
   readonly pipeStats = computed(() => metrics(this.statistics()?.durationPerPipe));
   readonly slowestFirst = signal(false);
   readonly durationBars = computed(() => pipeBars(this.pipeStats(), this.slowestFirst()));
@@ -424,6 +551,7 @@ export class AdapterStatus implements OnInit {
         this.instanceFilter.set(name ? '' : (query.get('instance') ?? ''));
         this.grouped.set(query.get('view') !== 'flat');
         this.openOn.set(query.get('on') ?? '');
+        this.openIn.set(name ? '' : (query.get('in') ?? ''));
         const state = query.get('state');
         this.filter.set(
           name
@@ -468,25 +596,6 @@ export class AdapterStatus implements OnInit {
     );
   }
 
-  isExpanded(group: ReplicaGroup): boolean {
-    return (
-      this.expandedGroups().has(group.id) ||
-      (!!this.selectedAdapter() && group.rows.includes(this.selectedAdapter()!))
-    );
-  }
-
-  toggleGroup(group: ReplicaGroup): void {
-    const open = this.isExpanded(group);
-    this.expandedGroups.update((all) => {
-      const next = new Set(all);
-      if (open) next.delete(group.id);
-      else next.add(group.id);
-      return next;
-    });
-    if (open && this.selectedAdapter() && group.rows.includes(this.selectedAdapter()!))
-      this.updateQuery({ adapter: null, on: null });
-  }
-
   groupLabel(group: ReplicaGroup): string {
     return `${group.running}/${group.total} running`;
   }
@@ -524,7 +633,7 @@ export class AdapterStatus implements OnInit {
 
   attentionQuery(adapter: Adapter): Record<string, string> {
     return {
-      configuration: adapter.configuration,
+      in: adapter.configuration,
       adapter: adapter.name,
       ...(adapter.instance ? { on: adapter.instance.memberKey } : {}),
     };
@@ -550,7 +659,7 @@ export class AdapterStatus implements OnInit {
 
   chooseConfiguration(value: string): void {
     this.limit.set(50);
-    this.updateQuery({ configuration: value || null, adapter: null });
+    this.updateQuery({ configuration: value || null, adapter: null, in: null, on: null });
   }
 
   changeSearch(value: string): void {
@@ -570,29 +679,6 @@ export class AdapterStatus implements OnInit {
 
   canBrowse(): boolean {
     return this.permissions().has('browseMessages') && this.permissions().has('browseMessage');
-  }
-
-  /** Adapters in fout staan open zonder dat de URL verandert; sluiten onthoudt de keuze. */
-  private readonly autoOpen = signal<ReadonlySet<string>>(new Set());
-
-  isOpen(adapter: Adapter): boolean {
-    if (this.statisticsMode()) return false;
-    return this.selectedAdapter() === adapter || this.autoOpen().has(this.rowKey(adapter));
-  }
-
-  toggleDetails(adapter: Adapter): void {
-    const key = this.rowKey(adapter);
-    if (this.autoOpen().has(key) && this.selectedAdapter() !== adapter) {
-      this.autoOpen.update((keys) => new Set([...keys].filter((item) => item !== key)));
-      return;
-    }
-    const current = this.selectedAdapter();
-    const closing = current === adapter;
-    this.updateQuery({
-      configuration: adapter.configuration,
-      adapter: closing ? null : adapter.name,
-      on: closing ? null : (adapter.instance?.memberKey ?? null),
-    });
   }
 
   attention(adapter: Adapter): boolean {
@@ -698,14 +784,6 @@ export class AdapterStatus implements OnInit {
           this.configurations.set(configurations);
           this.adapters.set(Object.values(adapters));
           this.loadedAt.set(Date.now());
-          if (!this.loaded())
-            this.autoOpen.set(
-              new Set(
-                this.adapters()
-                  .filter((adapter) => isErrorState(adapter.state))
-                  .map((adapter) => this.rowKey(adapter)),
-              ),
-            );
           this.loaded.set(true);
           this.refreshing.set(false);
           this.error.set('');
@@ -726,14 +804,6 @@ export class AdapterStatus implements OnInit {
     this.configurations.set(this.aggregator.configurations());
     this.adapters.set(this.aggregator.adapters());
     this.loadedAt.set(this.aggregator.completedAt() ?? Date.now());
-    if (!this.loaded())
-      this.autoOpen.set(
-        new Set(
-          this.adapters()
-            .filter((adapter) => isErrorState(adapter.state))
-            .map((adapter) => this.rowKey(adapter)),
-        ),
-      );
     this.loaded.set(true);
     this.refreshing.set(false);
     this.error.set(

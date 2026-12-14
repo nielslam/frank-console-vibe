@@ -123,10 +123,15 @@ test('grouped menu: Testing, Troubleshooting and Management are one click away, 
   // Upstream names are the menu labels; no item repeats its name as a subtitle.
   await expect(menu.getByRole('link', { name: 'Ibisstore Summary', exact: true })).toBeVisible();
   await expect(menu.locator('.nav-legacy')).toHaveCount(0);
-  // Rail: shortcuts straight to the tasks.
-  const rail = page.getByRole('navigation', { name: 'Shortcuts', exact: true });
-  await expect(rail.getByRole('link')).toHaveCount(6);
-  await rail.getByRole('link', { name: 'Ladybug' }).click();
+  // No icon rail: Console Settings and Sign out sit at the bottom of the menu panel.
+  await expect(page.getByRole('navigation', { name: 'Shortcuts', exact: true })).toHaveCount(0);
+  await expect(page.locator('.rail')).toHaveCount(0);
+  const footer = page.getByRole('navigation', { name: 'Console', exact: true });
+  await expect(footer.getByRole('link')).toHaveText(['Console Settings', 'Sign out']);
+  // The yellow logo tile stays square.
+  const tile = await page.locator('.sidebar .brand-mark').boundingBox();
+  expect(Math.round(tile!.width)).toBe(Math.round(tile!.height));
+  await menu.getByRole('link', { name: 'Ladybug', exact: true }).click();
   await expect(page).toHaveURL(/#\/testing\/ladybug$/);
   // Longest match: only Ladybug is current, not the Testing Overview.
   await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
@@ -181,8 +186,14 @@ test('status header: KPIs, state chart, attention list and shortcuts from loaded
     'href',
     '#/test-pipeline?configuration=Payments&adapter=Invoice',
   );
-  // An adapter in error opens its details without changing the URL.
-  await expect(page.getByRole('button', { name: 'Close details' })).toHaveCount(1);
+  // One compact row per adapter; no detail panel opens by itself.
+  await expect(
+    page
+      .getByTestId('adapter-table')
+      .getByRole('row', { name: /Invoice/ })
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Close details/ })).toHaveCount(0);
   expect(requests.filter((p) => p.endsWith('/statistics'))).toEqual([]);
   // Table alternative for the chart.
   await chart.getByRole('button', { name: 'Show as table' }).click();
@@ -277,10 +288,21 @@ test.describe('390px', () => {
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       ).toBe(true);
     }
-    const toggle = page.getByRole('button', { name: 'Menu' });
+    // De knop zelf: zolang de lade open is, is de rest van de pagina inert.
+    const toggle = page.locator('.topbar button[aria-controls="sidebar"]');
     await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeHidden();
+    const logo = await page.getByRole('banner').locator('.brand-mark').boundingBox();
+    expect(Math.round(logo!.width)).toBe(Math.round(logo!.height));
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // Off-canvas drawer: Escape closes it and returns focus to the menu button.
+    await expect(page.getByRole('navigation', { name: 'Console' })).toBeVisible();
+    await expect(page.locator('#sidebar')).toHaveAttribute('aria-modal', 'true');
+    await expect(page.locator('.main-column')).toHaveAttribute('inert', '');
+    await page.keyboard.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+    await toggle.click();
     const box = await page
       .getByRole('navigation', { name: 'Main menu' })
       .getByRole('link', { name: /Logging/ })
@@ -314,10 +336,19 @@ test.describe('Simple view (default without saved settings)', () => {
     await page.getByRole('button', { name: 'Tools for Adapter Status' }).click();
     await expect(page.getByRole('menuitem', { name: 'Test a PipeLine' })).toBeVisible();
     await page.keyboard.press('Escape');
-    // Secundaire taken zitten in de details, niet op elke kaart.
-    const echo = page.getByRole('article', { name: 'Echo' });
-    await expect(echo.getByRole('link', { name: 'Test Echo' })).toHaveCount(0);
-    await echo.getByRole('button', { name: 'Details and warnings' }).click();
+    // Compacte tabel zonder knoppen per rij; taken staan in het detailpaneel.
+    await expect(page.getByTestId('kpi-strip')).toBeVisible();
+    const table = page.getByTestId('adapter-table');
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Adapter',
+      'Configuration',
+      'State',
+      'Processed',
+      'Errors',
+    ]);
+    await expect(page.getByRole('link', { name: 'Test Echo' })).toHaveCount(0);
+    await table.getByRole('button', { name: 'Echo', exact: true }).click();
+    const echo = page.getByRole('region', { name: 'Echo' });
     await expect(echo.getByRole('link', { name: 'Test Echo' })).toBeVisible();
   });
 
@@ -330,13 +361,17 @@ test.describe('Simple view (default without saved settings)', () => {
   });
 });
 
-test('Advanced keeps charts, counts and every task on the card', async ({ page }) => {
+test('Advanced keeps charts and shows every column in the table', async ({ page }) => {
   await mockApi(page);
   await page.goto(path + '#/status');
   await expect(page.locator('html')).toHaveAttribute('data-view', 'advanced');
   const overview = page.getByRole('region', { name: 'Summary' });
   await expect(overview.getByRole('figure', { name: 'Adapter states' })).toBeVisible();
-  await expect(page.getByText(/Error messages:/).first()).toBeVisible();
+  await expect(page.getByTestId('adapter-table').getByRole('columnheader')).toContainText([
+    'Error store',
+    'Receivers',
+    'Id',
+  ]);
   await page.goto(path + '#/statistics');
   await expect(page.getByRole('figure', { name: /Most errors per adapter/ })).toBeVisible();
 });

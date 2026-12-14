@@ -1,5 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
@@ -19,7 +31,7 @@ import {
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
 import { InstancePicker } from './instance-picker';
-import { NAVIGATION, RAIL, menuItemFor, navLabel, navigation, permitted } from './search-index';
+import { NAVIGATION, menuItemFor, navLabel, navigation, permitted } from './search-index';
 import { Aggregator } from './aggregator';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
@@ -157,12 +169,16 @@ const ICONS: Record<string, string> = {
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
-  host: { '(document:click)': 'onDocumentClick($event)' },
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown)': 'onDocumentKeydown($event)',
+  },
 })
 export class App implements OnInit {
   private readonly api = inject(FrankApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   protected readonly cluster = inject(ClusterService);
   private readonly aggregator = inject(Aggregator);
   private readonly documentTitle = inject(Title);
@@ -196,14 +212,75 @@ export class App implements OnInit {
   readonly view = inject(ViewMode);
   private readonly settings = inject(SettingsService);
   readonly navigation = computed(() => navigation(this.links(), this.view.mode()));
-  readonly rail = computed(() =>
-    RAIL.map((path) => NAVIGATION.find((item) => item.path === path)!).filter((item) =>
-      permitted(item, this.links()),
-    ),
-  );
   readonly navLabel = navLabel;
-  /** Menu op smalle schermen: dicht tot de gebruiker het opent; sluit na elke navigatie. */
+  /** Menu op smalle schermen: lade achter de knop Menu; sluit na elke navigatie. */
   readonly menuOpen = signal(false);
+  /** Smal scherm (lade-modus, zie app.css ≤760px). */
+  private readonly narrowQuery =
+    typeof matchMedia === 'function' ? matchMedia('(max-width: 760px)') : undefined;
+  private readonly narrow = signal(this.narrowQuery?.matches ?? false);
+  private readonly watchNarrow = this.narrowQuery?.addEventListener('change', (e) =>
+    this.narrow.set(e.matches),
+  );
+  /** Open lade: modaal; de rest van de pagina is inert zodat Tab in het menu blijft. */
+  readonly drawerOpen = computed(() => this.menuOpen() && this.narrow());
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+
+  private readonly palette = viewChild(CommandPalette);
+  /** Ctrl/Cmd+K tijdens het laden gaat niet verloren: het zoekvenster opent zodra de shell klaar is. */
+  private readonly pendingPalette = signal(false);
+  private typedAhead = '';
+  private submitAhead = false;
+  private readonly openPendingPalette = effect(() => {
+    const palette = this.palette();
+    if (!palette || !this.pendingPalette()) return;
+    this.pendingPalette.set(false);
+    palette.showWith(this.typedAhead, this.submitAhead);
+    this.typedAhead = '';
+    this.submitAhead = false;
+  });
+
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.drawerOpen()) {
+      event.preventDefault();
+      this.closeMenu(true);
+      return;
+    }
+    if (this.palette()) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.typedAhead = '';
+      this.submitAhead = false;
+      this.pendingPalette.set(!this.bare());
+    } else if (this.pendingPalette() && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+      // Typen vóór het zoekvenster er is: bewaren en straks invullen.
+      event.preventDefault();
+      this.typedAhead += event.key;
+    } else if (this.pendingPalette() && event.key === 'Enter') {
+      event.preventDefault();
+      this.submitAhead = true;
+    }
+  }
+
+  toggleMenu(): void {
+    if (this.menuOpen()) return this.closeMenu(true);
+    this.menuOpen.set(true);
+    // Focus naar het eerste menu-item zodra de lade zichtbaar is.
+    afterNextRender(
+      () => {
+        if (this.drawerOpen()) document.querySelector<HTMLElement>('#sidebar .nav-list a')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  closeMenu(returnFocus = false): void {
+    if (!this.menuOpen()) return;
+    this.menuOpen.set(false);
+    // Na het opheffen van inert (volgende render) kan de knop weer focus krijgen.
+    if (returnFocus)
+      afterNextRender(() => this.menuButton()?.nativeElement.focus(), { injector: this.injector });
+  }
   /** Het ene menu-item dat bij dit scherm hoort (langste overeenkomst, ouder voor subschermen). */
   readonly activeItem = computed(() => activeMenuItem(this.currentPath()));
 

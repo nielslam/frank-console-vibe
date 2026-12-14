@@ -19,7 +19,7 @@ describe('Frank!Console shell', () => {
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('.skip-link')?.textContent).toContain('Skip to content');
-    expect(root.querySelector('.brand-name')?.textContent).toContain('Frank!');
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('Frank!Console');
   });
 
   it('preserves a deployment context and uses separate security and discovery requests', () => {

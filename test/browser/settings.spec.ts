@@ -48,8 +48,11 @@ test('Simple is the default and hides specialist menu items; Advanced shows them
   await expect(menu.getByRole('link', { name: 'Log Settings' })).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-view', 'simple');
 
-  // Rail: tandwiel naar Console Settings.
-  await page.locator('.rail').getByRole('link', { name: 'Console Settings' }).click();
+  // Onderaan het menupaneel: Console Settings.
+  await page
+    .getByRole('navigation', { name: 'Console', exact: true })
+    .getByRole('link', { name: 'Console Settings' })
+    .click();
   await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Console Settings' })).toBeVisible();
   const view = page.getByRole('group', { name: 'View' });
@@ -80,6 +83,7 @@ test('settings validate numbers, set the start page and can be found via search'
 }) => {
   await api(page);
   await page.goto(path + '#/status');
+  await expect(page.getByRole('heading', { level: 1, name: 'Adapter Status' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await page
     .getByRole('combobox', { name: 'Search page, configuration or adapter' })
@@ -116,3 +120,4 @@ test('settings page works at 390px', async ({ page }) => {
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
 });
+

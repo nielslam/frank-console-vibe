@@ -126,9 +126,7 @@ test('known deep links keep their existing hash path', async ({ page }) => {
   await currentApi(page);
   await page.goto(path + '#/logging/console/test.log');
   await expect(page.getByRole('heading', { name: 'test.log' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-    'Log File',
-  );
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Log File');
   await expect(page).toHaveURL(/#\/logging\/console\/test\.log$/);
 });
 
@@ -185,24 +183,23 @@ test('filters a large list by receiver and attention, bounds rendering, and reta
   await currentApi(page, options);
   await page.goto(path + '#/status');
   await expect(page.getByText('132 adapters found')).toBeVisible();
-  await expect(page.getByRole('article')).toHaveCount(50);
+  const rows = page.getByTestId('adapter-table').locator('tbody tr');
+  await expect(rows).toHaveCount(50);
   await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(page.getByRole('article')).toHaveCount(100);
+  await expect(rows).toHaveCount(100);
   await page.getByLabel('Search adapter or receiver').fill('UniekeReceiver');
-  await expect(page.getByRole('heading', { name: 'Adapter-103' })).toBeVisible();
-  await expect(page.getByRole('article')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Details and warnings' }).click();
-  await expect(page.getByText('UniekeReceiver')).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'Adapters' }).getByText('Stopped', { exact: true }),
-  ).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole('button', { name: 'Adapter-103', exact: true }).click();
+  const detail = page.getByRole('region', { name: 'Adapter-103' });
+  await expect(detail.getByText('UniekeReceiver')).toBeVisible();
+  await expect(detail.getByText('Stopped', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start receiver' })).toHaveCount(0);
   await page.getByLabel('State', { exact: true }).selectOption('attention');
-  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   options.adaptersStatus = 502;
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('may be outdated');
-  await expect(page.getByRole('heading', { name: 'Adapter-103' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Adapter-103', exact: true })).toBeVisible();
   await page.getByLabel('Configuration', { exact: true }).selectOption('Leeg');
   await expect(page.getByText('No adapters found for this selection.')).toBeVisible();
 });
@@ -266,7 +263,7 @@ test('task: open an adapter in a specific configuration via normal navigation', 
     .getByRole('link', { name: /^Adapter Status/ })
     .click();
   await page.getByLabel('Configuration', { exact: true }).selectOption('PaymentsDemo');
-  await page.getByRole('button', { name: 'Details and warnings' }).click();
+  await page.getByRole('button', { name: 'Echo', exact: true }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=Echo/);
   await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
 });

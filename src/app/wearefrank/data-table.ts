@@ -193,7 +193,8 @@ export class DetailTemplate {
       max-width: 20rem;
     }
     .wf-data-table__select {
-      min-height: 0;
+      /* WCAG 2.5.8: doel minstens 24px hoog. */
+      min-height: 24px;
       padding: 0;
       border: 0;
       background: none;
