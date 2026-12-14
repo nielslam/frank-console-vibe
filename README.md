@@ -146,6 +146,17 @@ configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat de
 in meerdere configuraties apart te openen is. Pijltjestoetsen kiezen, Enter opent en Escape sluit
 en zet de focus terug.
 
+Met een leeg zoekveld staan bovenaan de laatste acht bezochte pagina's en objecten (adapters,
+opslagen, logbestanden, configuraties, statistieken, testdoelen), in een cluster met hun instantie.
+Per viewer in `localStorage`: alleen route en instantiesleutel, nooit bericht-id's of inhoud. Items
+zonder recht vallen weg; een verdwenen instantie maakt een item grijs. Uitzetten of wissen kan in
+Console Settings (*Remember recent items*, *Clear recent items*). De groep **Actions** voert
+commando's uit: *Stop/Start adapter …*, *Reload configuration …*, *Resend error store of …* (opent
+de opslag), *Refresh*, *Switch instance to …*, *Toggle Simple/Advanced view* en *Open Console
+Settings*. Zoek op werkwoord plus naam (`stop invoice`) of begin met `>` voor alleen acties. Acties
+volgen dezelfde rechten als de knoppen; elke wijziging opent eerst de bevestiging met doel, instantie
+en gevolg.
+
 Het palet toont alleen wat de rol mag openen en indexeert alleen namen van configuraties,
 adapters en receivers. Berichten, payloads en instellingen worden niet opgevraagd.
 Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-zoekbaarheid.md).

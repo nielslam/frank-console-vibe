@@ -124,8 +124,13 @@ export class ConfirmDialog {
   readonly confirmation = input<Confirmation | null>(null);
   private readonly cluster = inject(ClusterService);
   /** In een cluster noemt elke bevestiging de instantie waarop de actie uitgevoerd wordt. */
+  /** Optioneel: de actie gaat naar dit member in plaats van het gekozen member (All instances). */
+  readonly memberId = input<string | null>(null);
   readonly instance = computed(() => {
-    const member = this.cluster.selected();
+    const id = this.memberId();
+    const member = id
+      ? this.cluster.members().find((candidate) => candidate.id === id)
+      : this.cluster.selected();
     return member
       ? `${this.cluster.label(member)} · ${member.attributes?.name ?? memberHost(member)} · ${member.address}`
       : '';

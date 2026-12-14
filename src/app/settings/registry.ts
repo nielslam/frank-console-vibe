@@ -128,6 +128,14 @@ export const SETTINGS = [
     default: '/status',
     options: START_PAGES,
   }),
+  toggle({
+    key: 'navigation.rememberRecent',
+    label: 'Remember recent items',
+    description:
+      'Show the pages and objects you opened last at the top of search (Ctrl/Cmd+K). Only names and links are kept, in this browser.',
+    section: 'navigation',
+    default: true,
+  }),
   number({
     key: 'refresh.interval',
     label: 'Refresh interval',

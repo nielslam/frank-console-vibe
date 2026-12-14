@@ -30,6 +30,7 @@ import {
 } from './cluster';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
+import { RecentItems } from './recent-items';
 import { InstancePicker } from './instance-picker';
 import { NAVIGATION, menuItemFor, navLabel, navigation, permitted } from './search-index';
 import { Aggregator } from './aggregator';
@@ -211,6 +212,7 @@ export class App implements OnInit {
   /** Simple/Advanced en dichtheid; injecteren zet ook data-view/data-density op <html>. */
   readonly view = inject(ViewMode);
   private readonly settings = inject(SettingsService);
+  private readonly recentItems = inject(RecentItems);
   readonly navigation = computed(() => navigation(this.links(), this.view.mode()));
   readonly navLabel = navLabel;
   /** Menu op smalle schermen: lade achter de knop Menu; sluit na elke navigatie. */
@@ -434,7 +436,10 @@ export class App implements OnInit {
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroy),
       )
-      .subscribe((event) => this.openRoute(event.urlAfterRedirects));
+      .subscribe((event) => {
+        this.openRoute(event.urlAfterRedirects);
+        this.rememberVisit(event.urlAfterRedirects);
+      });
     if (this.router.navigated) this.openRoute(this.router.url);
     // Ledenlijst verversen: nieuwe of verdwenen instanties verschijnen zonder herladen.
     const poll = setInterval(
@@ -536,9 +541,19 @@ export class App implements OnInit {
           this.links.set(permissions);
           this.state.set('ready');
           this.afterSync();
+          this.recentItems.use(info.userName ?? '');
+          this.rememberVisit(this.router.url);
         },
         error: (error: HttpErrorResponse) => this.report(error),
       });
+  }
+
+  /** Recent bezochte pagina's en objecten voor het palet; alleen route en instantie. */
+  private rememberVisit(url: string): void {
+    if (this.state() !== 'ready') return;
+    // In een cluster volgt nog een navigatie die `?member=` toevoegt; die telt.
+    if (this.cluster.active() && !memberFromUrl(url)) return;
+    this.recentItems.record(url);
   }
 
   /** URL bijwerken met de gekozen instantie, of `member=all` bij alle instanties samen. */

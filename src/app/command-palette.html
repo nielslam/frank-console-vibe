@@ -22,7 +22,7 @@
       aria-controls="palette-results"
       [attr.aria-expanded]="results().length > 0"
       [attr.aria-activedescendant]="activeId() ? 'palette-opt-' + active() : null"
-      placeholder="Search page, configuration or adapter"
+      placeholder="Search page, configuration or adapter. Type > for actions"
       autocomplete="off"
       [value]="query()"
       (input)="changeQuery(field.value)"
@@ -39,15 +39,20 @@
             role="option"
             tabindex="-1"
             [id]="optionId(result)"
-            [href]="href(result.url)"
+            [attr.href]="result.action || result.disabled ? null : href(result.url)"
             [attr.aria-selected]="result.id === activeId()"
+            [attr.aria-disabled]="result.disabled ? true : null"
             [class.active]="result.id === activeId()"
-            (click)="go(result.url, $event)"
+            [class.disabled]="!!result.disabled"
+            [attr.data-action]="result.action ? result.action.kind : null"
+            (click)="choose(result, $event)"
           >
             <wf-icon class="icon" aria-hidden="true" [name]="iconName(result.icon)" [size]="16" />
             <span class="label">
               <strong>{{ result.title }}</strong>
-              @if (result.matched) {
+              @if (result.action && confirms(result.action)) {
+                <span class="matched">Asks for confirmation</span>
+              } @else if (result.matched) {
                 <span class="matched">also known as “{{ result.matched }}”</span>
               }
             </span>
@@ -67,7 +72,19 @@
     } @else if (query() && !results().length) {
       No results for “{{ query() }}”.
     } @else {
-      @if (results().length === 1) {1 result} @else { {{ results().length }} results}. Arrow keys select, Enter opens, Escape closes.
+      @if (results().length === 1) {
+        1 result
+      } @else {
+        {{ results().length }} results
+      }
+      . Arrow keys select, Enter opens or runs, Escape closes. Type &gt; for actions only.
     }
   </p>
 </dialog>
+<app-confirm-dialog
+  [confirmation]="pending()?.confirmation ?? null"
+  [memberId]="pendingMember()"
+  (confirmed)="confirmPending()"
+  (cancelled)="cancelPending()"
+/>
+<p class="palette-notice" role="status" data-testid="palette-notice">{{ notice() }}</p>

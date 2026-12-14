@@ -271,9 +271,11 @@ test('test pipeline is prefilled from the URL and remembers recent targets', asy
   await recent.getByRole('link', { name: /Invoice/ }).click();
   await expect(page).toHaveURL(/configuration=Payments&adapter=Invoice/);
   await page.keyboard.press('ControlOrMeta+k');
-  await expect(page.getByRole('group', { name: 'Recent' }).getByRole('option')).toHaveText(
+  // Recent bezocht, nieuwste eerst; het geteste doel staat er niet dubbel in.
+  await expect(page.getByRole('group', { name: 'Recent' }).getByRole('option')).toHaveText([
     /Test a PipeLine · Invoice/,
-  );
+    /Test a PipeLine · Echo/,
+  ]);
 });
 
 test.describe('390px', () => {

@@ -38,10 +38,11 @@ describe('settings registry', () => {
     }
   });
 
-  it('starts in Simple, comfortable, on Adapter Status, all instances, 30 s', () => {
+  it('starts in Simple, comfortable, on Adapter Status, remembering recent items, all instances, 30 s', () => {
     expect(defaults()).toEqual({
       'appearance.view': 'simple',
       'appearance.density': 'comfortable',
+      'navigation.rememberRecent': true,
       'navigation.startPage': '/status',
       'refresh.interval': 30,
       'cluster.defaultInstance': 'all',

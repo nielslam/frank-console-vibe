@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FrankApi } from '../frank-api';
+import { RecentItems } from '../recent-items';
 import { Icon } from '../wearefrank/icon';
 import { PageHeader } from '../wearefrank/page-header';
 import { MenuItem } from '../wearefrank/action-menu';
@@ -112,6 +113,16 @@ import { ViewMode } from './view-mode';
                     <p class="setting__help" [id]="'help-' + setting.key">
                       {{ setting.description }}
                     </p>
+                    @if (setting.key === 'navigation.rememberRecent') {
+                      <button
+                        type="button"
+                        class="btn setting__clear"
+                        [disabled]="!recent.visits().length"
+                        (click)="clearRecent()"
+                      >
+                        <wf-icon name="close" [size]="16" />Clear recent items
+                      </button>
+                    }
                   </div>
                 }
                 @default {
@@ -253,6 +264,9 @@ import { ViewMode } from './view-mode';
       color: var(--color-danger-text);
       font-size: 0.8125rem;
     }
+    .setting__clear {
+      margin-top: 8px;
+    }
     .setting__reset {
       flex: none;
     }
@@ -267,6 +281,7 @@ export class SettingsPage {
   protected readonly settings = inject(SettingsService);
   private readonly view = inject(ViewMode);
   private readonly permissions = inject(FrankApi).permissions;
+  protected readonly recent = inject(RecentItems);
   readonly status = signal('');
   readonly errors = signal<Partial<Record<string, string>>>({});
   readonly actions: MenuItem[] = [
@@ -313,6 +328,11 @@ export class SettingsPage {
     this.settings.reset(key as SettingKey);
     this.errors.update((errors) => ({ ...errors, [key]: undefined }));
     this.status.set(`${definition(key as SettingKey).label} reset to default.`);
+  }
+
+  clearRecent(): void {
+    this.recent.clear();
+    this.status.set('Recent items cleared.');
   }
 
   onAction(id: string): void {

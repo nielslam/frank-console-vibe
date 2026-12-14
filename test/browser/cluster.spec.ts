@@ -345,3 +345,46 @@ test('single instance: no badge, no Instances page, landing stays on Adapter Sta
     page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Logging' }),
   ).toHaveAttribute('href', /#\/logging$/);
 });
+
+test('palette: >stop opens the confirmation and stops the adapter on its own instance', async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  const mock = await mockCluster(page);
+  await page.goto(path + '#/status?member=all');
+  await expect(page.getByText('EchoOnTwo').first()).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press('ControlOrMeta+k');
+  const field = page.getByRole('combobox', { name: 'Search page, configuration or adapter' });
+  await field.fill('>stop two');
+  const options = page.getByRole('listbox').getByRole('option');
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toContainText('Stop adapter EchoOnTwo');
+  await expect(options.first()).toContainText('FrankCluster (frank-cluster-frank-2)');
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('dialog', { name: 'Stop adapter?' });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByTestId('confirm-instance')).toContainText(
+    'FrankCluster (frank-cluster-frank-2)',
+  );
+  await expect(confirm).toContainText('EchoOnTwo');
+  // Niets gemuteerd vóór de bevestiging.
+  expect(mock.puts).toEqual([]);
+  await confirm.getByRole('button', { name: 'Stop adapter' }).click();
+  await expect.poll(() => mock.puts).toEqual(['configurations/Payments/adapters/EchoOnTwo@bbbb-2']);
+  await expect(page.getByTestId('palette-notice')).toContainText('Frank accepted the command');
+});
+
+test('palette: recent items name their instance', async ({ page }) => {
+  test.setTimeout(45_000);
+  await mockCluster(page);
+  await page.goto(
+    path + '#/status?configuration=Payments&adapter=EchoOnOne&member=frank-cluster-frank-1',
+  );
+  await expect(page.getByText('EchoOnOne').first()).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press('ControlOrMeta+k');
+  const recent = page.getByRole('group', { name: 'Recent' });
+  await expect(recent.getByRole('option').first()).toContainText('EchoOnOne');
+  await expect(recent.getByRole('option').first()).toContainText(
+    'FrankCluster (frank-cluster-frank-1)',
+  );
+});

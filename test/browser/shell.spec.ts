@@ -317,3 +317,40 @@ test('search leaves out pages the role may not open', async ({ page }) => {
   ).toHaveCount(0);
   await expect(page.getByText('No results for “Log Files”.')).toBeVisible();
 });
+
+test('palette: Recent group after visiting pages; observer sees no mutating actions', async ({
+  page,
+}) => {
+  await currentApi(page, duplicates);
+  await page.goto(path + '#/status?configuration=PaymentsDemo&adapter=Echo');
+  await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Logging' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  const recent = page.getByRole('group', { name: 'Recent' }).getByRole('option');
+  await expect(recent.nth(0)).toContainText('Logging');
+  await expect(recent.nth(1)).toContainText('Echo');
+  await expect(recent.nth(1)).toContainText('PaymentsDemo');
+  const field = page.getByRole('combobox', { name: 'Search page, configuration or adapter' });
+  await field.fill('>');
+  const actions = page.getByRole('group', { name: 'Actions' }).getByRole('option');
+  await expect(actions.first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Recent' })).toHaveCount(0);
+  await expect(
+    actions.filter({ hasText: /Stop adapter|Start adapter|Reload configuration/ }),
+  ).toHaveCount(0);
+  await field.fill('>stop echo');
+  await expect(page.getByText('No results for “>stop echo”.')).toBeVisible();
+  // Uitzetten en wissen in Console Settings.
+  await field.fill('>settings');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Console Settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear recent items' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Recent items cleared.' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Recent' })).toHaveCount(0);
+});

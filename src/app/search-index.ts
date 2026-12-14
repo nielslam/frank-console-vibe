@@ -1,4 +1,5 @@
 import { storePath, storeTitle } from './message-store';
+import type { PaletteAction } from './palette-actions';
 
 // Zoekindex voor het commandopalet. Puur en zonder Angular, zodat rechten en
 // indexering los te testen zijn. Alleen namen en toegestane metadata komen erin.
@@ -657,6 +658,14 @@ export interface SearchSource {
     /** All instances: de instantie van deze rij; links openen op dat member. */
     instance?: { key: string; label: string };
   }>;
+  /** Recent bezocht (zie recent-items.ts): alleen bij een lege zoekvraag, al gefilterd op rechten. */
+  visited?: ReadonlyArray<{
+    title: string;
+    context: string;
+    url: string;
+    icon: string;
+    disabled?: string;
+  }>;
   /** Recent geteste adapters (Pipeline testen); alleen configuratie en adapternaam. */
   recent?: ReadonlyArray<{ configuration: string; adapter: string }>;
   /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
@@ -672,7 +681,14 @@ export interface SearchSource {
 }
 
 export type SearchGroup =
-  'Recent' | 'Pages' | 'Instances' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
+  | 'Recent'
+  | 'Actions'
+  | 'Pages'
+  | 'Instances'
+  | 'Configurations'
+  | 'Adapters'
+  | 'Message storage'
+  | 'Advanced';
 
 export interface SearchEntry {
   id: string;
@@ -683,6 +699,14 @@ export interface SearchEntry {
   url: string;
   icon: string;
   terms: string[];
+  /** Alleen tonen bij een lege zoekvraag (recent bezocht). */
+  emptyOnly?: boolean;
+  /** Niet tonen bij een lege zoekvraag (staat er dan al als recent bezocht). */
+  queryOnly?: boolean;
+  /** Grijs en niet te openen, met de reden. */
+  disabled?: string;
+  /** Commando in plaats van een link; zie palette-actions.ts. */
+  action?: PaletteAction;
 }
 
 export interface SearchResult extends SearchEntry {
@@ -692,6 +716,7 @@ export interface SearchResult extends SearchEntry {
 
 export const GROUPS: SearchGroup[] = [
   'Recent',
+  'Actions',
   'Pages',
   'Instances',
   'Configurations',
@@ -744,9 +769,31 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       ...item.synonyms,
     ],
   }));
+  const visitedUrls = new Set<string>();
+  for (const [index, visit] of (source.visited ?? []).entries()) {
+    visitedUrls.add(visit.url.replace(/[?&]member=[^&]*/, ''));
+    entries.push({
+      id: `visited:${index}:${visit.url}`,
+      group: 'Recent',
+      title: visit.title,
+      context: visit.context,
+      url: visit.url,
+      icon: visit.icon,
+      terms: [visit.title],
+      emptyOnly: true,
+      disabled: visit.disabled,
+    });
+  }
   if (allowed('testPipeLine'))
     for (const target of source.recent ?? []) {
+      const url = link('/test-pipeline', {
+        configuration: target.configuration,
+        adapter: target.adapter,
+      });
+      // Al zichtbaar als recent bezocht item: niet dubbel in de lege lijst.
+      const seen = visitedUrls.has(url);
       entries.push({
+        queryOnly: seen || undefined,
         id: `recent:${target.configuration}/${target.adapter}`,
         group: 'Recent',
         title: `Test a PipeLine · ${target.adapter}`,
@@ -925,14 +972,26 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
 }
 
 export function search(index: SearchEntry[], query: string, limit = 8): SearchResult[] {
-  const needle = normalize(query);
+  // '>' zoals in VS Code: alleen acties.
+  const trimmed = query.trimStart();
+  const actionsOnly = trimmed.startsWith('>');
+  const needle = normalize(actionsOnly ? trimmed.slice(1) : query);
+  const tokens = needle.split(' ').filter(Boolean);
   const ranked: Array<{ result: SearchResult; score: number }> = [];
   for (const entry of index) {
+    if (actionsOnly && entry.group !== 'Actions') continue;
     if (!needle) {
-      if (entry.group === 'Recent' || entry.group === 'Pages' || entry.group === 'Advanced')
+      if (entry.queryOnly) continue;
+      if (
+        actionsOnly ||
+        entry.group === 'Recent' ||
+        entry.group === 'Pages' ||
+        entry.group === 'Advanced'
+      )
         ranked.push({ result: entry, score: 0 });
       continue;
     }
+    if (entry.emptyOnly) continue;
     let best: { score: number; term: string } | undefined;
     entry.terms.forEach((term, position) => {
       const value = normalize(term);
@@ -941,6 +1000,11 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
         (position === 0 ? 1 : 0);
       if (score > 1 && (!best || score > best.score)) best = { score, term };
     });
+    // Acties: werkwoord plus (deel van de) naam, in willekeurige volgorde: 'stop invoice'.
+    if (!best && entry.group === 'Actions' && tokens.length > 1) {
+      const words = normalize(entry.terms.join(' '));
+      if (tokens.every((token) => words.includes(token))) best = { score: 2, term: entry.title };
+    }
     if (best)
       ranked.push({
         result: { ...entry, matched: best.term === entry.title ? undefined : best.term },
@@ -951,16 +1015,21 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
     (a, b) =>
       GROUPS.indexOf(a.result.group) - GROUPS.indexOf(b.result.group) ||
       b.score - a.score ||
-      a.result.title.localeCompare(b.result.title) ||
-      a.result.context.localeCompare(b.result.context),
+      (a.result.emptyOnly || b.result.emptyOnly
+        ? 0
+        : a.result.title.localeCompare(b.result.title)) ||
+      (a.result.emptyOnly || b.result.emptyOnly
+        ? 0
+        : a.result.context.localeCompare(b.result.context)),
   );
   // Per groep begrenzen houdt de lijst kort, ook bij honderden adapters.
+  const max = actionsOnly ? Math.max(limit, 20) : limit;
   const counts = new Map<SearchGroup, number>();
   return ranked
     .map(({ result }) => result)
     .filter((result) => {
       const count = (counts.get(result.group) ?? 0) + 1;
       counts.set(result.group, count);
-      return count <= limit;
+      return count <= max;
     });
 }
