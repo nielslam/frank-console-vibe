@@ -19,6 +19,7 @@ import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi } from './frank-api';
 import { PaletteAction, buildActions, confirmationFor, mutating } from './palette-actions';
 import { RecentItems, recentEntries } from './recent-items';
+import { Watchlist } from './watchlist';
 import { RecentTargets } from './recent-targets';
 import { SettingsService } from './settings/settings.service';
 import { Icon } from './wearefrank/icon';
@@ -56,6 +57,7 @@ export class CommandPalette {
   private readonly cluster = inject(ClusterService);
   private readonly aggregator = inject(Aggregator);
   private readonly visits = inject(RecentItems);
+  private readonly watchlist = inject(Watchlist);
   private readonly settings = inject(SettingsService);
   private readonly configurationsApi = inject(ConfigurationsApi);
   /** All instances: namen uit de gedeelde aggregator, elke adapter met zijn instantie. */
@@ -163,6 +165,7 @@ export class CommandPalette {
         aggregated: this.cluster.aggregated(),
         view: this.settings.value('appearance.view')(),
         instances: this.instances(),
+        pins: this.watchlist.pins(),
         current: this.cluster.aggregated()
           ? ALL_MEMBERS
           : selected
@@ -272,7 +275,15 @@ export class CommandPalette {
       if (confirmation) this.pending.set({ action, confirmation });
       return;
     }
-    if (action.kind === 'refresh') window.location.reload();
+    if (action.kind === 'pin') {
+      const pinned = this.watchlist.isPinned(action.pin);
+      if (pinned !== action.on) this.watchlist.toggle(action.pin);
+      this.announce(
+        action.on
+          ? `Pinned ${action.pin.adapter} to Watching.`
+          : `Unpinned ${action.pin.adapter} from Watching.`,
+      );
+    } else if (action.kind === 'refresh') window.location.reload();
     else if (action.kind === 'view') {
       this.settings.set('appearance.view', action.to);
       this.announce(`Switched to the ${action.to === 'simple' ? 'Simple' : 'Advanced'} view.`);

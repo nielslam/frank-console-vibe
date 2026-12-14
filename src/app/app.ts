@@ -30,6 +30,7 @@ import {
 } from './cluster';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
+import { Watchlist } from './watchlist';
 import { RecentItems } from './recent-items';
 import { InstancePicker } from './instance-picker';
 import { NAVIGATION, menuItemFor, navLabel, navigation, permitted } from './search-index';
@@ -213,6 +214,7 @@ export class App implements OnInit {
   readonly view = inject(ViewMode);
   private readonly settings = inject(SettingsService);
   private readonly recentItems = inject(RecentItems);
+  private readonly watchlist = inject(Watchlist);
   readonly navigation = computed(() => navigation(this.links(), this.view.mode()));
   readonly navLabel = navLabel;
   /** Menu op smalle schermen: lade achter de knop Menu; sluit na elke navigatie. */
@@ -542,6 +544,7 @@ export class App implements OnInit {
           this.state.set('ready');
           this.afterSync();
           this.recentItems.use(info.userName ?? '');
+          this.watchlist.use(info.userName ?? '');
           this.rememberVisit(this.router.url);
         },
         error: (error: HttpErrorResponse) => this.report(error),

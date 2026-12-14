@@ -38,6 +38,9 @@
     <a routerLink="/status" [queryParams]="{ configuration: configuration(), adapter: selected() }">
       Back to Adapter Status
     </a>
+    <ng-container
+      *ngTemplateOutlet="pinButton; context: { $implicit: pinOf(configuration(), selected()) }"
+    />
   </p>
 }
 @if (refreshing()) {
@@ -129,6 +132,90 @@
     }
   </div>
 </ng-template>
+
+<ng-template #pinButton let-pin>
+  <button
+    type="button"
+    class="btn btn--ghost pin"
+    data-testid="pin"
+    [attr.aria-pressed]="isPinned(pin)"
+    [attr.aria-label]="(isPinned(pin) ? 'Unpin ' : 'Pin ') + pin.adapter"
+    [title]="isPinned(pin) ? 'Remove from Watching' : 'Add to Watching'"
+    (click)="togglePin(pin)"
+  >
+    <span aria-hidden="true">{{ isPinned(pin) ? '★' : '☆' }}</span>
+    <span class="pin__text">{{ isPinned(pin) ? 'Pinned' : 'Pin' }}</span>
+  </button>
+</ng-template>
+
+@if (!statisticsMode() && watching().length) {
+  <section class="panel watching" aria-labelledby="watching-title" data-testid="watching">
+    <header class="watching__head">
+      <h2 id="watching-title">Watching</h2>
+      <span class="muted watching__note"
+        >Throughput since this page opened, sampled every {{ pollSeconds() }} s</span
+      >
+    </header>
+    <table class="watching__table">
+      <caption class="visually-hidden">
+        Pinned adapters
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Adapter</th>
+          <th scope="col">State</th>
+          <th scope="col" class="end">Processed</th>
+          <th scope="col" class="end">Errors</th>
+          <th scope="col">Throughput per minute</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of watching(); track row.id) {
+          <tr data-testid="watch-row" [attr.data-adapter]="row.pin.adapter">
+            <th scope="row">
+              <a
+                routerLink="/status"
+                [queryParams]="{ configuration: row.pin.configuration, adapter: row.pin.adapter }"
+                >{{ row.pin.adapter }}</a
+              >
+              <span class="muted watching__where"
+                >{{ row.pin.configuration }}
+                @if (row.pin.instance) {
+                  · {{ row.pin.instance === 'all' ? 'All instances' : row.where }}
+                }
+              </span>
+            </th>
+            @if (row.elsewhere; as other) {
+              <td colspan="4" class="muted">
+                Pinned on {{ other.label }} ·
+                <a routerLink="/status" [queryParams]="{ member: other.key }"
+                  >Open {{ other.label }}</a
+                >
+              </td>
+            } @else if (!row.found.length) {
+              <td colspan="4" class="muted" data-testid="watch-missing">
+                Not found on {{ row.where }}
+              </td>
+            } @else {
+              <td>
+                <wf-status-chip [tone]="stateTone(row.state ?? '')">{{
+                  stateLabel(row.state ?? '')
+                }}</wf-status-chip>
+              </td>
+              <td class="end">{{ compact(row.processed) }}</td>
+              <td class="end">{{ row.errors }}</td>
+              <td><wf-sparkline [points]="row.points" [detail]="row.detail" /></td>
+            }
+            <td class="end">
+              <ng-container *ngTemplateOutlet="pinButton; context: { $implicit: row.pin }" />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+}
 
 @if (overview() && loaded() && adapters().length) {
   <section class="overview" aria-labelledby="overview-title">
@@ -468,12 +555,26 @@
           }
         </span>
       </ng-template>
+      <ng-template wfCell="pin" let-row>
+        <ng-container
+          *ngTemplateOutlet="
+            pinButton;
+            context: { $implicit: pinOf(row.configuration, row.name, row.adapter) }
+          "
+        />
+      </ng-template>
       <ng-template wfDetail let-row>
         @if (row.group; as group) {
           <div class="detail" data-testid="replica-group">
             <p class="detail-meta">
               <wf-status-chip [tone]="groupTone(group)">{{ groupLabel(group) }}</wf-status-chip>
               <span class="muted">{{ group.configuration }}</span>
+              <ng-container
+                *ngTemplateOutlet="
+                  pinButton;
+                  context: { $implicit: pinOf(group.configuration, group.name) }
+                "
+              />
             </p>
             <dl class="facts">
               <dt>Processed</dt>
@@ -526,6 +627,14 @@
                   row.adapter.instance.memberLabel
                 }}</span>
               }
+              <ng-container
+                *ngTemplateOutlet="
+                  pinButton;
+                  context: {
+                    $implicit: pinOf(row.adapter.configuration, row.adapter.name, row.adapter),
+                  }
+                "
+              />
             </p>
             <dl class="facts">
               <dt>Processed</dt>

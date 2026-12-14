@@ -24,6 +24,7 @@ export default defineConfig({
           '**/cluster.spec.ts',
           '**/settings.spec.ts',
           '**/investigate.spec.ts',
+          '**/watchlist.spec.ts',
         ],
   use: {
     baseURL: url,

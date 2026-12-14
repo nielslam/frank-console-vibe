@@ -347,6 +347,7 @@ test.describe('Simple view (default without saved settings)', () => {
       'State',
       'Processed',
       'Errors',
+      'Watch',
     ]);
     await expect(page.getByRole('link', { name: 'Test Echo' })).toHaveCount(0);
     await table.getByRole('button', { name: 'Echo', exact: true }).click();

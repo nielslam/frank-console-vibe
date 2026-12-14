@@ -162,7 +162,10 @@ describe('palette actions', () => {
     expect(admin).toContain('Resend error store of InvoiceProcessing');
     const observer = actions(OBSERVER);
     expect(observer.filter((entry) => entry.action && mutating(entry.action))).toEqual([]);
+    // Vastpinnen verandert niets in Frank en mag dus met alleen leesrecht.
     expect(observer.map((entry) => entry.title)).toEqual([
+      'Pin adapter InvoiceProcessing',
+      'Pin adapter Archive',
       'Refresh',
       'Toggle Simple/Advanced view',
       'Open Console Settings',

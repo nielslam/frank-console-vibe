@@ -707,6 +707,8 @@ export interface SearchEntry {
   disabled?: string;
   /** Commando in plaats van een link; zie palette-actions.ts. */
   action?: PaletteAction;
+  /** Alleen bij een zoekvraag die met een van deze werkwoorden begint (niet bij een losse naam). */
+  verbs?: string[];
 }
 
 export interface SearchResult extends SearchEntry {
@@ -992,6 +994,7 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
       continue;
     }
     if (entry.emptyOnly) continue;
+    if (entry.verbs && !entry.verbs.some((verb) => needle.startsWith(verb))) continue;
     let best: { score: number; term: string } | undefined;
     entry.terms.forEach((term, position) => {
       const value = normalize(term);

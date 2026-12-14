@@ -107,6 +107,19 @@ Administrator kan de synthetische receiver stoppen en starten na bevestiging van
 Een geaccepteerde opdracht wordt pas als nieuwe toestand getoond nadat Frank deze terugmeldt.
 De live test herstelt de receiver naar gestopt en controleert het verschil tussen de rollen.
 
+### Volglijst (Watching)
+
+Met de stervormige knop **Pin** (tabelrij, detailpaneel, statistiekenpagina of de paletactie
+_Pin/Unpin adapter …_) zet je een adapter op de volglijst. Die verschijnt bovenaan Adapter Status
+als **Watching**, met toestand, verwerkt/fouten en een kleine doorvoerlijn. Per gebruiker worden
+in localStorage alleen configuratie, adapternaam en instantie (of `all`) bewaard, maximaal 20.
+Frank 10.3 heeft geen tijdreeks, dus de console meet zelf: bij elke verversing (zolang er iets
+vastgepind is) de tellers, en rekent het verschil om naar berichten per minuut. De lijn beslaat
+dus alleen de tijd sinds de console open is (maximaal 30 minuten, alleen in het geheugen); tot er
+twee punten zijn staat er _collecting…_. Een lagere teller geldt als herstart; een gat van meer dan
+drie intervallen levert geen punt. In _All instances_ telt de lijn de instanties op (uitsplitsing
+in de tooltip); een pin op één instantie toont alleen die instantie.
+
 ## Berichtopslag
 
 Open bij een adapter op **Adapter Status** de details en kies bij een receiver *Error store*, *Queue* of *Auditlog*, of een berichtlog van een pipe. De hashpaden van de bestaande console blijven werken, bijvoorbeeld

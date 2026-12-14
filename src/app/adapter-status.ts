@@ -37,6 +37,7 @@ import {
   BarDatum,
   StackRow,
   StackedBar,
+  Sparkline,
   Stat,
   compact,
   formatValue,
@@ -50,6 +51,43 @@ import { ViewMode } from './settings/view-mode';
 import { StatusChip } from './wearefrank/status-chip';
 import { InvestigateLink, investigateLinks } from './investigate';
 import { InvestigatePanel } from './investigate-panel';
+import { Counter, Pin, ThroughputPoint, Watchlist, pinId, rate } from './watchlist';
+
+/** Eén regel in 'Watching'. */
+export interface WatchRow {
+  id: string;
+  pin: Pin;
+  /** Gevonden adapters (één, of per instantie in All instances). */
+  found: Adapter[];
+  /** Waar gezocht werd, voor 'not found on …'. */
+  where: string;
+  /** Pin van een andere instantie dan de gekozen: link om daarheen te gaan. */
+  elsewhere?: { key: string; label: string };
+  state?: string;
+  processed: number;
+  errors: number;
+  points: ThroughputPoint[];
+  detail: string;
+}
+
+/** Tellerstanden van de gevonden adapters, per instantie. */
+export function countersOf(found: readonly Adapter[]): Counter[] {
+  return found
+    .filter((a) => a.messagesProcessed !== undefined)
+    .map((a) => ({
+      instance: a.instance?.memberKey ?? 'local',
+      processed: a.messagesProcessed ?? 0,
+      errors: a.messagesInError ?? 0,
+    }));
+}
+
+/** Samengevatte toestand over instanties: allemaal gestart, anders de 'slechtste'. */
+export function combinedState(found: readonly Adapter[]): string | undefined {
+  if (!found.length) return undefined;
+  if (found.some((a) => a.state === 'error')) return 'error';
+  if (found.every((a) => a.state === 'started')) return 'started';
+  return found.find((a) => a.state !== 'started')?.state;
+}
 
 type Adapter = AggAdapter;
 export { metrics };
@@ -94,6 +132,7 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
     NgTemplateOutlet,
     PageHeader,
     RouterLink,
+    Sparkline,
     StackedBar,
     Stat,
     StatusChip,
@@ -186,6 +225,102 @@ export class AdapterStatus implements OnInit {
   private poll?: ReturnType<typeof setInterval>;
   private statisticsRequest?: Subscription;
   private statusRequest?: Subscription;
+
+  protected readonly watchlist = inject(Watchlist);
+  readonly pollSeconds = computed(
+    () => (this.settings.value('refresh.interval')() * 1000 || POLL_INTERVAL) / 1000,
+  );
+  /** Sleutel van de instantie waarop je nu kijkt: 'all', een membersleutel of leeg. */
+  readonly currentInstance = computed(() => {
+    if (this.aggregated()) return ALL_MEMBERS;
+    const selected = this.cluster.selected();
+    return selected ? this.cluster.key(selected) : '';
+  });
+  readonly watching = computed<WatchRow[]>(() => {
+    this.watchlist.sampled();
+    const adapters = this.adapters();
+    const current = this.currentInstance();
+    const label = (key: string) => {
+      const member = this.cluster.members().find((m) => this.cluster.key(m) === key);
+      return member ? this.cluster.label(member) : key;
+    };
+    return this.watchlist.pins().map((pin) => {
+      const id = pinId(pin);
+      const same = (a: Adapter) => a.configuration === pin.configuration && a.name === pin.adapter;
+      let found: Adapter[] = [];
+      let where = 'this instance';
+      let elsewhere: WatchRow['elsewhere'];
+      if (current === ALL_MEMBERS) {
+        found = adapters.filter(
+          (a) =>
+            same(a) &&
+            (!pin.instance ||
+              pin.instance === ALL_MEMBERS ||
+              a.instance?.memberKey === pin.instance),
+        );
+        where =
+          !pin.instance || pin.instance === ALL_MEMBERS ? 'any instance' : label(pin.instance);
+      } else if (!pin.instance || pin.instance === current || pin.instance === ALL_MEMBERS) {
+        found = adapters.filter(same);
+        if (current) where = label(current);
+      } else {
+        elsewhere = { key: pin.instance, label: label(pin.instance) };
+        where = label(pin.instance);
+      }
+      const points = this.watchlist.points(id);
+      const last = points[points.length - 1];
+      return {
+        id,
+        pin,
+        found,
+        where,
+        elsewhere,
+        state: combinedState(found),
+        processed: found.reduce((sum, a) => sum + (a.messagesProcessed ?? 0), 0),
+        errors: found.reduce((sum, a) => sum + (a.messagesInError ?? 0), 0),
+        points,
+        detail:
+          last && last.perInstance.length > 1
+            ? last.perInstance
+                .map((p) => `${label(p.instance)}: ${rate(p.perMinute)} per minute`)
+                .join('\n')
+            : '',
+      };
+    });
+  });
+  /** Na elke verversing: tellerstanden van vastgepinde adapters bemonsteren. */
+  private readonly sampleWatched = effect(() => {
+    const t = this.loadedAt();
+    // Ook direct na het vastpinnen: de huidige stand is dan het eerste meetpunt.
+    this.watchlist.pins();
+    if (t === null) return;
+    untracked(() => {
+      const rounds = this.watching()
+        .filter((row) => row.found.length)
+        .map((row) => ({ id: row.id, counters: countersOf(row.found) }));
+      this.watchlist.sample(rounds, t, this.pollSeconds() * 1000 * 3);
+    });
+  });
+
+  /** Pin voor een rij: in All instances (gegroepeerd) 'all', anders de instantie van de rij. */
+  pinOf(configuration: string, name: string, adapter?: Adapter): Pin {
+    return {
+      configuration,
+      adapter: name,
+      instance: adapter?.instance?.memberKey ?? this.currentInstance(),
+    };
+  }
+
+  isPinned(pin: Pin): boolean {
+    return this.watchlist.isPinned(pin);
+  }
+
+  togglePin(pin: Pin): void {
+    const pinned = this.watchlist.toggle(pin);
+    this.notice.set(
+      pinned ? `Pinned ${pin.adapter} to Watching.` : `Unpinned ${pin.adapter} from Watching.`,
+    );
+  }
 
   readonly configurations = signal<Configuration[]>([]);
   readonly adapters = signal<Adapter[]>([]);
@@ -342,6 +477,7 @@ export class AdapterStatus implements OnInit {
         advancedOnly: true,
         value: (row) => (row.group ? row.group.id : row.key),
       },
+      { key: 'pin', label: 'Watch', align: 'end' },
     ];
   });
   /** De gekozen rij volgt de URL (?adapter=&in=&on=), dus deep links openen het paneel. */
@@ -595,13 +731,16 @@ export class AdapterStatus implements OnInit {
     this.destroy.onDestroy(() => clearInterval(this.poll));
   }
 
-  /** Poll alleen in 'All instances'; volgt wisselen via de switcher (zelfde component). */
+  /**
+   * Poll in 'All instances' en zolang er iets vastgepind is (anders geen doorvoer); volgt wisselen
+   * via de switcher (zelfde component).
+   */
   private readonly pollWhileAggregated = effect(() => {
-    const aggregated = this.aggregated();
+    const polling = this.aggregated() || this.watchlist.pins().length > 0;
+    const every = this.pollSeconds() * 1000;
     untracked(() => {
       clearInterval(this.poll);
-      const every = this.settings.value('refresh.interval')() * 1000 || POLL_INTERVAL;
-      this.poll = aggregated ? setInterval(() => this.refresh(), every) : undefined;
+      this.poll = polling ? setInterval(() => this.refresh(), every) : undefined;
     });
   });
 

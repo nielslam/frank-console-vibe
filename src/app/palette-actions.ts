@@ -1,6 +1,7 @@
 import type { Confirmation } from './confirm-dialog';
 import { storePath } from './message-store';
 import type { SearchEntry } from './search-index';
+import { type Pin, samePin } from './watchlist';
 
 // Acties in het zoekpalet. Puur en zonder Angular: welke acties er zijn volgt uit dezelfde rechten
 // als de knoppen op de schermen. Muterende acties lopen altijd via de bevestigingsdialoog.
@@ -15,6 +16,7 @@ export type PaletteAction =
       instance?: { key: string; label: string; memberId: string };
     }
   | { kind: 'reload'; configuration: string }
+  | { kind: 'pin'; pin: Pin; on: boolean }
   | { kind: 'navigate'; url: string }
   | { kind: 'refresh' }
   | { kind: 'view'; to: 'simple' | 'advanced' }
@@ -46,6 +48,59 @@ export interface ActionSource {
   instances?: ReadonlyArray<{ key: string; label: string }>;
   /** Huidige keuze: een membersleutel, 'all' of leeg. */
   current?: string;
+  /** Vastgepinde adapters (volglijst). */
+  pins?: readonly Pin[];
+}
+
+/** Pin/Unpin per adapter: in All instances één pin 'all' per adapter, anders per instantie. */
+function pinActions(source: ActionSource): SearchEntry[] {
+  if (!source.can('getAdapters')) return [];
+  const pins = source.pins ?? [];
+  const entries: SearchEntry[] = [];
+  const seen = new Set<string>();
+  const add = (pin: Pin, on: boolean, where: string) => {
+    const id = `${on ? 'pin' : 'unpin'}:${pin.instance}|${pin.configuration}/${pin.adapter}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    const label = on ? 'Pin' : 'Unpin';
+    entries.push(
+      entry(
+        id,
+        `${label} adapter ${pin.adapter}`,
+        where,
+        on ? '☆' : '★',
+        [
+          `${label} adapter ${pin.adapter}`,
+          `${on ? 'watch' : 'unwatch'} ${pin.adapter}`,
+          `${on ? 'vastpinnen' : 'losmaken'} ${pin.adapter}`,
+        ],
+        { kind: 'pin', pin, on },
+      ),
+    );
+    // Een losse adapternaam vindt de adapter, niet ook nog Pin/Unpin.
+    entries[entries.length - 1].verbs = on
+      ? ['pin', 'watch', 'vastpin']
+      : ['unpin', 'unwatch', 'losma'];
+  };
+  for (const pin of pins)
+    add(
+      pin,
+      false,
+      [pin.configuration, pin.instance === 'all' ? 'All instances' : pin.instance]
+        .filter(Boolean)
+        .join(' · '),
+    );
+  for (const adapter of source.adapters ?? []) {
+    const instance = source.aggregated ? 'all' : (source.current ?? '');
+    const pin = { configuration: adapter.configuration, adapter: adapter.name, instance };
+    if (pins.some((p) => samePin(p, pin))) continue;
+    add(
+      pin,
+      true,
+      [adapter.configuration, source.aggregated ? 'All instances' : ''].filter(Boolean).join(' · '),
+    );
+  }
+  return entries;
 }
 
 const VERB_TERMS: Record<'start' | 'stop', string[]> = {
@@ -143,6 +198,7 @@ export function buildActions(source: ActionSource): SearchEntry[] {
         ),
       );
   }
+  entries.push(...pinActions(source));
   if (!source.aggregated && source.can('updateConfiguration'))
     for (const configuration of source.configurations ?? [])
       entries.push(
