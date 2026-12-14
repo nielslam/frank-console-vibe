@@ -31,6 +31,16 @@ import {
 import { Aggregator, MemberResult } from './aggregator';
 import { ALL_MEMBERS, ClusterService, MEMBER_CONTEXT, POLL_INTERVAL, REACH_TEXT } from './cluster';
 import { FrankApi } from './frank-api';
+import { Confirmation, ConfirmDialog } from './confirm-dialog';
+import {
+  Impact,
+  adapterImpact,
+  loadingImpact,
+  unknownImpact,
+  withInstances,
+  withStage,
+} from './impact';
+import { ImpactData } from './impact-data';
 import { StorageSource, describeStore, storePath } from './message-store';
 import {
   BarChart,
@@ -123,6 +133,7 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
     AdvancedOnly,
     BarChart,
     CellTemplate,
+    ConfirmDialog,
     DataTable,
     DetailTemplate,
     SimpleOnly,
@@ -977,25 +988,98 @@ export class AdapterStatus implements OnInit {
     );
   }
 
+  private readonly impactData = inject(ImpactData);
+  /** Openstaande lifecycle-actie met impactvoorbeeld, wacht op bevestiging. */
+  readonly pendingControl = signal<{
+    adapter: Adapter;
+    action: Lifecycle;
+    receiver?: Receiver;
+    impact: Impact;
+  } | null>(null);
+  readonly controlDialog = computed<Confirmation | null>(() => {
+    const pending = this.pendingControl();
+    if (!pending) return null;
+    const { adapter, action, receiver } = pending;
+    const subject = receiver ? 'receiver' : 'adapter';
+    const verb: Record<Lifecycle, string> = {
+      start: 'Start',
+      stop: 'Stop',
+      incthread: 'Increase threads of',
+      decthread: 'Decrease threads of',
+    };
+    return {
+      title:
+        action === 'start' || action === 'stop'
+          ? `${verb[action]} ${subject}?`
+          : `${action === 'incthread' ? 'Increase' : 'Decrease'} threads?`,
+      consequence: `${verb[action]} ${subject} “${receiver?.name ?? adapter.name}” in configuration “${adapter.configuration}”.`,
+      target: [
+        { label: 'Configuration', value: adapter.configuration },
+        { label: 'Adapter', value: adapter.name },
+        ...(receiver ? [{ label: 'Receiver', value: receiver.name }] : []),
+      ],
+      confirmLabel:
+        action === 'start' || action === 'stop'
+          ? `${verb[action]} ${subject}`
+          : action === 'incthread'
+            ? 'Increase threads'
+            : 'Decrease threads',
+      danger: action === 'stop',
+      impact: pending.impact,
+    };
+  });
+
   control(adapter: Adapter, action: Lifecycle, receiver?: Receiver): void {
     const permission = receiver ? 'updateReceiver' : 'updateAdapter';
     if (!this.permissions().has(permission) || this.activeAction() || this.stale()) return;
+    const destructive = action === 'stop' || action === 'decthread';
+    const finish = (impact: Impact) =>
+      withInstances(
+        withStage(impact, {
+          stage: this.api.stage(),
+          destructive,
+          name: adapter.name,
+        }),
+        adapter.instance ? [adapter.instance.memberLabel] : [],
+      );
+    this.pendingControl.set({ adapter, action, receiver, impact: finish(loadingImpact()) });
+    void (async () => {
+      const memberId = adapter.instance?.memberId;
+      // Verouderde status (ouder dan het verversinterval): eerst de adapter vers ophalen.
+      let current: Adapter | null = adapter;
+      if (this.impactData.stale(this.loadedAt()))
+        current = await this.impactData.adapter(adapter.configuration, adapter.name, memberId);
+      const inProcess = current
+        ? await this.impactData.inProcess(adapter.configuration, adapter.name, memberId)
+        : null;
+      const pending = this.pendingControl();
+      if (pending?.adapter !== adapter || pending.action !== action) return;
+      const fresh =
+        current && receiver
+          ? (current.receivers?.find((r) => r.name === receiver.name) ?? receiver)
+          : receiver;
+      this.pendingControl.set({
+        ...pending,
+        impact: finish(
+          current
+            ? adapterImpact({ adapter: current, action, receiver: fresh, inProcess })
+            : unknownImpact('the current adapter status could not be fetched.'),
+        ),
+      });
+    })();
+  }
+
+  confirmControl(): void {
+    const pending = this.pendingControl();
+    this.pendingControl.set(null);
+    if (!pending) return;
+    this.execute(pending.adapter, pending.action, pending.receiver);
+  }
+
+  private execute(adapter: Adapter, action: Lifecycle, receiver?: Receiver): void {
     const target = receiver
       ? `receiver “${receiver.name}” of adapter “${adapter.name}”`
       : `adapter “${adapter.name}”`;
-    const label: Record<Lifecycle, string> = {
-      start: 'Start',
-      stop: 'Stop',
-      incthread: 'Increase the number of threads of',
-      decthread: 'Decrease the number of threads of',
-    };
-    const where = adapter.instance ? ` on instance “${adapter.instance.memberLabel}”` : '';
-    if (
-      !window.confirm(
-        `${label[action]} ${target} in configuration “${adapter.configuration}”${where}?`,
-      )
-    )
-      return;
     this.activeAction.set(target);
     this.notice.set('');
     const path =

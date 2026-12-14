@@ -51,7 +51,9 @@ test.describe('signed-in Administrator', () => {
     page,
   }) => {
     await page.goto(path + '#/configurations/manage');
-    await expect(page.getByRole('heading', { name: 'Manage Configurations', level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Manage Configurations', level: 1 }),
+    ).toBeVisible();
     const roles = await page.request.get('/iaf/api/securityitems');
     expect(roles.ok()).toBeTruthy();
     const security = await roles.json();
@@ -77,19 +79,19 @@ test.describe('synthetic adapter lifecycle', () => {
       return data['PaymentsDemo/PaymentEcho'].receivers[0].state;
     };
     const change = async (action: 'start' | 'stop') => {
-      const dialog = page.waitForEvent('dialog').then(async (dialog) => {
-        expect(dialog.message()).toContain('PaymentReceiver');
-        expect(dialog.message()).toContain('PaymentEcho');
-        expect(dialog.message()).toContain('PaymentsDemo');
-        await dialog.accept();
-      });
       const sent = page.waitForResponse(
         (r) => r.url().endsWith(endpoint) && r.request().method() === 'PUT',
       );
-      await page
-        .getByRole('button', { name: action === 'start' ? 'Start receiver' : 'Stop receiver' })
-        .click();
-      await dialog;
+      const label = action === 'start' ? 'Start receiver' : 'Stop receiver';
+      await page.getByRole('button', { name: label }).click();
+      const dialog = page.getByRole('dialog', {
+        name: `${action === 'start' ? 'Start' : 'Stop'} receiver?`,
+      });
+      await expect(dialog).toContainText('PaymentReceiver');
+      await expect(dialog).toContainText('PaymentEcho');
+      await expect(dialog).toContainText('PaymentsDemo');
+      await expect(dialog.getByTestId('impact')).toContainText('Receiver PaymentReceiver');
+      await dialog.getByRole('button', { name: label }).click();
       expect((await sent).status()).toBe(202);
     };
 
@@ -98,9 +100,11 @@ test.describe('synthetic adapter lifecycle', () => {
       await expect.poll(state).toBe('stopped');
       await expect(page.getByRole('button', { name: 'Start receiver' })).toBeEnabled();
     }
-    const cancel = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
     await page.getByRole('button', { name: 'Start receiver' }).click();
-    await cancel;
+    await page
+      .getByRole('dialog', { name: 'Start receiver?' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
     expect(await state()).toBe('stopped');
     await change('start');
     await expect.poll(state).toBe('started');
@@ -151,16 +155,15 @@ test.describe('synthetic adapter actions', () => {
       ['stop', 'Stop adapter', 'stopped'],
       ['start', 'Start adapter', 'started'],
     ]) {
-      const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
-        expect(dialog.message()).toContain('PaymentEcho');
-        expect(dialog.message()).toContain('PaymentsDemo');
-        await dialog.accept();
-      });
       const sent = page.waitForResponse(
         (r) => r.url().endsWith(endpoint) && r.request().method() === 'PUT',
       );
       await page.getByRole('button', { name: label, exact: true }).click();
-      await confirmation;
+      const confirmation = page.getByRole('dialog', { name: `${label}?` });
+      await expect(confirmation).toContainText('PaymentEcho');
+      await expect(confirmation).toContainText('PaymentsDemo');
+      await expect(confirmation.getByTestId('impact')).toContainText(/receiver/);
+      await confirmation.getByRole('button', { name: label, exact: true }).click();
       const response = await sent;
       expect(response.status()).toBe(202);
       expect(response.request().postDataJSON()).toEqual({ action });
@@ -230,13 +233,16 @@ test.describe('group by error in the synthetic error store', () => {
   }) => {
     const total = await errorCount(page);
     await page.goto(
-      path + '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error?groupBy=error',
+      path +
+        '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error?groupBy=error',
     );
     await expect(page.getByTestId('group-basis')).toContainText(
       `based on ${total} loaded messages (all ${total} for these filters)`,
     );
     // De payload in de comment wordt <xml>: INV-A, INV-B en INV-LARGE vallen samen.
-    const show = page.getByRole('button', { name: /^Show \d+ messages: Pipe \[RejectInvoice\] <xml>$/ });
+    const show = page.getByRole('button', {
+      name: /^Show \d+ messages: Pipe \[RejectInvoice\] <xml>$/,
+    });
     await show.click();
     await expect(page).toHaveURL(/groupBy=error&group=[0-9a-f]{8}$/);
     expect(page.url()).not.toContain('INV');
@@ -505,7 +511,9 @@ test.describe('logs, log settings and runtime information (#9)', () => {
     }) => {
       await page.goto(path + `#/logging/${LOGS}%2Frotated?q=29`);
       await expect(page.getByText('List truncated')).toBeVisible();
-      await expect(page.getByText('This directory contains 30 items; Frank shows 25')).toBeVisible();
+      await expect(
+        page.getByText('This directory contains 30 items; Frank shows 25'),
+      ).toBeVisible();
       await page.getByRole('button', { name: 'Search “29” on the server' }).click();
       await expect(
         page.getByRole('link', { name: 'parity-rotated-29.log', exact: true }),
@@ -703,7 +711,9 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
 
         await row.getByRole('button', { name: `Actions for ${JOB}` }).click();
         await page.getByRole('menuitem', { name: 'Edit' }).click();
-        await expect(page.getByLabel('Cron expression', { exact: true })).toHaveValue('0 30 5 * * ?');
+        await expect(page.getByLabel('Cron expression', { exact: true })).toHaveValue(
+          '0 30 5 * * ?',
+        );
         await page.getByLabel('Cron expression', { exact: true }).fill('0 45 6 * * ?');
         await page.getByRole('button', { name: 'Save' }).click();
         await page
@@ -758,7 +768,7 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
           .getByRole('dialog', { name: 'Add Monitor' })
           .getByRole('button', { name: 'Add' })
           .click();
-        const card = page.getByRole('listitem').filter({ hasText: MONITOR });
+        const card = page.locator('.monitor-card').filter({ hasText: MONITOR });
         await expect(card).toContainText('This monitor has no triggers.');
 
         await card.getByRole('link', { name: `Add trigger to ${MONITOR}` }).click();
@@ -929,9 +939,7 @@ test.describe('advanced tools (#12)', () => {
     }) => {
       await page.goto(path + '#/advanced');
       const database = page.getByRole('region', { name: 'Database' });
-      await expect(database.getByRole('listitem').first()).toContainText(
-        'No access for your role',
-      );
+      await expect(database.getByRole('listitem').first()).toContainText('No access for your role');
       await expect(
         page.getByRole('region', { name: 'Diagnostics and version' }).getByRole('link', {
           name: 'Frank!Doc',

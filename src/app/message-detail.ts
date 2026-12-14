@@ -9,6 +9,7 @@ import { InvestigateLink, investigateLinks, pickLogFile } from './investigate';
 import { InvestigatePanel } from './investigate-panel';
 import { LoggingApi } from './logging-api';
 import { MessageAction, MessageActionDialog } from './message-action-dialog';
+import { messageImpact, withStage } from './impact';
 import {
   PREVIEW_LIMIT,
   StoreLocation,
@@ -39,7 +40,8 @@ export class MessageDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
-  private readonly permissions = inject(FrankApi).permissions;
+  private readonly frank = inject(FrankApi);
+  private readonly permissions = this.frank.permissions;
   private readonly logging = inject(LoggingApi);
   private request?: Subscription;
   protected readonly truncate = truncate;
@@ -104,6 +106,14 @@ export class MessageDetail implements OnInit {
         { label: 'Storage', value: `Error store (${location.processState})` },
       ],
       messages: [this.messageId()],
+      impact: withStage(
+        messageImpact({
+          action: pending,
+          count: 1,
+          store: `${location.processState} store of ${location.sourceName}`,
+        }),
+        { stage: this.frank.stage(), destructive: pending === 'delete', name: location.adapter },
+      ),
     };
     return pending === 'resend'
       ? {

@@ -16,6 +16,7 @@ import {
 import { ViewMode } from './settings/view-mode';
 import { FrankApi } from './frank-api';
 import { MessageAction, MessageActionDialog } from './message-action-dialog';
+import { messageImpact, withInstances, withStage } from './impact';
 import {
   DATE_FILTERS,
   PAGE_SIZES,
@@ -192,6 +193,30 @@ export class MessageStoreList implements OnInit {
     Math.max(1, Math.ceil((this.data()?.recordsFiltered ?? 0) / this.query().size)),
   );
   readonly dialog = computed<MessageAction | null>(() => {
+    const action = this.dialogText();
+    const pending = this.pending();
+    const location = this.location();
+    if (!action || !pending || !location) return null;
+    const impact = messageImpact({
+      action: pending.kind,
+      count: pending.ids.length,
+      store: `${location.processState} store of ${location.sourceName}`,
+      target: pending.kind === 'move' ? pending.target : undefined,
+    });
+    return {
+      ...action,
+      impact: withInstances(
+        withStage(impact, {
+          stage: this.frank.stage(),
+          destructive: pending.kind === 'delete',
+          name: location.adapter,
+        }),
+        this.cluster.active() ? [this.instance()] : [],
+      ),
+    };
+  });
+
+  private readonly dialogText = computed<MessageAction | null>(() => {
     const pending = this.pending();
     const location = this.location();
     if (!pending || !location) return null;

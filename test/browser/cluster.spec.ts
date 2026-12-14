@@ -227,14 +227,18 @@ test('All instances: an action from a row goes to that instance and names it', a
   await page.getByRole('button', { name: 'EchoOnTwo', exact: true }).click();
   const row = page.getByRole('region', { name: 'EchoOnTwo', exact: true });
   await expect(row.getByTestId('row-instance')).toHaveText('FrankCluster (frank-cluster-frank-2)');
-  let question = '';
-  page.once('dialog', (dialog) => {
-    question = dialog.message();
-    void dialog.accept();
-  });
   await row.getByRole('button', { name: 'Stop adapter' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Stop adapter?' });
+  await expect(confirm.getByTestId('confirm-instance')).toContainText(
+    'FrankCluster (frank-cluster-frank-2)',
+  );
+  // Impactvoorbeeld noemt de instantie die de actie raakt.
+  await expect(confirm.getByTestId('impact')).toContainText(
+    'Runs on instance FrankCluster (frank-cluster-frank-2) only.',
+  );
+  expect(mock.puts).toEqual([]);
+  await confirm.getByRole('button', { name: 'Stop adapter' }).click();
   await expect.poll(() => mock.puts).toEqual(['configurations/Payments/adapters/EchoOnTwo@bbbb-2']);
-  expect(question).toContain('on instance “FrankCluster (frank-cluster-frank-2)”');
 });
 
 test('All instances: per-instance pages ask for an instance instead of picking one', async ({

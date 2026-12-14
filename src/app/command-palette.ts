@@ -17,6 +17,16 @@ import { ALL_MEMBERS, ClusterService, MEMBER_CONTEXT, POLL_INTERVAL, memberHost 
 import { ConfigurationsApi } from './configurations-api';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi } from './frank-api';
+import {
+  Impact,
+  adapterImpact,
+  loadingImpact,
+  reloadImpact,
+  unknownImpact,
+  withInstances,
+  withStage,
+} from './impact';
+import { ImpactData } from './impact-data';
 import { PaletteAction, buildActions, confirmationFor, mutating } from './palette-actions';
 import { RecentItems, recentEntries } from './recent-items';
 import { Watchlist } from './watchlist';
@@ -60,6 +70,7 @@ export class CommandPalette {
   private readonly watchlist = inject(Watchlist);
   private readonly settings = inject(SettingsService);
   private readonly configurationsApi = inject(ConfigurationsApi);
+  private readonly impactData = inject(ImpactData);
   /** All instances: namen uit de gedeelde aggregator, elke adapter met zijn instantie. */
   private readonly aggregatedObjects = computed<Objects>(() => ({
     configurations: this.aggregator.configurations().map(({ name, type }) => ({ name, type })),
@@ -272,7 +283,13 @@ export class CommandPalette {
         action,
         this.cluster.active() ? '' : this.api.instanceName(),
       );
-      if (confirmation) this.pending.set({ action, confirmation });
+      if (confirmation) {
+        this.pending.set({
+          action,
+          confirmation: { ...confirmation, impact: this.finish(action, loadingImpact()) },
+        });
+        void this.loadImpact(action);
+      }
       return;
     }
     if (action.kind === 'pin') {
@@ -296,6 +313,49 @@ export class CommandPalette {
 
   confirms(action: PaletteAction): boolean {
     return mutating(action);
+  }
+
+  private finish(action: PaletteAction, impact: Impact): Impact {
+    if (action.kind !== 'adapter' && action.kind !== 'reload') return impact;
+    const staged = withStage(impact, {
+      stage: this.api.stage(),
+      destructive: action.kind === 'reload' || action.verb === 'stop',
+      name: action.kind === 'adapter' ? action.adapter : action.configuration,
+    });
+    return action.kind === 'adapter' && action.instance
+      ? withInstances(staged, [action.instance.label])
+      : staged;
+  }
+
+  /** Impactvoorbeeld voor de wachtende actie: verse adapterstatus en berichten in verwerking. */
+  private async loadImpact(action: PaletteAction): Promise<void> {
+    let impact: Impact;
+    if (action.kind === 'adapter') {
+      const memberId = action.instance?.memberId;
+      const adapter = await this.impactData.adapter(action.configuration, action.adapter, memberId);
+      const inProcess = adapter
+        ? await this.impactData.inProcess(action.configuration, action.adapter, memberId)
+        : null;
+      impact = adapter
+        ? adapterImpact({ adapter, action: action.verb, inProcess })
+        : unknownImpact('the current adapter status could not be fetched.');
+    } else if (action.kind === 'reload') {
+      const adapters = await this.impactData.adapters();
+      const inProcess = adapters
+        ? await this.impactData.inProcessAll(
+            adapters.filter((a) => a.configuration === action.configuration),
+          )
+        : null;
+      impact = adapters
+        ? reloadImpact({ configuration: action.configuration, adapters, inProcess })
+        : unknownImpact('the adapter list could not be fetched.');
+    } else return;
+    const pending = this.pending();
+    if (pending?.action !== action) return;
+    this.pending.set({
+      ...pending,
+      confirmation: { ...pending.confirmation, impact: this.finish(action, impact) },
+    });
   }
 
   cancelPending(): void {

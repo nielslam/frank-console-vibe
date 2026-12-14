@@ -1016,3 +1016,10 @@
     }
   </section>
 }
+
+<app-confirm-dialog
+  [confirmation]="controlDialog()"
+  [memberId]="pendingControl()?.adapter?.instance?.memberId ?? null"
+  (confirmed)="confirmControl()"
+  (cancelled)="pendingControl.set(null)"
+/>

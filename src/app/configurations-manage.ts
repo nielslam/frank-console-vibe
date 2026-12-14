@@ -14,6 +14,8 @@ import {
 } from './configurations';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi } from './frank-api';
+import { Impact, loadingImpact, reloadImpact, unknownImpact, withStage } from './impact';
+import { ImpactData } from './impact-data';
 import { failureText, isDenied } from './message-store-api';
 import { ActionMenu, MenuItem } from './wearefrank/action-menu';
 import { Icon } from './wearefrank/icon';
@@ -35,8 +37,11 @@ export class ConfigurationsManage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
-  private readonly permissions = inject(FrankApi).permissions;
+  private readonly frank = inject(FrankApi);
+  private readonly permissions = this.frank.permissions;
+  private readonly impactData = inject(ImpactData);
   private request?: Subscription;
+  readonly impact = signal<Impact | null>(null);
 
   protected readonly loaderLabel = loaderLabel;
   protected readonly stateChip = stateChip;
@@ -95,6 +100,7 @@ export class ConfigurationsManage implements OnInit {
           'All adapters are briefly unavailable. Messages being processed right now can be interrupted.',
         confirmLabel: 'Reload all',
         danger: true,
+        impact: this.impact(),
       };
     const row = this.rows()?.find((candidate) => candidate.name === pending.name);
     return {
@@ -109,6 +115,7 @@ export class ConfigurationsManage implements OnInit {
       ],
       warning: 'The adapters of this configuration are briefly unavailable.',
       confirmLabel: 'Reload',
+      impact: this.impact(),
     };
   });
 
@@ -179,13 +186,41 @@ export class ConfigurationsManage implements OnInit {
       void this.router.navigate(['/configurations'], { queryParams: { name: row.name } });
     else if (id === 'status')
       void this.router.navigate(['/status'], { queryParams: { configuration: row.name } });
-    else if (id === 'reload') this.pending.set({ kind: 'reload', name: row.name });
+    else if (id === 'reload') this.ask({ kind: 'reload', name: row.name });
   }
 
   onPageAction(id: string): void {
     if (id === 'download') this.downloadActive();
     else if (id === 'xml') void this.router.navigate(['/configurations']);
-    else if (id === 'fullreload') this.pending.set({ kind: 'fullreload' });
+    else if (id === 'fullreload') this.ask({ kind: 'fullreload' });
+  }
+
+  /** Bevestiging openen en het impactvoorbeeld (adapters, berichten in verwerking) laden. */
+  private ask(pending: Pending): void {
+    const name = pending.kind === 'reload' ? pending.name : null;
+    const finish = (impact: Impact) =>
+      withStage(impact, {
+        stage: this.frank.stage(),
+        destructive: true,
+        name: name ?? 'all configurations',
+      });
+    this.pending.set(pending);
+    this.impact.set(finish(loadingImpact()));
+    void (async () => {
+      const adapters = await this.impactData.adapters();
+      const relevant = (adapters ?? []).filter(
+        (adapter) => name === null || adapter.configuration === name,
+      );
+      const inProcess = adapters ? await this.impactData.inProcessAll(relevant) : null;
+      if (this.pending() !== pending) return;
+      this.impact.set(
+        finish(
+          adapters
+            ? reloadImpact({ configuration: name, adapters, inProcess })
+            : unknownImpact('the adapter list could not be fetched.'),
+        ),
+      );
+    })();
   }
 
   confirm(): void {

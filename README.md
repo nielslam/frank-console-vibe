@@ -120,6 +120,10 @@ twee punten zijn staat er _collecting…_. Een lagere teller geldt als herstart;
 drie intervallen levert geen punt. In _All instances_ telt de lijn de instanties op (uitsplitsing
 in de tooltip); een pin op één instantie toont alleen die instantie.
 
+### Impactvoorbeeld bij acties
+
+Elke bevestiging van een muterende actie (adapter/receiver starten of stoppen, threads, configuratie herladen, versies, scheduler, monitors, berichten herversturen/verwijderen/verplaatsen, acties uit het zoekpalet) toont een compacte lijst **Impact**: welke receivers stoppen, hoeveel berichten nu in verwerking zijn, welke adapters herstarten (eerste tien en "and N more"), welke versie actief is en wordt, welke run vervalt, en in een cluster welke instantie geraakt wordt. De berekening staat puur en getest in `src/app/impact.ts`; `impact-data.ts` haalt alleen vers op als de bekende data ouder is dan het verversinterval, plus de adapterstatistiek voor "in process". Lukt dat niet, dan staat er eerlijk "Impact unknown". Op ACC en PRD verschijnt een stagebanner; op PRD moet je voor destructieve acties de naam van de adapter of configuratie intypen.
+
 ## Berichtopslag
 
 Open bij een adapter op **Adapter Status** de details en kies bij een receiver *Error store*, *Queue* of *Auditlog*, of een berichtlog van een pipe. De hashpaden van de bestaande console blijven werken, bijvoorbeeld

@@ -6,9 +6,12 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { ClusterService, memberHost } from './cluster';
+import { Impact } from './impact';
+import { ImpactPreview } from './impact-preview';
 import { Icon } from './wearefrank/icon';
 
 export interface Confirmation {
@@ -21,12 +24,14 @@ export interface Confirmation {
   warning?: string;
   confirmLabel: string;
   danger?: boolean;
+  /** Impactvoorbeeld: wat er concreet gebeurt (zie impact.ts). */
+  impact?: Impact | null;
 }
 
 /** Bevestiging vóór elke configuratiemutatie, naar het Penpot-model (doelkaart, waarschuwing, knoppen rechts). */
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [Icon],
+  imports: [Icon, ImpactPreview],
   template: `
     <dialog
       #dialog
@@ -63,12 +68,29 @@ export interface Confirmation {
             <span class="banner__icon" aria-hidden="true">▲</span><span>{{ current.warning }}</span>
           </p>
         }
+        <app-impact-preview [impact]="current.impact" />
+        @if (current.impact?.typeToConfirm; as name) {
+          <label class="confirm-type">
+            <span
+              >Type <strong class="mono">{{ name }}</strong> to confirm</span
+            >
+            <input
+              class="input mono"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="typed()"
+              (input)="typed.set($any($event.target).value)"
+            />
+          </label>
+        }
         <div class="modal__footer">
           <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
           <button
             type="button"
             class="btn btn--primary"
             [class.btn--danger]="current.danger"
+            [disabled]="blocked()"
             (click)="confirmed.emit()"
           >
             {{ current.confirmLabel }}
@@ -111,6 +133,12 @@ export interface Confirmation {
       margin: 0;
       overflow-wrap: anywhere;
     }
+    .confirm-type {
+      display: grid;
+      gap: 6px;
+      margin: 0 0 16px;
+      font-size: 0.8125rem;
+    }
     .confirm-warning {
       margin-bottom: 16px;
     }
@@ -135,6 +163,15 @@ export class ConfirmDialog {
       ? `${this.cluster.label(member)} · ${member.attributes?.name ?? memberHost(member)} · ${member.address}`
       : '';
   });
+  /** Getypte naam voor PRD-bevestiging. */
+  readonly typed = signal('');
+  /** Bevestigen kan pas als de impact geladen is en (op PRD) de naam klopt. */
+  readonly blocked = computed(() => {
+    const impact = this.confirmation()?.impact;
+    if (!impact) return false;
+    if (impact.state === 'loading') return true;
+    return !!impact.typeToConfirm && this.typed().trim() !== impact.typeToConfirm;
+  });
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -143,7 +180,10 @@ export class ConfirmDialog {
     effect(() => {
       const element = this.dialog().nativeElement;
       if (this.confirmation()) {
-        if (!element.open) element.showModal();
+        if (!element.open) {
+          this.typed.set('');
+          element.showModal();
+        }
         // Veilige standaard: focus op Annuleren, niet op de mutatie.
         queueMicrotask(() =>
           element.querySelector<HTMLButtonElement>('.modal__footer .btn')?.focus(),

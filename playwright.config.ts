@@ -25,6 +25,7 @@ export default defineConfig({
           '**/settings.spec.ts',
           '**/investigate.spec.ts',
           '**/watchlist.spec.ts',
+          '**/impact.spec.ts',
         ],
   use: {
     baseURL: url,

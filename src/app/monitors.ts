@@ -15,6 +15,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { FrankApi } from './frank-api';
+import { Impact, monitorImpact, withStage } from './impact';
 import { failureText } from './message-store-api';
 import { SchedulingApi, ServerContext } from './scheduling-api';
 import {
@@ -96,7 +97,30 @@ export class Monitors implements OnInit {
   });
   readonly raised = computed(() => (this.data()?.monitors ?? []).filter((m) => m.raised).length);
 
+  /** Impactvoorbeeld: alarmtoestand, bestemmingen, resterende triggers. */
+  readonly impact = computed<Impact | null>(() => {
+    const pending = this.pending();
+    if (!pending) return null;
+    return withStage(
+      monitorImpact({
+        kind: pending.kind,
+        monitor: pending.monitor,
+        destinations: pending.kind === 'edit' ? pending.destinations : pending.monitor.destinations,
+      }),
+      {
+        stage: this.frank.stage(),
+        destructive: pending.kind === 'delete',
+        name: pending.monitor.name,
+      },
+    );
+  });
+
   readonly confirmation = computed<Confirmation | null>(() => {
+    const confirmation = this.confirmationText();
+    return confirmation ? { ...confirmation, impact: this.impact() } : null;
+  });
+
+  private readonly confirmationText = computed<Confirmation | null>(() => {
     const pending = this.pending();
     if (!pending) return null;
     const monitor = pending.monitor;
