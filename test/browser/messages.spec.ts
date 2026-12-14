@@ -46,7 +46,11 @@ const bodies: Record<string, string> = {
   'a/3': 'tekst',
 };
 
-async function mockApi(page: Page, options: { links?: string[]; batchStatus?: number } = {}) {
+async function mockApi(
+  page: Page,
+  options: { links?: string[]; batchStatus?: number; rows?: typeof messages } = {},
+) {
+  const list = options.rows ?? messages;
   const sent: Request[] = [];
   const links = options.links ?? [...READ, ...STORE];
   await page.route('**/iaf/api/**', async (route) => {
@@ -134,14 +138,16 @@ async function mockApi(page: Page, options: { links?: string[]; batchStatus?: nu
         : route.fulfill({ status: 500, json: { error: 'not found' } });
     }
     const filter = url.searchParams.get('correlationId');
-    const rows = messages.filter((m) => !filter || m.correlationId.includes(filter));
+    const rows = list.filter((m) => !filter || m.correlationId.includes(filter));
+    const skip = Number(url.searchParams.get('skip') ?? 0);
+    const max = Number(url.searchParams.get('max') ?? 20);
     return route.fulfill({
       json: {
-        totalMessages: 3,
-        skipMessages: 0,
-        messageCount: 3,
+        totalMessages: list.length,
+        skipMessages: skip,
+        messageCount: list.length,
         recordsFiltered: rows.length,
-        messages: rows,
+        messages: rows.slice(skip, skip + max),
         targetStates: { AVAILABLE: { name: 'Available' } },
       },
     });
@@ -321,4 +327,108 @@ test('the error store is found via Ctrl/Cmd+K', async ({ page }) => {
     /#\/Demo\/adapters\/InvoiceProcessor\/receivers\/InvoiceQueue\/stores\/Error$/,
   );
   await expect(page.getByRole('heading', { name: 'Error store', level: 1 })).toBeVisible();
+});
+
+// ---- Fouten groeperen ----
+
+const errorList = '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error';
+const refused = (id: string, host: string, at: number) => ({
+  id,
+  correlationId: 'corr-' + id,
+  insertDate: at,
+  comment: `Connection refused to ${host} (JdbcSender)`,
+  position: Number(id),
+});
+const grouped = [
+  refused('1', 'db01.example.com:5432', 1_796_932_342_000),
+  refused('2', '10.0.0.7:1521', 1_796_932_341_000),
+  { ...messages[0], id: '3', comment: 'Pipe [RejectInvoice] <invoice id="INV-A"/>', position: 3 },
+  refused('4', 'localhost:5432', 1_796_932_340_000),
+];
+
+test('group by error: toggle, basis, expand a group and shareable URL', async ({ page }) => {
+  await mockApi(page, { rows: grouped });
+  await page.goto(path + errorList);
+  // Advanced: standaard uit.
+  await expect(page.getByRole('checkbox', { name: 'Select message 1' })).toBeVisible();
+  const toggle = page.getByRole('switch', { name: 'Group by error' });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(page).toHaveURL(/groupBy=error/);
+  await expect(page.getByTestId('group-basis')).toContainText(
+    '2 groups, based on 4 loaded messages (all 4 for these filters)',
+  );
+  await expect(page.getByText('Connection refused to <host>:<port> (JdbcSender)')).toBeVisible();
+  await expect(page.getByText('3×')).toBeVisible();
+  await page.getByRole('button', { name: /^Show 3 messages/ }).click();
+  await expect(page).toHaveURL(/group=[0-9a-f]{8}/);
+  expect(page.url()).not.toContain('refused');
+  const detail = page.getByRole('region', { name: /3× Connection refused/ });
+  await expect(detail.getByRole('link', { name: 'View message 4' })).toBeVisible();
+  await expect(detail.getByRole('link', { name: 'View message 3' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('region', { name: /3× Connection refused/ })).toBeVisible();
+  await toggle.uncheck();
+  await expect(page).toHaveURL(/groupBy=none/);
+  await expect(page.getByRole('checkbox', { name: 'Select message 1' })).toBeVisible();
+});
+
+test('bulk resend of a group names group, count and instance before POSTing', async ({ page }) => {
+  const sent = await mockApi(page, { rows: grouped });
+  await page.goto(path + errorList + '?groupBy=error');
+  await page.getByRole('button', { name: /^Show 3 messages/ }).click();
+  await page.getByRole('button', { name: 'Resend group' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Resend 3 messages in group' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('FrankTest', { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText('Connection refused to <host>:<port> (JdbcSender)', { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByText(/3 of 4 loaded messages/)).toBeVisible();
+  await expect(dialog.getByText(/all 3 messages in this error group/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Resend' }).click();
+  await expect(page.getByText('3 messages resent.', { exact: false })).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(new URL(sent[0].url()).pathname).toBe(store);
+  expect(sent[0].postData()).toContain('1,2,4');
+});
+
+test('without resend permission the group resend action is hidden', async ({ page }) => {
+  await mockApi(page, {
+    rows: grouped,
+    links: [...READ, ...STORE.filter((link) => link !== 'resendReceiverMessages')],
+  });
+  await page.goto(path + errorList + '?groupBy=error');
+  await page.getByRole('button', { name: /^Show 3 messages/ }).click();
+  await expect(page.getByRole('button', { name: 'Delete group' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resend group' })).toHaveCount(0);
+});
+
+test.describe('simple view', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('groups by default and says the grouping is based on the loaded page', async ({
+    page,
+  }) => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      refused(String(i + 1), `10.0.0.${i}:5432`, 1_796_932_342_000 - i * 1000),
+    );
+    await mockApi(page, { rows: many });
+    const lists: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/stores/Error?')) lists.push(request.url());
+    });
+    await page.goto(path + errorList);
+    await expect(page.getByRole('switch', { name: 'Group by error' })).toBeChecked();
+    await expect(page.getByTestId('group-basis')).toContainText(
+      '1 group, based on 20 loaded messages of 25 for these filters',
+    );
+    await page.getByRole('button', { name: 'Load all (up to 1000)' }).click();
+    await expect(page.getByTestId('group-basis')).toContainText(
+      'based on 25 loaded messages (all 25 for these filters)',
+    );
+    expect(lists.some((url) => url.includes('max=100'))).toBe(true);
+  });
 });

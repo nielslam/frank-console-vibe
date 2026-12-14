@@ -113,6 +113,10 @@ Open bij een adapter op **Adapter Status** de details en kies bij een receiver *
 `/iaf/gui/#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error`.
 Filters, pagina en sortering staan in de URL. Opnieuw verwerken, verwijderen en verplaatsen vragen altijd eerst een bevestiging met bron, berichten en gevolgen. De configuratie `MessagesDemo` zet bij het opstarten synthetische orders en facturen klaar (waaronder een grote en een ongeldige factuur); gebruik `parity-dataadmin` / `local-dataadmin-only` om ze als DataAdmin te bekijken. Een herstart van de container vult de in-memory opslag opnieuw.
 
+### Fouten groeperen
+
+Met **Group by error** (in Simple standaard aan voor een foutopslag) groepeert de lijst berichten op hun foutreden (veld `comment` van de lijst-API). Variabele delen (getallen, ID's/UUID's, tijden, waarden tussen aanhalingstekens, host:poort, URL's, paden en geciteerde XML/JSON) worden plaatshouders, zodat bijvoorbeeld `3× Connection refused to <host>:<port> (JdbcSender)` ontstaat. De groepering geldt alleen voor de geladen berichten en zegt dat ook (*based on N loaded messages of M*); **Load all** haalt per 100 hooguit 1000 berichten op. Een groep openen toont de berichten en biedt opnieuw verwerken, verplaatsen en verwijderen voor de hele groep, met dezelfde rechten en een bevestiging die groep, aantal en instantie noemt. De URL bevat alleen `?groupBy=error&group=<hash>`, nooit de reden of payload.
+
 ### Van fout naar context (Investigate)
 
 Een bericht in een foutopslag en elke adapter onder *Needs attention* hebben een rustig blok **Investigate**:

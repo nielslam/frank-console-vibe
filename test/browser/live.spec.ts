@@ -222,6 +222,36 @@ test.describe('synthetic message stores as DataAdmin', () => {
   });
 });
 
+test.describe('group by error in the synthetic error store', () => {
+  test.use({ httpCredentials: { username: 'parity-dataadmin', password: 'local-dataadmin-only' } });
+
+  test('groups the quoted invoices into one reason and confirms with count and instance', async ({
+    page,
+  }) => {
+    const total = await errorCount(page);
+    await page.goto(
+      path + '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error?groupBy=error',
+    );
+    await expect(page.getByTestId('group-basis')).toContainText(
+      `based on ${total} loaded messages (all ${total} for these filters)`,
+    );
+    // De payload in de comment wordt <xml>: INV-A, INV-B en INV-LARGE vallen samen.
+    const show = page.getByRole('button', { name: /^Show \d+ messages: Pipe \[RejectInvoice\] <xml>$/ });
+    await show.click();
+    await expect(page).toHaveURL(/groupBy=error&group=[0-9a-f]{8}$/);
+    expect(page.url()).not.toContain('INV');
+    await page.getByRole('button', { name: 'Resend group' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Resend \d+ messages in group$/ });
+    await expect(dialog.getByText('Instance', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Pipe [RejectInvoice] <xml>', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/loaded messages/)).toBeVisible();
+    // Alleen bevestiging controleren; de gedeelde demodata blijft ongemoeid.
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    expect(await errorCount(page)).toBe(total);
+  });
+});
+
 test.describe('synthetic message stores as Observer', () => {
   test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
 

@@ -4,7 +4,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, combineLatest } from 'rxjs';
+import { Observable, Subscription, combineLatest, of, switchMap, map } from 'rxjs';
+import { ClusterService } from './cluster';
+import {
+  ErrorGroup,
+  GROUP_LOAD_LIMIT,
+  GROUP_PAGE_SIZE,
+  groupMessages,
+  uniqueMessages,
+} from './error-groups';
+import { ViewMode } from './settings/view-mode';
 import { FrankApi } from './frank-api';
 import { MessageAction, MessageActionDialog } from './message-action-dialog';
 import {
@@ -40,10 +49,24 @@ const COLUMNS: ReadonlyArray<{ property: keyof StoredMessage; label: string; dat
 ];
 const HIDDEN_BY_DEFAULT = ['type', 'host', 'expiryDate', 'originalId'];
 
-type Pending =
+/** Groep waarop een bulkactie werkt; alleen reden en aantal, nooit payload. */
+interface PendingGroup {
+  reason: string;
+  basis: number;
+}
+
+type Pending = (
   | { kind: 'resend'; ids: string[] }
   | { kind: 'delete'; ids: string[] }
-  | { kind: 'move'; ids: string[]; target: string };
+  | { kind: 'move'; ids: string[]; target: string }
+) & { group?: PendingGroup };
+
+/** Geladen berichten voor 'Load all', met de query waarvoor ze gelden. */
+interface LoadedAll {
+  key: string;
+  messages: StoredMessage[];
+  total: number;
+}
 
 @Component({
   selector: 'app-message-store-list',
@@ -56,7 +79,11 @@ export class MessageStoreList implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
-  private readonly permissions = inject(FrankApi).permissions;
+  private readonly frank = inject(FrankApi);
+  private readonly permissions = this.frank.permissions;
+  private readonly cluster = inject(ClusterService);
+  private readonly view = inject(ViewMode);
+  private loadAllRequest?: Subscription;
   private request?: Subscription;
 
   protected readonly textFilters = TEXT_FILTERS;
@@ -79,6 +106,47 @@ export class MessageStoreList implements OnInit {
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly busy = signal(false);
   readonly pending = signal<Pending | null>(null);
+  /** `?groupBy=`: 'error', 'none' of leeg (standaard: aan in Simple voor foutopslag). */
+  readonly groupParam = signal<string | null>(null);
+  /** `?group=`: hash van de gekozen handtekening. */
+  readonly groupHash = signal<string | null>(null);
+  readonly loadedAll = signal<LoadedAll | null>(null);
+  readonly loadingAll = signal(false);
+  protected readonly groupLimit = GROUP_LOAD_LIMIT;
+
+  readonly grouping = computed(() => {
+    const param = this.groupParam();
+    if (param === 'error') return true;
+    if (param === 'none') return false;
+    return this.errorStore() && this.view.simple();
+  });
+  /** Basis voor de groepering: alle geladen berichten voor deze query, anders de huidige pagina. */
+  readonly groupBasis = computed(() => {
+    const all = this.loadedAll();
+    if (all && all.key === this.queryKey()) return { messages: all.messages, all: true };
+    return { messages: this.data()?.messages ?? [], all: false };
+  });
+  readonly groups = computed<ErrorGroup[]>(() =>
+    this.grouping() ? groupMessages(this.groupBasis().messages) : [],
+  );
+  readonly activeGroup = computed(
+    () => this.groups().find((group) => group.hash === this.groupHash()) ?? null,
+  );
+  /** Totaal volgens de server voor deze filters; om nooit volledige dekking te suggereren. */
+  readonly groupTotal = computed(() => this.data()?.recordsFiltered ?? 0);
+  readonly groupCovers = computed(() => this.groupBasis().messages.length >= this.groupTotal());
+  readonly loadAllCount = computed(() => Math.min(this.groupTotal(), GROUP_LOAD_LIMIT));
+  /** Naam van de instantie voor bevestigingen; in een cluster het gekozen member. */
+  readonly instance = computed(() =>
+    this.cluster.active() && this.cluster.selected()
+      ? this.cluster.label(this.cluster.selected())
+      : this.frank.instanceName(),
+  );
+  private readonly queryKey = computed(() => {
+    const location = this.location();
+    const query = this.query();
+    return location ? JSON.stringify([storePath(location), query.filters, query.sort]) : '';
+  });
 
   readonly description = computed(() => {
     const location = this.location();
@@ -128,29 +196,52 @@ export class MessageStoreList implements OnInit {
     const location = this.location();
     if (!pending || !location) return null;
     const count = pending.ids.length;
-    const many = count === 1 ? 'this message' : `these ${count} messages`;
+    const group = pending.group;
+    const many = group
+      ? `all ${count} ${count === 1 ? 'message' : 'messages'} in this error group`
+      : count === 1
+        ? 'this message'
+        : `these ${count} messages`;
+    const rows = this.sourceRows(location);
+    if (group)
+      rows.push(
+        { label: 'Error group', value: group.reason },
+        {
+          label: 'Scope',
+          value: `${count} of ${plural(group.basis, 'loaded message')} (${this.groupTotal()} in storage for these filters)`,
+        },
+      );
     const base = {
-      source: this.sourceRows(location),
+      source: rows,
       messages: pending.ids,
     };
+    const suffix = group ? ` in group (${count})` : count === 1 ? ' message' : ` ${count} messages`;
     if (pending.kind === 'resend')
       return {
         ...base,
-        title: count === 1 ? 'Resend message' : `Resend ${count} messages`,
+        title: group
+          ? `Resend ${count} messages in group`
+          : count === 1
+            ? 'Resend message'
+            : `Resend ${count} messages`,
         consequence: `Frank offers ${many} to adapter “${location.adapter}” again. The full processing, including sending to other systems, is run again. If it succeeds, the message disappears from the error store.`,
         confirmLabel: 'Resend',
       };
     if (pending.kind === 'delete')
       return {
         ...base,
-        title: count === 1 ? 'Delete message' : `Delete ${count} messages`,
+        title: group
+          ? `Delete ${count} messages in group`
+          : count === 1
+            ? 'Delete message'
+            : `Delete ${count} messages`,
         consequence: `Frank permanently deletes ${many} from the error store. This cannot be undone; download the message first if you want to keep it.`,
         confirmLabel: 'Delete permanently',
         danger: true,
       };
     return {
       ...base,
-      title: `Move to ${describeStore({ source: 'receivers', processState: pending.target }).title}`,
+      title: `Move${group ? suffix : ''} to ${describeStore({ source: 'receivers', processState: pending.target }).title}`,
       consequence: `Frank moves ${many} from “${location.processState}” to “${pending.target}”.${
         location.processState === 'InProcess'
           ? ' Messages may still be processed in the background.'
@@ -172,6 +263,8 @@ export class MessageStoreList implements OnInit {
           !location || !this.location() || storePath(location) !== storePath(this.location()!);
         this.location.set(location);
         this.query.set(readQuery(query));
+        this.groupParam.set(query.get('groupBy'));
+        this.groupHash.set(query.get('group'));
         if (!location) return;
         if (changed) {
           this.selected.set(new Set());
@@ -267,6 +360,12 @@ export class MessageStoreList implements OnInit {
     const location = this.location();
     this.pending.set(null);
     if (!pending || !location) return;
+    // Was de groepering gebaseerd op 'Load all', laad dan na de actie opnieuw alles.
+    const reloadAll = this.groupBasis().all;
+    const after = () => {
+      this.load();
+      if (reloadAll) this.loadAll();
+    };
     this.busy.set(true);
     this.notice.set(null);
     const request =
@@ -285,6 +384,7 @@ export class MessageStoreList implements OnInit {
       next: ({ failures }) => {
         this.busy.set(false);
         this.selected.set(new Set());
+        this.loadedAll.set(null);
         this.notice.set(
           failures.length
             ? {
@@ -297,14 +397,80 @@ export class MessageStoreList implements OnInit {
                 text: `${pending.ids.length === 1 ? 'Message' : pending.ids.length + ' messages'} ${verb}. The list below comes from the next server check.`,
               },
         );
-        this.load();
+        after();
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
+        this.loadedAll.set(null);
         this.notice.set({ tone: 'danger', text: failureText(error, 'The action') });
-        this.load();
+        after();
       },
     });
+  }
+
+  setGrouping(on: boolean): void {
+    this.selected.set(new Set());
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { groupBy: on ? 'error' : 'none', group: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  openGroup(hash: string | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { groupBy: 'error', group: hash },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  /** Bulkactie op een hele groep, via dezelfde bevestiging en rechten als de selectie. */
+  askGroup(group: ErrorGroup, kind: 'resend' | 'delete' | 'move', target = ''): void {
+    const meta = { reason: group.reason, basis: this.groupBasis().messages.length };
+    const ids = [...group.ids];
+    this.ask(kind === 'move' ? { kind, ids, target, group: meta } : { kind, ids, group: meta });
+  }
+
+  /** Haalt alle berichten voor deze filters op (tot GROUP_LOAD_LIMIT), pagina voor pagina. */
+  loadAll(): void {
+    const location = this.location();
+    if (!location || this.loadingAll()) return;
+    const key = this.queryKey();
+    const query = this.query();
+    const wanted = this.loadAllCount();
+    const pages = Math.max(1, Math.ceil(wanted / GROUP_PAGE_SIZE));
+    const collected: StoredMessage[] = [];
+    const fetchPage = (page: number): Observable<StoreList> =>
+      this.store.list(location, { ...query, size: GROUP_PAGE_SIZE, page }).pipe(
+        switchMap((data) => {
+          collected.push(...data.messages);
+          const done =
+            page >= pages || !data.messages.length || collected.length >= GROUP_LOAD_LIMIT;
+          return done ? of(data) : fetchPage(page + 1);
+        }),
+      );
+    this.loadAllRequest?.unsubscribe();
+    this.loadingAll.set(true);
+    this.loadAllRequest = fetchPage(1)
+      .pipe(
+        map((data) => data.recordsFiltered),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: (total) => {
+          this.loadingAll.set(false);
+          this.loadedAll.set({
+            key,
+            messages: uniqueMessages(collected).slice(0, GROUP_LOAD_LIMIT),
+            total,
+          });
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loadingAll.set(false);
+          this.notice.set({ tone: 'danger', text: failureText(error, 'Loading all messages') });
+        },
+      });
   }
 
   downloadSelection(): void {
@@ -344,7 +510,9 @@ export class MessageStoreList implements OnInit {
   }
 
   private sourceRows(location: StoreLocation) {
+    const instance = this.instance();
     return [
+      ...(instance ? [{ label: 'Instance', value: instance }] : []),
       { label: 'Configuration', value: location.configuration },
       { label: 'Adapter', value: location.adapter },
       { label: location.source === 'pipes' ? 'Pipe' : 'Receiver', value: location.sourceName },

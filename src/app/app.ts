@@ -530,6 +530,7 @@ export class App implements OnInit {
         next: ({ info, security, links }) => {
           sessionStorage.removeItem(RETURN);
           this.info.set(info);
+          this.api.instanceName.set(info.instance?.name ?? '');
           const permissions = permittedLinks(security, links);
           if (this.cluster.active()) permissions.add(CLUSTER_PERMISSION);
           this.links.set(permissions);

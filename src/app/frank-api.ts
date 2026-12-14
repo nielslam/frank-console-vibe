@@ -49,6 +49,8 @@ export function securityFallback(error: HttpErrorResponse): Observable<SecurityI
 export class FrankApi {
   private readonly http = inject(HttpClient);
   readonly permissions = signal<Set<string>>(new Set());
+  /** `instance.name` uit server/info; gezet door de shell, voor bevestigingen. */
+  readonly instanceName = signal('');
   readonly consoleBase = consoleBase(window.location.pathname);
   readonly apiRoot = this.consoleBase.replace(/gui\/$/, 'api/');
 
