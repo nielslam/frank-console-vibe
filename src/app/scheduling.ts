@@ -71,7 +71,7 @@ export interface JobRow extends Job {
 export function safeZone(zone: string | undefined): string | undefined {
   if (!zone) return undefined;
   try {
-    new Intl.DateTimeFormat('nl-NL', { timeZone: zone });
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
     return zone;
   } catch {
     return undefined;
@@ -81,7 +81,7 @@ export function safeZone(zone: string | undefined): string | undefined {
 /** Tijdstip in de opgegeven zone, met datum en seconden. Leeg bij ontbrekende tijd. */
 export function formatInZone(epoch: number | null | undefined, zone: string | undefined): string {
   if (epoch === null || epoch === undefined || !Number.isFinite(epoch) || epoch <= 0) return '';
-  return new Intl.DateTimeFormat('nl-NL', {
+  return new Intl.DateTimeFormat('en-GB', {
     timeZone: safeZone(zone),
     year: 'numeric',
     month: 'short',
@@ -95,7 +95,7 @@ export function formatInZone(epoch: number | null | undefined, zone: string | un
 
 /** UTC-afwijking van een zone op een tijdstip, zoals `UTC+01:00`. */
 export function zoneOffset(zone: string | undefined, epoch = Date.now()): string {
-  const part = new Intl.DateTimeFormat('en-US', {
+  const part = new Intl.DateTimeFormat('en-GB', {
     timeZone: safeZone(zone),
     timeZoneName: 'longOffset',
   })
@@ -124,17 +124,17 @@ export function zonesDiffer(server: string | undefined, epoch = Date.now()): boo
 export function formatInterval(ms: number | undefined): string {
   if (!ms || ms <= 0) return '';
   const units: Array<[number, string, string]> = [
-    [86_400_000, 'dag', 'dagen'],
-    [3_600_000, 'uur', 'uur'],
-    [60_000, 'minuut', 'minuten'],
-    [1_000, 'seconde', 'seconden'],
+    [86_400_000, 'day', 'days'],
+    [3_600_000, 'hour', 'hours'],
+    [60_000, 'minute', 'minutes'],
+    [1_000, 'second', 'seconds'],
   ];
   for (const [size, one, many] of units)
     if (ms % size === 0) {
       const count = ms / size;
-      return `elke ${count} ${count === 1 ? one : many}`;
+      return `every ${count} ${count === 1 ? one : many}`;
     }
-  return `elke ${ms} ms`;
+  return `every ${ms} ms`;
 }
 
 /** Schema van een job: cronexpressie of interval, zoals de trigger het meldt. */
@@ -149,12 +149,12 @@ export function scheduleOf(job: Pick<Job, 'triggers'>): string {
 // ---------- Jobs ----------
 
 export const JOB_STATE_LABELS: Record<string, string> = {
-  NORMAL: 'Actief',
-  PAUSED: 'Gepauzeerd',
-  COMPLETE: 'Voltooid',
-  ERROR: 'Fout',
-  BLOCKED: 'Bezig',
-  NONE: 'Geen trigger',
+  NORMAL: 'Active',
+  PAUSED: 'Paused',
+  COMPLETE: 'Complete',
+  ERROR: 'Error',
+  BLOCKED: 'Running',
+  NONE: 'No trigger',
 };
 
 export function jobStateTone(state: string): 'good' | 'warn' | 'error' | 'info' | 'neutral' {
@@ -166,10 +166,10 @@ export function jobStateTone(state: string): 'good' | 'warn' | 'error' | 'info' 
 }
 
 export const SCHEDULER_STATE_LABELS: Record<SchedulerState, string> = {
-  started: 'Gestart',
-  paused: 'Gepauzeerd',
-  stopped: 'Gestopt',
-  unknown: 'Onbekend',
+  started: 'Started',
+  paused: 'Paused',
+  stopped: 'Stopped',
+  unknown: 'Unknown',
 };
 
 /** Alle jobs als rijen, gesorteerd op groep en naam. */
@@ -259,21 +259,21 @@ export function cronShapeValid(cron: string): boolean {
 /** Fouten per veld; leeg object betekent geldig. Spiegelt de verplichte velden van `CreateScheduledJob`. */
 export function validateJob(form: JobForm): Partial<Record<keyof JobForm, string>> {
   const errors: Partial<Record<keyof JobForm, string>> = {};
-  if (!form.name.trim()) errors.name = 'Geef de job een naam.';
-  if (!form.group.trim()) errors.group = 'Geef een jobgroep op.';
-  if (!form.configuration) errors.configuration = 'Kies de configuratie.';
-  if (!form.adapter) errors.adapter = 'Kies een adapter met een JavaListener.';
-  if (!form.listener) errors.listener = 'Kies de listener die het bericht ontvangt.';
+  if (!form.name.trim()) errors.name = 'Give the job a name.';
+  if (!form.group.trim()) errors.group = 'Enter a job group.';
+  if (!form.configuration) errors.configuration = 'Choose the configuration.';
+  if (!form.adapter) errors.adapter = 'Choose an adapter with a JavaListener.';
+  if (!form.listener) errors.listener = 'Choose the listener that receives the message.';
   const cron = form.cron.trim();
   const interval = form.interval.trim();
-  if (!cron && !interval) errors.cron = 'Vul een cronexpressie of een interval in.';
+  if (!cron && !interval) errors.cron = 'Enter a cron expression or an interval.';
   else if (cron && !cronShapeValid(cron))
-    errors.cron = 'Een Quartz-cronexpressie heeft zes of zeven velden, zoals 0 0 3 * * ?.';
+    errors.cron = 'A Quartz cron expression has six or seven fields, such as 0 0 3 * * ?.';
   if (interval && !/^\d+$/.test(interval))
-    errors.interval = 'Gebruik een geheel aantal milliseconden.';
+    errors.interval = 'Use a whole number of milliseconds.';
   else if (interval && Number(interval) <= 0)
-    errors.interval = 'Het interval moet groter dan 0 zijn.';
-  if (form.description.length > 255) errors.description = 'Maximaal 255 tekens.';
+    errors.interval = 'The interval must be greater than 0.';
+  if (form.description.length > 255) errors.description = 'At most 255 characters.';
   return errors;
 }
 
@@ -341,11 +341,11 @@ export interface TriggerResponse {
 }
 
 export const TRIGGER_TYPES = ['ALARM', 'CLEARING'] as const;
-export const TRIGGER_TYPE_LABELS: Record<string, string> = { ALARM: 'Alarm', CLEARING: 'Herstel' };
+export const TRIGGER_TYPE_LABELS: Record<string, string> = { ALARM: 'Alarm', CLEARING: 'Clearing' };
 export const FILTER_LABELS: Record<string, string> = {
-  NONE: 'Alle bronnen',
-  ADAPTER: 'Per adapter',
-  SOURCE: 'Per bron',
+  NONE: 'All sources',
+  ADAPTER: 'By adapter',
+  SOURCE: 'By source',
 };
 
 export interface TriggerForm {
@@ -425,18 +425,18 @@ export function sourcesFor(
 /** Zelfde regels als de bestaande console en `Trigger.configure()`; leeg is geldig. */
 export function validateTrigger(form: TriggerForm): Partial<Record<keyof TriggerForm, string>> {
   const errors: Partial<Record<keyof TriggerForm, string>> = {};
-  if (!form.events.length) errors.events = 'Kies minstens één event.';
+  if (!form.events.length) errors.events = 'Choose at least one event.';
   if (!Number.isInteger(form.threshold) || form.threshold < 0)
-    errors.threshold = 'Gebruik een geheel getal van 0 of meer.';
+    errors.threshold = 'Use a whole number of 0 or more.';
   if (!Number.isInteger(form.period) || form.period < 0)
-    errors.period = 'Gebruik een geheel aantal seconden van 0 of meer.';
+    errors.period = 'Use a whole number of seconds of 0 or more.';
   if (!errors.threshold && !errors.period && form.threshold > 0 !== form.period > 0) {
-    errors.period = 'Drempel en periode horen samen: vul beide in of laat beide op 0.';
+    errors.period = 'Threshold and period belong together: fill in both or leave both at 0.';
   }
   if (form.filter === 'ADAPTER' && !form.adapters.length)
-    errors.adapters = 'Kies minstens één adapter, of filter op alle bronnen.';
+    errors.adapters = 'Choose at least one adapter, or filter on all sources.';
   if (form.filter === 'SOURCE' && !form.sources.length)
-    errors.sources = 'Kies minstens één bron, of filter op alle bronnen.';
+    errors.sources = 'Choose at least one source, or filter on all sources.';
   return errors;
 }
 
@@ -471,7 +471,7 @@ export function triggerSummary(trigger: MonitorTrigger): string {
     `${TRIGGER_TYPE_LABELS[trigger.type] ?? trigger.type} · ${trigger.severity}`,
     trigger.events.join(', '),
   ];
-  if (trigger.threshold > 0) parts.push(`${trigger.threshold}× binnen ${trigger.period} s`);
+  if (trigger.threshold > 0) parts.push(`${trigger.threshold}× within ${trigger.period} s`);
   return parts.join(' — ');
 }
 
@@ -481,7 +481,7 @@ export function filterSummary(trigger: Pick<MonitorTrigger, 'filter' | 'sources'
   if (trigger.filter === 'ADAPTER') return 'Adapters: ' + Object.keys(sources).join(', ');
   if (trigger.filter === 'SOURCE')
     return (
-      'Bronnen: ' +
+      'Sources: ' +
       Object.entries(sources)
         .flatMap(([adapter, list]) => list.map((source) => `${adapter} / ${source}`))
         .join(', ')

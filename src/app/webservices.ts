@@ -17,22 +17,22 @@ import { Icon } from './wearefrank/icon';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Integraties</p>
+        <p class="eyebrow">Advanced · Integrations</p>
         <h1>Webservices</h1>
-        <p>Servicecontracten van deze instantie: REST-services, API-listeners en WSDL’s.</p>
+        <p>Service contracts of this instance: REST services, API listeners and WSDLs.</p>
       </div>
       <div class="header-actions">
         <a class="btn" [href]="openApi()" target="_blank" rel="noopener"
-          ><wf-icon name="download" [size]="16" />OpenAPI (alle API-listeners)<span
+          ><wf-icon name="download" [size]="16" />OpenAPI (all API listeners)<span
             class="visually-hidden"
           >
-            (opent een nieuw tabblad)</span
+            (opens a new tab)</span
           ></a
         >
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -41,17 +41,17 @@ import { Icon } from './wearefrank/icon';
     }
     @if (data(); as current) {
       <section class="card result-card" aria-labelledby="ws-api">
-        <div class="result-card__head"><h2 id="ws-api">API-listeners</h2></div>
+        <div class="result-card__head"><h2 id="ws-api">API listeners</h2></div>
         @if (current.apiListeners?.length) {
           <div class="table-scroll">
             <table class="table">
               <caption class="visually-hidden">
-                API-listeners
+                API listeners
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">URI-patroon</th>
-                  <th scope="col">Methoden</th>
+                  <th scope="col">URI pattern</th>
+                  <th scope="col">Methods</th>
                   <th scope="col">Adapter</th>
                   <th scope="col">Contract</th>
                 </tr>
@@ -72,7 +72,7 @@ import { Icon } from './wearefrank/icon';
                       } @else {
                         <a [href]="openApi(listener.uriPattern)" target="_blank" rel="noopener"
                           >OpenAPI<span class="visually-hidden">
-                            voor {{ listener.uriPattern }} (opent een nieuw tabblad)</span
+                            for {{ listener.uriPattern }} (opens a new tab)</span
                           ></a
                         >
                       }
@@ -83,21 +83,21 @@ import { Icon } from './wearefrank/icon';
             </table>
           </div>
         } @else {
-          <p class="hint">Geen API-listeners.</p>
+          <p class="hint">No API listeners.</p>
         }
       </section>
 
       <section class="card result-card" aria-labelledby="ws-wsdl">
-        <div class="result-card__head"><h2 id="ws-wsdl">WSDL’s</h2></div>
+        <div class="result-card__head"><h2 id="ws-wsdl">WSDLs</h2></div>
         @if (current.wsdls?.length) {
           <div class="table-scroll">
             <table class="table">
               <caption class="visually-hidden">
-                WSDL's per adapter
+                WSDLs per adapter
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Configuratie</th>
+                  <th scope="col">Configuration</th>
                   <th scope="col">Adapter</th>
                   <th scope="col">Downloads</th>
                 </tr>
@@ -118,7 +118,7 @@ import { Icon } from './wearefrank/icon';
                               target="_blank"
                               rel="noopener"
                               >{{ kind.label
-                              }}<span class="visually-hidden"> van {{ item.adapter }}</span></a
+                              }}<span class="visually-hidden"> of {{ item.adapter }}</span></a
                             >
                           }
                         </span>
@@ -130,19 +130,19 @@ import { Icon } from './wearefrank/icon';
             </table>
           </div>
         } @else {
-          <p class="hint">Geen WSDL’s.</p>
+          <p class="hint">No WSDLs.</p>
         }
       </section>
 
       <section class="card result-card" aria-labelledby="ws-rest">
-        <div class="result-card__head"><h2 id="ws-rest">REST-services</h2></div>
+        <div class="result-card__head"><h2 id="ws-rest">REST services</h2></div>
         @if (current.services?.length) {
           <ul class="chip-list" role="list">
             @for (service of current.services; track service.name) {
               <li>
                 <a [href]="rest(service.uriPattern ?? service.name)" target="_blank" rel="noopener"
                   >{{ service.name
-                  }}<span class="visually-hidden"> (opent een nieuw tabblad)</span></a
+                  }}<span class="visually-hidden"> (opens a new tab)</span></a
                 >
                 @if (service.method) {
                   <span class="hint"> {{ service.method }}</span>
@@ -151,11 +151,11 @@ import { Icon } from './wearefrank/icon';
             }
           </ul>
         } @else {
-          <p class="hint">Geen REST-services.</p>
+          <p class="hint">No REST services.</p>
         }
       </section>
     } @else if (!error()) {
-      <div class="skeleton" role="status" aria-label="Webservices laden" style="height: 8rem"></div>
+      <div class="skeleton" role="status" aria-label="Loading webservices" style="height: 8rem"></div>
     }
   `,
   styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
@@ -168,8 +168,8 @@ export class Webservices implements OnInit {
   readonly error = signal('');
   readonly kinds: Array<{ kind: WsdlKind; label: string }> = [
     { kind: 'wsdl', label: 'WSDL' },
-    { kind: 'includes', label: 'WSDL met includes' },
-    { kind: 'zip', label: 'ZIP met afhankelijkheden' },
+    { kind: 'includes', label: 'WSDL with includes' },
+    { kind: 'zip', label: 'ZIP with dependencies' },
   ];
 
   ngOnInit(): void {
@@ -179,7 +179,7 @@ export class Webservices implements OnInit {
       .subscribe({
         next: (data) => this.data.set(data),
         error: (error: HttpErrorResponse) =>
-          this.error.set(failureText(error, 'Webservices ophalen')),
+          this.error.set(failureText(error, 'Fetching webservices')),
       });
   }
 

@@ -84,52 +84,52 @@ export class ConfigurationVersions implements OnInit {
     if (!pending) return null;
     if (pending.kind === 'reload')
       return {
-        title: this.running() ? 'Configuratie herladen?' : 'Configuratie laden?',
-        consequence: `Frank stopt de adapters van “${name}” en laadt de startversie${
+        title: this.running() ? 'Reload configuration?' : 'Load configuration?',
+        consequence: `Frank stops the adapters of “${name}” and loads the active version${
           this.startup() ? ` ${this.startup()!.version}` : ''
-        } uit de database.`,
+        } from the database.`,
         target: [
-          { label: 'Configuratie', value: name },
-          { label: 'Draait nu', value: this.running()?.version ?? 'geen' },
-          { label: 'Wordt geladen', value: this.startup()?.version ?? 'geen startversie' },
+          { label: 'Configuration', value: name },
+          { label: 'Running now', value: this.running()?.version ?? 'none' },
+          { label: 'Will be loaded', value: this.startup()?.version ?? 'no active version' },
         ],
-        warning: 'De adapters van deze configuratie zijn kort niet beschikbaar.',
-        confirmLabel: this.running() ? 'Herladen' : 'Laden',
+        warning: 'The adapters of this configuration are briefly unavailable.',
+        confirmLabel: this.running() ? 'Reload' : 'Load',
       };
     const version = pending.version;
     const target = [
-      { label: 'Configuratie', value: name },
-      { label: 'Versie', value: version.version },
-      ...(version.filename ? [{ label: 'Bestand', value: version.filename }] : []),
+      { label: 'Configuration', value: name },
+      { label: 'Version', value: version.version },
+      ...(version.filename ? [{ label: 'File', value: version.filename }] : []),
     ];
     if (pending.kind === 'activate')
       return {
-        title: 'Startversie wijzigen?',
-        consequence: `Versie ${version.version} wordt de startversie. Frank laadt haar bij de volgende start of handmatige herlaadactie.${
-          this.startup() ? ` Versie ${this.startup()!.version} verliest die markering.` : ''
-        } Wat nu draait, blijft draaien tot herladen.`,
+        title: 'Change active version?',
+        consequence: `Version ${version.version} becomes the active version. Frank loads it on the next start or manual reload.${
+          this.startup() ? ` Version ${this.startup()!.version} loses that mark.` : ''
+        } What runs now keeps running until a reload.`,
         target,
-        confirmLabel: 'Startversie maken',
+        confirmLabel: 'Make active version',
       };
     if (pending.kind === 'autoreload')
       return {
-        title: pending.enabled ? 'Auto Reload aanzetten?' : 'Auto Reload uitzetten?',
+        title: pending.enabled ? 'Turn on Auto Reload?' : 'Turn off Auto Reload?',
         consequence: pending.enabled
-          ? `Frank laadt versie ${version.version} bij het volgende geplande herlaadmoment, als deze versie ook de startversie is.`
-          : `Versie ${version.version} wordt niet meer automatisch geladen bij een gepland herlaadmoment.`,
+          ? `Frank loads version ${version.version} at the next scheduled reload, if this version is also the active version.`
+          : `Version ${version.version} is no longer loaded automatically at a scheduled reload.`,
         target,
-        confirmLabel: pending.enabled ? 'Aanzetten' : 'Uitzetten',
+        confirmLabel: pending.enabled ? 'Turn on' : 'Turn off',
       };
     return {
-      title: 'Versie verwijderen?',
-      consequence: `Versie ${version.version} wordt definitief uit de configuratiedatabase verwijderd. Dit kan niet ongedaan worden gemaakt.`,
+      title: 'Delete version?',
+      consequence: `Version ${version.version} is permanently deleted from the configuration database. This cannot be undone.`,
       target,
       warning: version.loaded
-        ? 'Deze versie draait nu. Ze blijft draaien tot herladen, maar kan daarna niet meer worden geladen.'
+        ? 'This version is running now. It keeps running until a reload, but cannot be loaded after that.'
         : version.active
-          ? 'Dit is de startversie. Zonder andere startversie laadt Frank deze configuratie niet meer na herladen.'
+          ? 'This is the active version. Without another active version Frank no longer loads this configuration after a reload.'
           : undefined,
-      confirmLabel: 'Verwijderen',
+      confirmLabel: 'Delete',
       danger: true,
     };
   });
@@ -169,8 +169,8 @@ export class ConfigurationVersions implements OnInit {
           this.missing.set(error.status === 404);
           this.error.set(
             error.status === 404
-              ? `Frank kent geen geladen configuratie “${this.name()}”. Versies zijn alleen zichtbaar voor geladen configuraties uit de database.`
-              : failureText(error, 'Versies ophalen'),
+              ? `Frank knows no loaded configuration “${this.name()}”. Versions are only visible for loaded configurations from the database.`
+              : failureText(error, 'Fetching versions'),
           );
         },
       });
@@ -193,13 +193,13 @@ export class ConfigurationVersions implements OnInit {
     if (!version.active)
       items.push({
         id: 'activate',
-        label: 'Startversie maken',
+        label: 'Make active version',
         icon: 'star',
         disabledReason: manage,
       });
     items.push({
       id: 'autoreload',
-      label: version.autoreload ? 'Auto Reload uitzetten' : 'Auto Reload aanzetten',
+      label: version.autoreload ? 'Turn off Auto Reload' : 'Turn on Auto Reload',
       icon: 'clock',
       disabledReason: manage,
     });
@@ -207,15 +207,15 @@ export class ConfigurationVersions implements OnInit {
     if (running && running.version !== version.version)
       items.push({
         id: 'compare',
-        label: `Vergelijken met draaiende versie`,
+        label: `Compare with running version`,
         icon: 'compare',
         disabledReason: download,
       });
     items.push(
-      { id: 'download', label: 'Downloaden', icon: 'download', disabledReason: download },
+      { id: 'download', label: 'Download', icon: 'download', disabledReason: download },
       {
         id: 'delete',
-        label: 'Versie verwijderen',
+        label: 'Delete version',
         icon: 'trash',
         danger: true,
         disabledReason: this.can('deleteConfiguration') ? undefined : NOT_ALLOWED,
@@ -235,17 +235,17 @@ export class ConfigurationVersions implements OnInit {
         .pipe(takeUntilDestroyed(this.destroy))
         .subscribe({
           error: (error: HttpErrorResponse) =>
-            this.notice.set({ tone: 'danger', text: failureText(error, 'Downloaden') }),
+            this.notice.set({ tone: 'danger', text: failureText(error, 'Downloading') }),
         });
   }
 
   fileLabel(status: FileComparison['status']): string {
     return {
-      added: 'Nieuw',
-      removed: 'Verwijderd',
-      changed: 'Gewijzigd',
-      skipped: 'Binair gewijzigd',
-      same: 'Gelijk',
+      added: 'New',
+      removed: 'Removed',
+      changed: 'Changed',
+      skipped: 'Binary changed',
+      same: 'Same',
     }[status];
   }
 
@@ -273,10 +273,10 @@ export class ConfigurationVersions implements OnInit {
             ? this.configurations.autoReload(name, pending.version.version, pending.enabled)
             : this.configurations.remove(name, pending.version.version);
     const success: Record<Pending['kind'], string> = {
-      reload: `Frank heeft het ${this.running() ? 'herladen' : 'laden'} van “${name}” geaccepteerd. De vlaggen hieronder komen uit de volgende controle.`,
-      activate: `Versie ${'version' in pending ? pending.version.version : ''} is nu de startversie. Herlaad de configuratie om haar te laten draaien.`,
-      autoreload: `Auto Reload is ${'enabled' in pending && pending.enabled ? 'aangezet' : 'uitgezet'} voor versie ${'version' in pending ? pending.version.version : ''}.`,
-      delete: `Versie ${'version' in pending ? pending.version.version : ''} is verwijderd.`,
+      reload: `Frank accepted ${this.running() ? 'reloading' : 'loading'} “${name}”. The flags below come from the next check.`,
+      activate: `Version ${'version' in pending ? pending.version.version : ''} is now the active version. Reload the configuration to run it.`,
+      autoreload: `Auto Reload is turned ${'enabled' in pending && pending.enabled ? 'on' : 'off'} for version ${'version' in pending ? pending.version.version : ''}.`,
+      delete: `Version ${'version' in pending ? pending.version.version : ''} deleted.`,
     };
     this.busy.set(true);
     this.notice.set(null);
@@ -301,8 +301,8 @@ export class ConfigurationVersions implements OnInit {
         this.notice.set({
           tone: 'danger',
           text: isDenied(error)
-            ? 'Frank heeft deze actie geweigerd voor jouw rol.'
-            : failureText(error, 'De actie'),
+            ? 'Frank refused this action for your role.'
+            : failureText(error, 'The action'),
         });
         this.load();
       },
@@ -325,7 +325,7 @@ export class ConfigurationVersions implements OnInit {
     const pair = this.compare();
     if (!pair) return;
     if (!this.can('downloadConfiguration')) {
-      this.compareError.set('Je rol mag versies niet downloaden, dus vergelijken kan niet.');
+      this.compareError.set('Your role may not download versions, so comparing is not possible.');
       return;
     }
     this.compareLoading.set(true);
@@ -352,10 +352,10 @@ export class ConfigurationVersions implements OnInit {
           this.compareLoading.set(false);
           this.compareError.set(
             error instanceof HttpErrorResponse
-              ? failureText(error, 'Versies ophalen voor vergelijking')
+              ? failureText(error, 'Fetching versions for comparison')
               : error instanceof Error
                 ? error.message
-                : 'Vergelijken is mislukt.',
+                : 'Comparing failed.',
           );
         },
       });

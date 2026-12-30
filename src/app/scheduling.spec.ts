@@ -53,7 +53,7 @@ describe('scheduler time zones', () => {
     expect(formatInZone(WINTER, 'Etc/UTC')).toContain('02:00:00');
     expect(formatInZone(WINTER, 'Europe/Amsterdam')).toContain('03:00:00');
     expect(formatInZone(SUMMER, 'Europe/Amsterdam')).toContain('04:00:00');
-    expect(formatInZone(WINTER, 'America/New_York')).toContain('9 dec');
+    expect(formatInZone(WINTER, 'America/New_York')).toContain('9 Dec');
   });
 
   it('labels zones with their offset at that moment, including daylight saving', () => {
@@ -72,15 +72,15 @@ describe('scheduler time zones', () => {
 
 describe('scheduler jobs', () => {
   it('describes cron and interval schedules', () => {
-    expect(formatInterval(3_600_000)).toBe('elke 1 uur');
-    expect(formatInterval(90_000)).toBe('elke 90 seconden');
-    expect(formatInterval(60_000)).toBe('elke 1 minuut');
-    expect(formatInterval(1_500)).toBe('elke 1500 ms');
+    expect(formatInterval(3_600_000)).toBe('every 1 hour');
+    expect(formatInterval(90_000)).toBe('every 90 seconds');
+    expect(formatInterval(60_000)).toBe('every 1 minute');
+    expect(formatInterval(1_500)).toBe('every 1500 ms');
     expect(scheduleOf({ triggers: [{ name: 'a', cronExpression: '0 0 3 * * ?' }] })).toBe(
       'cron 0 0 3 * * ?',
     );
     expect(scheduleOf({ triggers: [{ name: 'a', repeatInterval: 300000 }] })).toBe(
-      'elke 5 minuten',
+      'every 5 minutes',
     );
   });
 
@@ -120,7 +120,7 @@ describe('scheduler jobs', () => {
       cron: '0 0 3 * * ?',
     };
     expect(validateJob(valid)).toEqual({});
-    expect(validateJob({ ...valid, cron: '0 3 * *' }).cron).toMatch(/zes of zeven/);
+    expect(validateJob({ ...valid, cron: '0 3 * *' }).cron).toMatch(/six or seven/);
     expect(validateJob({ ...valid, cron: '', interval: '10s' }).interval).toBeTruthy();
     expect(validateJob({ ...valid, cron: '', interval: '0' }).interval).toBeTruthy();
     expect(validateJob({ ...valid, description: 'x'.repeat(256) }).description).toBeTruthy();
@@ -180,7 +180,7 @@ describe('monitor triggers', () => {
     const base = { ...triggerToForm(undefined), events: ['Pipe Exception'] };
     expect(validateTrigger(base)).toEqual({});
     expect(validateTrigger({ ...base, events: [] }).events).toBeTruthy();
-    expect(validateTrigger({ ...base, threshold: 3 }).period).toMatch(/beide/);
+    expect(validateTrigger({ ...base, threshold: 3 }).period).toMatch(/both/);
     expect(validateTrigger({ ...base, period: -1 }).period).toBeTruthy();
     expect(validateTrigger({ ...base, threshold: 1.5, period: 10 }).threshold).toBeTruthy();
     expect(validateTrigger({ ...base, filter: 'ADAPTER' }).adapters).toBeTruthy();
@@ -233,7 +233,7 @@ describe('monitor triggers', () => {
 describe('scheduler and monitor navigation', () => {
   it('maps context routes to their own permissions', () => {
     expect(schedulingRoute('/scheduler/edit/ParityDb/Nightly%20ping')).toEqual({
-      title: 'Job wijzigen',
+      title: 'Edit Job',
       permission: 'updateSchedule',
     });
     expect(schedulingRoute('/monitors/Sender%20timeout/triggers/new')?.permission).toBe(
@@ -247,10 +247,10 @@ describe('scheduler and monitor navigation', () => {
     expect(destinationFor('/scheduler/new')?.permission).toBe('createSchedule');
   });
 
-  it('finds Scheduler and Monitors under Geavanceerd by their old names', () => {
+  it('finds Scheduler and Monitors as menu pages by their old names', () => {
     const index = buildIndex({ permissions: new Set(['getSchedules', 'getMonitors']) });
     expect(search(index, 'Schedules')[0]).toEqual(
-      expect.objectContaining({ title: 'Scheduler', group: 'Geavanceerd' }),
+      expect.objectContaining({ title: 'Scheduler', group: 'Pages' }),
     );
     expect(search(index, 'Monitoring')[0].title).toBe('Monitors');
     expect(search(index, 'Add new schedule')).toEqual([]);

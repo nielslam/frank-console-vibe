@@ -1,23 +1,23 @@
 <header class="page-header">
   <div>
     <h1>Scheduler</h1>
-    <p>Geplande jobs per groep. Alle tijden staan in servertijd; filters staan in de URL.</p>
+    <p>Scheduled jobs per group. All times are in server time; filters are kept in the URL.</p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
     @if (canAdd()) {
       <a class="btn btn--primary" routerLink="/scheduler/new">
-        <wf-icon name="plus" [size]="16" />Job toevoegen
+        <wf-icon name="plus" [size]="16" />Add Job
       </a>
     }
   </div>
 </header>
 
 @if (can('getMonitors')) {
-  <nav class="related" aria-label="Verwant">
-    <span class="muted">Ook:</span><a routerLink="/monitors">Monitors</a>
+  <nav class="related" aria-label="Related">
+    <span class="muted">Also:</span><a routerLink="/monitors">Monitors</a>
   </nav>
 }
 
@@ -40,7 +40,7 @@
       <div>
         <h2 id="scheduler-title">{{ current.scheduler.name || 'Scheduler' }}</h2>
         <p>
-          Quartz {{ current.scheduler.version }} · {{ current.scheduler.threadPoolSize }} threads
+          Quartz {{ current.scheduler.version }} · @if (current.scheduler.threadPoolSize === 1) {1 thread} @else { {{ current.scheduler.threadPoolSize }} threads}
         </p>
       </div>
       @if (current.scheduler.state === 'started') {
@@ -48,20 +48,20 @@
           type="button"
           class="btn"
           [disabled]="busy() || !can('updateScheduler')"
-          [attr.title]="can('updateScheduler') ? null : 'Jouw rol mag de scheduler niet bedienen.'"
+          [attr.title]="can('updateScheduler') ? null : 'Your role may not operate the scheduler.'"
           (click)="askScheduler('pause')"
         >
-          <wf-icon name="pause" [size]="16" />Scheduler pauzeren
+          <wf-icon name="pause" [size]="16" />Pause scheduler
         </button>
       } @else {
         <button
           type="button"
           class="btn btn--primary"
           [disabled]="busy() || !can('updateScheduler')"
-          [attr.title]="can('updateScheduler') ? null : 'Jouw rol mag de scheduler niet bedienen.'"
+          [attr.title]="can('updateScheduler') ? null : 'Your role may not operate the scheduler.'"
           (click)="askScheduler('start')"
         >
-          <wf-icon name="play" [size]="16" />Scheduler starten
+          <wf-icon name="play" [size]="16" />Start scheduler
         </button>
       }
     </div>
@@ -75,15 +75,15 @@
         </dd>
       </div>
       <div>
-        <dt>Draait sinds</dt>
+        <dt>Running since</dt>
         <dd>{{ time(current.scheduler.runningSince) || '—' }}</dd>
       </div>
       <div>
-        <dt>Uitgevoerde jobs</dt>
+        <dt>Jobs executed</dt>
         <dd>{{ current.scheduler.jobsExecuted ?? '—' }}</dd>
       </div>
       <div>
-        <dt>Tijdzone server</dt>
+        <dt>Server time zone</dt>
         <dd data-testid="server-zone">{{ zoneText() }}</dd>
       </div>
     </dl>
@@ -91,14 +91,14 @@
       <p class="banner banner--warn">
         <span class="banner__icon" aria-hidden="true">▲</span>
         <span
-          >De scheduler draait niet. Geen enkele geplande job start tot hij weer gestart is.</span
+          >The scheduler is not running. No scheduled job starts until it is started again.</span
         >
       </p>
     }
     @if (differs()) {
       <p class="hint zone-hint">
-        <wf-icon name="clock" [size]="14" />Je browser staat op {{ browserText }}. Cron-schema’s en
-        tijden hieronder volgen de servertijd.
+        <wf-icon name="clock" [size]="14" />Your browser is set to {{ browserText }}. Cron schedules and
+        times below follow the server time.
       </p>
     }
   </section>
@@ -106,36 +106,36 @@
   <div class="log-toolbar" role="search">
     <div class="log-toolbar__field">
       <wf-icon name="search" [size]="16" />
-      <label class="visually-hidden" for="job-search">Zoek job, groep of schema</label>
+      <label class="visually-hidden" for="job-search">Search job, group or schedule</label>
       <input
         id="job-search"
         type="search"
-        placeholder="Zoek job, groep of schema…"
+        placeholder="Search job, group or schedule…"
         autocomplete="off"
         [value]="query()"
         (input)="set('q', $any($event.target).value)"
       />
     </div>
-    <label class="visually-hidden" for="job-group">Jobgroep</label>
+    <label class="visually-hidden" for="job-group">Job group</label>
     <select
       id="job-group"
       class="log-toolbar__select"
       [value]="group()"
       (change)="set('group', $any($event.target).value)"
     >
-      <option value="" [selected]="!group()">Alle groepen</option>
+      <option value="" [selected]="!group()">All groups</option>
       @for (option of groups(); track option) {
         <option [value]="option" [selected]="option === group()">{{ option }}</option>
       }
     </select>
-    <label class="visually-hidden" for="job-state">Jobstatus</label>
+    <label class="visually-hidden" for="job-state">Job status</label>
     <select
       id="job-state"
       class="log-toolbar__select"
       [value]="state()"
       (change)="set('state', $any($event.target).value)"
     >
-      <option value="" [selected]="!state()">Alle statussen</option>
+      <option value="" [selected]="!state()">All statuses</option>
       @for (option of states(); track option) {
         <option [value]="option" [selected]="option === state()">
           {{ stateLabels[option] ?? option }}
@@ -143,26 +143,26 @@
       }
     </select>
   </div>
-  <p class="log-caption" aria-live="polite">{{ visible().length }} van {{ rows().length }} jobs</p>
+  <p class="log-caption" aria-live="polite">{{ visible().length }} of @if (rows().length === 1) {1 job} @else { {{ rows().length }} jobs}</p>
 
   @if (!visible().length) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-      <h2>{{ rows().length ? 'Geen job gevonden' : 'Geen jobs' }}</h2>
+      <h2>{{ rows().length ? 'No job found' : 'No jobs' }}</h2>
       @if (rows().length) {
-        <p>Niets komt overeen met de filters.</p>
+        <p>Nothing matches the filters.</p>
         <div class="actions">
-          <button type="button" class="btn" (click)="clear()">Filters wissen</button>
+          <button type="button" class="btn" (click)="clear()">Clear filters</button>
         </div>
       } @else {
-        <p>Er zijn geen geplande jobs geladen.</p>
+        <p>No scheduled jobs are loaded.</p>
       }
     </section>
   } @else {
     <div class="table-scroll">
       <table class="table job-table">
         <caption class="visually-hidden">
-          Geplande jobs; tijden in servertijd
+          Scheduled jobs; times in server time
           {{
             zoneText()
           }}
@@ -171,11 +171,11 @@
           <tr>
             <th scope="col">Job</th>
             <th scope="col">Status</th>
-            <th scope="col">Schema</th>
-            <th scope="col">Volgende uitvoering</th>
-            <th scope="col" class="col-optional">Vorige uitvoering</th>
-            <th scope="col" class="col-optional">Laatste melding</th>
-            <th scope="col"><span class="visually-hidden">Acties</span></th>
+            <th scope="col">Schedule</th>
+            <th scope="col">Next run</th>
+            <th scope="col" class="col-optional">Previous run</th>
+            <th scope="col" class="col-optional">Latest message</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -186,7 +186,7 @@
                 <span class="job-meta">
                   <span class="code-chip">{{ job.group }}</span>
                   @if (job.type) {
-                    <span>{{ job.type === 'DATABASE' ? 'Database' : 'Configuratie' }}</span>
+                    <span>{{ job.type === 'DATABASE' ? 'Database' : 'Configuration' }}</span>
                   }
                 </span>
                 @if (job.description && job.description !== '-') {
@@ -219,7 +219,7 @@
               </td>
               <td class="cell-actions">
                 <wf-action-menu
-                  [ariaLabel]="'Acties voor ' + job.name"
+                  [ariaLabel]="'Actions for ' + job.name"
                   [items]="rowActions(job)"
                   (selected)="onRowAction(job, $event)"
                 />
@@ -231,7 +231,7 @@
     </div>
   }
 } @else if (!error()) {
-  <div class="skeleton" style="height: 14rem" role="status" aria-label="Scheduler laden"></div>
+  <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading scheduler"></div>
 }
 
 <app-confirm-dialog

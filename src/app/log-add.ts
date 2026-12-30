@@ -20,16 +20,16 @@ export function validLoggerName(name: string): boolean {
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Loginstellingen</p>
-        <h1>Logger toevoegen</h1>
+        <p class="eyebrow">Log Settings</p>
+        <h1>Add Logger</h1>
         <p>
-          Voeg een logdefinitie toe voor een pakket of klasse. Herconfigureren verwijdert hem weer.
+          Add a log definition for a package or class. Reconfiguring removes it again.
         </p>
       </div>
     </header>
     <p class="back">
       <a routerLink="/logging/settings"
-        ><wf-icon name="back" [size]="16" />Terug naar loginstellingen</a
+        ><wf-icon name="back" [size]="16" />Back to Log Settings</a
       >
     </p>
     @if (error()) {
@@ -40,7 +40,7 @@ export function validLoggerName(name: string): boolean {
     <form class="card" (submit)="$event.preventDefault(); ask()">
       <div class="settings-grid">
         <div class="field">
-          <label for="logger-name">Loggernaam</label>
+          <label for="logger-name">Logger name</label>
           <input
             id="logger-name"
             type="text"
@@ -56,13 +56,13 @@ export function validLoggerName(name: string): boolean {
           <p class="hint" id="logger-hint">
             {{
               touched() && !valid()
-                ? 'Gebruik een pakket- of klassenaam, zoals org.frankframework.http.'
-                : 'Pakket of volledige klassenaam.'
+                ? 'Use a package or class name, such as org.frankframework.http.'
+                : 'Package or fully qualified class name.'
             }}
           </p>
         </div>
         <div class="field">
-          <label for="logger-level">Niveau</label>
+          <label for="logger-level">Level</label>
           <select
             id="logger-level"
             [value]="level()"
@@ -75,8 +75,8 @@ export function validLoggerName(name: string): boolean {
         </div>
       </div>
       <div class="form-actions">
-        <a class="btn" routerLink="/logging/settings">Annuleren</a>
-        <button type="submit" class="btn btn--primary" [disabled]="busy()">Toevoegen</button>
+        <a class="btn" routerLink="/logging/settings">Cancel</a>
+        <button type="submit" class="btn btn--primary" [disabled]="busy()">Add</button>
       </div>
     </form>
     <app-confirm-dialog
@@ -103,17 +103,17 @@ export class LogAdd {
   readonly confirmation = computed<Confirmation | null>(() =>
     this.confirming()
       ? {
-          title: 'Logger toevoegen',
+          title: 'Add Logger',
           consequence:
-            'Frank voegt direct een logdefinitie toe aan de runtime-logconfiguratie. Herconfigureren of herstarten verwijdert hem weer.',
+            'Frank immediately adds a log definition to the runtime log configuration. Reconfiguring or restarting removes it again.',
           target: [
             { label: 'Logger', value: this.logger().trim() },
-            { label: 'Niveau', value: this.level() },
+            { label: 'Level', value: this.level() },
           ],
           warning: /TRACE|DEBUG/.test(this.level())
-            ? 'DEBUG en TRACE kunnen veel logregels en gevoelige gegevens opleveren.'
+            ? 'DEBUG and TRACE can produce many log lines and sensitive data.'
             : undefined,
-          confirmLabel: 'Toevoegen',
+          confirmLabel: 'Add',
         }
       : null,
   );
@@ -137,7 +137,7 @@ export class LogAdd {
           }),
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
-          this.error.set(failureText(error, 'Logger toevoegen'));
+          this.error.set(failureText(error, 'Adding the logger'));
         },
       });
   }

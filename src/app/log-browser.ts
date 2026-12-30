@@ -20,10 +20,10 @@ import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 
 const SORTS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: 'name', label: 'Naam (A–Z)' },
-  { value: '-lastModified', label: 'Nieuwste eerst' },
-  { value: 'lastModified', label: 'Oudste eerst' },
-  { value: '-size', label: 'Grootste eerst' },
+  { value: 'name', label: 'Name (A–Z)' },
+  { value: '-lastModified', label: 'Newest first' },
+  { value: 'lastModified', label: 'Oldest first' },
+  { value: '-size', label: 'Largest first' },
 ];
 
 /**
@@ -87,10 +87,10 @@ export class LogBrowser implements OnInit {
     [
       {
         path: '/environment-variables',
-        label: 'Omgevingsvariabelen',
+        label: 'Environment Variables',
         permission: 'getEnvironmentVariables',
       },
-      { path: '/connections', label: 'Verbindingen', permission: 'getConnections' },
+      { path: '/connections', label: 'Connection Overview', permission: 'getConnections' },
     ].filter((link) => this.can(link.permission)),
   );
 
@@ -152,7 +152,7 @@ export class LogBrowser implements OnInit {
         // Een eerder resultaat blijft staan, gemarkeerd als verouderd.
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(failureText(error, 'Logmap ophalen'));
+          this.error.set(failureText(error, 'Fetching the log directory'));
         },
       });
   }
@@ -192,9 +192,9 @@ export class LogBrowser implements OnInit {
   async copyPath(path: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(path.trim());
-      this.copied.set('Pad gekopieerd naar het klembord.');
+      this.copied.set('Path copied to the clipboard.');
     } catch {
-      this.copied.set('Kopiëren is niet gelukt; selecteer het pad handmatig.');
+      this.copied.set('Copying failed; select the path manually.');
     }
   }
 
@@ -202,7 +202,7 @@ export class LogBrowser implements OnInit {
     const at = this.fetchedAt();
     if (!at) return '';
     const minutes = Math.floor((this.now() - at) / 60_000);
-    return minutes < 1 ? 'zojuist' : `${minutes} min geleden`;
+    return minutes < 1 ? 'just now' : `${minutes} min ago`;
   }
 
   private navigate(params: Record<string, string | null>, replaceUrl = false): void {

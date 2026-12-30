@@ -31,7 +31,7 @@ export interface Confirmation {
           <button
             type="button"
             class="btn btn--ghost confirm-dialog__close"
-            aria-label="Sluiten"
+            aria-label="Close"
             (click)="cancelled.emit()"
           >
             <wf-icon name="close" [size]="18" />
@@ -50,7 +50,7 @@ export interface Confirmation {
           </p>
         }
         <div class="modal__footer">
-          <button type="button" class="btn" (click)="cancelled.emit()">Annuleren</button>
+          <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
           <button
             type="button"
             class="btn btn--primary"

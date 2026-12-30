@@ -22,7 +22,7 @@ import { StatusChip } from './wearefrank/status-chip';
 type Pending = { kind: 'reload'; name: string } | { kind: 'fullreload' };
 export type Notice = { tone: 'success' | 'warn' | 'danger' | 'info'; text: string };
 
-export const NOT_ALLOWED = 'Niet toegestaan voor jouw rol';
+export const NOT_ALLOWED = 'Not allowed for your role';
 
 @Component({
   selector: 'app-configurations-manage',
@@ -60,19 +60,19 @@ export class ConfigurationsManage implements OnInit {
   readonly pageActions = computed<MenuItem[]>(() => [
     {
       id: 'download',
-      label: 'Actieve configuraties downloaden',
+      label: 'Download active configurations',
       icon: 'download',
       disabledReason: this.can('downloadActiveConfigurations') ? undefined : NOT_ALLOWED,
     },
     {
       id: 'xml',
-      label: 'Configuratie-XML bekijken',
+      label: 'Show configuration XML',
       icon: 'code',
       disabledReason: this.can('getConfigurationXML') ? undefined : NOT_ALLOWED,
     },
     {
       id: 'fullreload',
-      label: 'Alle configuraties herladen',
+      label: 'Reload all configurations',
       icon: 'refresh',
       danger: true,
       disabledReason: this.can('fullAction') ? undefined : NOT_ALLOWED,
@@ -84,31 +84,31 @@ export class ConfigurationsManage implements OnInit {
     if (!pending) return null;
     if (pending.kind === 'fullreload')
       return {
-        title: 'Alle configuraties herladen?',
+        title: 'Reload all configurations?',
         consequence:
-          'Frank stopt en laadt alle configuraties van deze instantie opnieuw, met de huidige startversies uit de database en de mappen.',
+          'Frank stops and reloads all configurations of this instance, with the current active versions from the database and the directories.',
         target: [
-          { label: 'Doel', value: 'Hele instantie' },
-          { label: 'Configuraties', value: String(this.rows()?.length ?? 0) },
+          { label: 'Target', value: 'Whole instance' },
+          { label: 'Configurations', value: String(this.rows()?.length ?? 0) },
         ],
         warning:
-          'Alle adapters zijn kort niet beschikbaar. Berichten die op dit moment worden verwerkt, kunnen worden onderbroken.',
-        confirmLabel: 'Alles herladen',
+          'All adapters are briefly unavailable. Messages being processed right now can be interrupted.',
+        confirmLabel: 'Reload all',
         danger: true,
       };
     const row = this.rows()?.find((candidate) => candidate.name === pending.name);
     return {
-      title: 'Configuratie herladen?',
-      consequence: `Frank stopt de adapters van “${pending.name}” en laadt de configuratie opnieuw${
-        row && hasVersions(row) ? ', met de startversie uit de database' : ''
+      title: 'Reload configuration?',
+      consequence: `Frank stops the adapters of “${pending.name}” and reloads the configuration${
+        row && hasVersions(row) ? ', with the active version from the database' : ''
       }.`,
       target: [
-        { label: 'Configuratie', value: pending.name },
-        ...(row?.version ? [{ label: 'Huidige versie', value: row.version }] : []),
-        { label: 'Bron', value: loaderLabel(row?.type) },
+        { label: 'Configuration', value: pending.name },
+        ...(row?.version ? [{ label: 'Current version', value: row.version }] : []),
+        { label: 'Source', value: loaderLabel(row?.type) },
       ],
-      warning: 'De adapters van deze configuratie zijn kort niet beschikbaar.',
-      confirmLabel: 'Herladen',
+      warning: 'The adapters of this configuration are briefly unavailable.',
+      confirmLabel: 'Reload',
     };
   });
 
@@ -133,7 +133,7 @@ export class ConfigurationsManage implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(failureText(error, 'Configuraties ophalen'));
+          this.error.set(failureText(error, 'Fetching configurations'));
         },
       });
   }
@@ -151,21 +151,21 @@ export class ConfigurationsManage implements OnInit {
     if (hasVersions(row))
       items.push({
         id: 'versions',
-        label: 'Versies beheren',
+        label: 'Manage versions',
         icon: 'history',
         disabledReason: this.can('getConfigurationDetailsByName') ? undefined : NOT_ALLOWED,
       });
     items.push(
       {
         id: 'xml',
-        label: 'XML bekijken',
+        label: 'Show XML',
         icon: 'code',
         disabledReason: this.can('getConfigurationByName') ? undefined : NOT_ALLOWED,
       },
-      { id: 'status', label: 'Adapters bekijken', icon: 'status' },
+      { id: 'status', label: 'Show adapters', icon: 'status' },
       {
         id: 'reload',
-        label: 'Herladen',
+        label: 'Reload',
         icon: 'refresh',
         disabledReason: this.can('updateConfiguration') ? undefined : NOT_ALLOWED,
       },
@@ -192,7 +192,7 @@ export class ConfigurationsManage implements OnInit {
     const pending = this.pending();
     this.pending.set(null);
     if (!pending) return;
-    const target = pending.kind === 'reload' ? `“${pending.name}”` : 'alle configuraties';
+    const target = pending.kind === 'reload' ? `“${pending.name}”` : 'all configurations';
     this.busy.set(target);
     this.notice.set(null);
     const request =
@@ -203,7 +203,7 @@ export class ConfigurationsManage implements OnInit {
       next: () => {
         this.notice.set({
           tone: 'success',
-          text: `Frank heeft het herladen van ${target} geaccepteerd. De status hieronder komt uit de volgende servercontrole.`,
+          text: `Frank accepted reloading ${target}. The status below comes from the next server check.`,
         });
         this.load();
         // Herladen loopt asynchroon; twee vertraagde controles tonen het resultaat zonder doorlopend te pollen.
@@ -220,8 +220,8 @@ export class ConfigurationsManage implements OnInit {
         this.notice.set({
           tone: 'danger',
           text: isDenied(error)
-            ? `Frank heeft het herladen van ${target} geweigerd voor jouw rol.`
-            : failureText(error, 'Herladen'),
+            ? `Frank refused reloading ${target} for your role.`
+            : failureText(error, 'Reloading'),
         });
       },
     });
@@ -233,9 +233,9 @@ export class ConfigurationsManage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: () =>
-          this.notice.set({ tone: 'success', text: 'Download van actieve configuraties gestart.' }),
+          this.notice.set({ tone: 'success', text: 'Download of active configurations started.' }),
         error: (error: HttpErrorResponse) =>
-          this.notice.set({ tone: 'danger', text: failureText(error, 'Downloaden') }),
+          this.notice.set({ tone: 'danger', text: failureText(error, 'Downloading') }),
       });
   }
 }

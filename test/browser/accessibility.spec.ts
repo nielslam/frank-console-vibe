@@ -4,7 +4,7 @@ import { parityRoutes, roles } from './parity-routes';
 
 // Browserscenario's (#13) tegen de live 10.3.0-instantie: toegankelijkheid per route in licht en
 // donker, toetsenbordfocus, 390px zonder horizontaal scrollen en foutafhandeling.
-const hubs = ['advanced', 'testing'];
+const hubs = ['advanced', 'testing', 'statistics'];
 const hashes = [...parityRoutes.map((route) => route.hash), ...hubs];
 
 async function open(page: import('@playwright/test').Page, hash: string) {
@@ -20,7 +20,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('every route passes the automated WCAG 2.2 AA checks', async ({ page }) => {
       await page.goto('/iaf/gui/#/status');
-      await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
       const found: string[] = [];
       for (const hash of hashes) {
         await open(page, hash);
@@ -37,7 +37,7 @@ test.describe('keyboard and phone width', () => {
 
   test('focus is always visible while tabbing through the main screens', async ({ page }) => {
     await page.goto('/iaf/gui/#/status');
-    await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
     const found: string[] = [];
     for (const hash of ['status', 'configurations/manage', 'logging', 'scheduler', 'advanced']) {
       await open(page, hash);
@@ -50,7 +50,7 @@ test.describe('keyboard and phone width', () => {
   test('no route scrolls horizontally at 390px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/iaf/gui/#/status');
-    await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
     const wide: string[] = [];
     for (const hash of hashes) {
       await open(page, hash);
@@ -71,9 +71,9 @@ test.describe('error handling against the live instance', () => {
   }) => {
     await page.route('**/iaf/api/**', (route) => route.abort('connectionrefused'));
     await page.goto('/iaf/gui/#/scheduler?group=SchedulerDemo');
-    await expect(page.getByRole('heading', { name: 'Verbinding verbroken' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connection lost' })).toBeVisible();
     await page.unroute('**/iaf/api/**');
-    await page.getByRole('button', { name: 'Opnieuw proberen' }).click();
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Scheduler', level: 1 })).toBeVisible();
     expect(page.url()).toContain('#/scheduler?group=SchedulerDemo');
   });
@@ -88,7 +88,7 @@ test.describe('error handling against the live instance', () => {
   });
 
   test('an unknown route says so and links back to Status', async ({ page }) => {
-    await page.goto('/iaf/gui/#/bestaat-niet');
+    await page.goto('/iaf/gui/#/does-not-exist');
     await expect(page.getByRole('link', { name: /status/i }).first()).toBeVisible();
   });
 });

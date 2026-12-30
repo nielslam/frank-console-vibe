@@ -15,13 +15,13 @@ import { Icon } from './wearefrank/icon';
     <header class="page-header">
       <div>
         <p class="eyebrow">Monitors</p>
-        <h1>Monitor toevoegen</h1>
-        <p>Maak een lege monitor aan; voeg daarna triggers en bestemmingen toe.</p>
+        <h1>Add Monitor</h1>
+        <p>Create an empty monitor; then add triggers and destinations.</p>
       </div>
     </header>
     <p class="back">
       <a routerLink="/monitors" [queryParams]="back()"
-        ><wf-icon name="back" [size]="16" />Terug naar monitors</a
+        ><wf-icon name="back" [size]="16" />Back to Monitors</a
       >
     </p>
     @if (error()) {
@@ -32,23 +32,23 @@ import { Icon } from './wearefrank/icon';
     <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
       <div class="settings-grid">
         <div class="field">
-          <label for="monitor-configuration">Configuratie</label>
+          <label for="monitor-configuration">Configuration</label>
           <select
             id="monitor-configuration"
             [attr.aria-invalid]="touched() && !configuration()"
             (change)="configuration.set($any($event.target).value)"
           >
-            <option value="" [selected]="!configuration()">Kies een configuratie</option>
+            <option value="" [selected]="!configuration()">Choose a configuration</option>
             @for (option of configurations(); track option) {
               <option [value]="option" [selected]="option === configuration()">{{ option }}</option>
             }
           </select>
           @if (touched() && !configuration()) {
-            <p class="field-error">Kies de configuratie waarin de monitor komt.</p>
+            <p class="field-error">Choose the configuration the monitor belongs to.</p>
           }
         </div>
         <div class="field">
-          <label for="monitor-name">Naam</label>
+          <label for="monitor-name">Name</label>
           <input
             id="monitor-name"
             type="text"
@@ -61,15 +61,15 @@ import { Icon } from './wearefrank/icon';
           <p [class]="touched() && !name().trim() ? 'field-error' : 'hint'" id="monitor-name-hint">
             {{
               touched() && !name().trim()
-                ? 'Geef de monitor een naam.'
-                : 'Uniek binnen de configuratie.'
+                ? 'Give the monitor a name.'
+                : 'Unique within the configuration.'
             }}
           </p>
         </div>
       </div>
       <div class="form-actions">
-        <a class="btn" routerLink="/monitors" [queryParams]="back()">Annuleren</a>
-        <button type="submit" class="btn btn--primary" [disabled]="busy()">Toevoegen</button>
+        <a class="btn" routerLink="/monitors" [queryParams]="back()">Cancel</a>
+        <button type="submit" class="btn btn--primary" [disabled]="busy()">Add</button>
       </div>
     </form>
     <app-confirm-dialog
@@ -99,14 +99,14 @@ export class MonitorNew implements OnInit {
   readonly confirmation = computed<Confirmation | null>(() =>
     this.confirming()
       ? {
-          title: 'Monitor toevoegen',
+          title: 'Add Monitor',
           consequence:
-            'Frank voegt de monitor toe aan de draaiende configuratie. Hij staat niet in de configuratie-XML en verdwijnt bij herladen of herstarten.',
+            'Frank adds the monitor to the running configuration. It is not in the configuration XML and disappears on reload or restart.',
           target: [
-            { label: 'Configuratie', value: this.configuration() },
+            { label: 'Configuration', value: this.configuration() },
             { label: 'Monitor', value: this.name().trim() },
           ],
-          confirmLabel: 'Toevoegen',
+          confirmLabel: 'Add',
         }
       : null,
   );
@@ -138,7 +138,7 @@ export class MonitorNew implements OnInit {
           void this.router.navigate(['/monitors'], { queryParams: { configuration, q: name } }),
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
-          this.error.set(failureText(error, 'Monitor toevoegen'));
+          this.error.set(failureText(error, 'Adding the monitor'));
         },
       });
   }

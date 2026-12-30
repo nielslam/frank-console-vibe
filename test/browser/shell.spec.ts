@@ -58,19 +58,24 @@ function currentApi(
 test('direct URL, context, navigation, browser Back and keyboard skip', async ({ page }) => {
   await currentApi(page);
   await page.goto(path + '#/status?configuration=TX&adapter=Demo');
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await expect(page.getByText('FrankTest')).toBeVisible();
   await expect(page.getByText('ACC', { exact: true })).toBeVisible();
   await expect(page.getByText('Demo', { exact: true })).toBeVisible();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Ga naar inhoud' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
-  await page.getByRole('link', { name: 'Logging' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Logging' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Logging' })).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Logging' }),
+  ).toHaveAttribute('aria-current', 'page');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await expect(page.getByText('Demo', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/configuration=TX&adapter=Demo/);
 });
@@ -79,20 +84,20 @@ test('401 stores a local return route and login resumes that route', async ({ pa
   const options: { status?: number } = { status: 401 };
   await currentApi(page, options);
   await page.goto(path + '#/status?configuration=TX');
-  await expect(page.getByRole('heading', { name: 'Aanmelden bij Frank!Console' })).toBeVisible();
-  await expect(page.getByText(/sessie is verlopen/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Frank!Console' })).toBeVisible();
+  await expect(page.getByText(/session has expired/)).toBeVisible();
   await expect(page).toHaveURL(/#\/login$/);
   options.status = undefined;
-  await page.getByRole('button', { name: 'Aanmelden' }).click();
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await expect(page).toHaveURL(/#\/status\?configuration=TX$/);
-  await expect(page.getByRole('combobox', { name: 'Configuratie' })).toHaveValue('TX');
+  await expect(page.getByRole('combobox', { name: 'Configuration' })).toHaveValue('TX');
 });
 
 test('hidden navigation and forbidden direct route follow role discovery', async ({ page }) => {
   await currentApi(page, { denyLogging: true });
   await page.goto(path + '#/logging/console/test.log');
-  await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Logging' })).toHaveCount(0);
 });
 
@@ -100,29 +105,29 @@ test('connection retry and explicit error / unknown routes', async ({ page }) =>
   const options: { status?: number } = { status: 502 };
   await currentApi(page, options);
   await page.goto(path + '#/status');
-  await expect(page.getByRole('heading', { name: 'Verbinding verbroken' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connection lost' })).toBeVisible();
   options.status = undefined;
-  await page.getByRole('button', { name: 'Opnieuw proberen' }).click();
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await page.goto(path + '#/error');
-  await expect(page.getByRole('heading', { name: 'Foutpagina' })).toBeVisible();
-  await page.goto(path + '#/onbekend');
-  await expect(page.getByRole('heading', { name: 'Pagina niet gevonden' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Error' })).toBeVisible();
+  await page.goto(path + '#/unknown');
+  await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
 });
 
 test('a backend 403 is shown as access denied', async ({ page }) => {
   await currentApi(page, { status: 403 });
   await page.goto(path + '#/configurations');
-  await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Aanmelden bij Frank!Console' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Frank!Console' })).toHaveCount(0);
 });
 
 test('known deep links keep their existing hash path', async ({ page }) => {
   await currentApi(page);
   await page.goto(path + '#/logging/console/test.log');
   await expect(page.getByRole('heading', { name: 'test.log' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Broodkruimelpad' })).toContainText(
-    'Logbestand',
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
+    'Log File',
   );
   await expect(page).toHaveURL(/#\/logging\/console\/test\.log$/);
 });
@@ -131,7 +136,7 @@ test('browser Back restores the scroll position on the preceding view', async ({
   await page.setViewportSize({ width: 390, height: 250 });
   await currentApi(page);
   await page.goto(path + '#/status?configuration=TX');
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   const position = await page.evaluate(() => {
     scrollTo(0, 240);
     return scrollY;
@@ -142,7 +147,7 @@ test('browser Back restores the scroll position on the preceding view', async ({
   });
   await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(position);
 });
 
@@ -179,27 +184,27 @@ test('filters a large list by receiver and attention, bounds rendering, and reta
   };
   await currentApi(page, options);
   await page.goto(path + '#/status');
-  await expect(page.getByText('132 adapters gevonden')).toBeVisible();
+  await expect(page.getByText('132 adapters found')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(50);
-  await page.getByRole('button', { name: 'Meer tonen' }).click();
+  await page.getByRole('button', { name: 'Show more' }).click();
   await expect(page.getByRole('article')).toHaveCount(100);
-  await page.getByLabel('Zoek adapter of receiver').fill('UniekeReceiver');
+  await page.getByLabel('Search adapter or receiver').fill('UniekeReceiver');
   await expect(page.getByRole('heading', { name: 'Adapter-103' })).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Details en waarschuwingen' }).click();
+  await page.getByRole('button', { name: 'Details and warnings' }).click();
   await expect(page.getByText('UniekeReceiver')).toBeVisible();
   await expect(
-    page.getByRole('region', { name: 'Adapters' }).getByText('Gestopt', { exact: true }),
+    page.getByRole('region', { name: 'Adapters' }).getByText('Stopped', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Receiver starten' })).toHaveCount(0);
-  await page.getByLabel('Toestand', { exact: true }).selectOption('attention');
+  await expect(page.getByRole('button', { name: 'Start receiver' })).toHaveCount(0);
+  await page.getByLabel('State', { exact: true }).selectOption('attention');
   await expect(page.getByRole('article')).toHaveCount(1);
   options.adaptersStatus = 502;
-  await page.getByRole('button', { name: 'Vernieuwen', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('kunnen verouderd zijn');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('may be outdated');
   await expect(page.getByRole('heading', { name: 'Adapter-103' })).toBeVisible();
-  await page.getByLabel('Configuratie', { exact: true }).selectOption('Leeg');
-  await expect(page.getByText('Geen adapters gevonden voor deze selectie.')).toBeVisible();
+  await page.getByLabel('Configuration', { exact: true }).selectOption('Leeg');
+  await expect(page.getByText('No adapters found for this selection.')).toBeVisible();
 });
 
 const duplicates = {
@@ -228,7 +233,7 @@ test('task: open an adapter in a specific configuration via keyboard search', as
   await page.goto(path + '#/logging');
   await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
-  const field = page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' });
+  const field = page.getByRole('combobox', { name: 'Search page, configuration or adapter' });
   await expect(field).toBeFocused();
   await field.fill('echo');
   const options = page.getByRole('listbox').getByRole('option');
@@ -237,7 +242,7 @@ test('task: open an adapter in a specific configuration via keyboard search', as
   await expect(options.nth(1)).toContainText('PaymentsDemo · FrankTest · ACC');
   await expect(options.nth(1)).toHaveAttribute('href', /configuration=PaymentsDemo&adapter=Echo/);
   await field.fill('payload-geheim');
-  await expect(page.getByText('Geen resultaten voor “payload-geheim”.')).toBeVisible();
+  await expect(page.getByText('No results for “payload-geheim”.')).toBeVisible();
   await field.fill('echo');
   await page.keyboard.press('ArrowDown');
   await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
@@ -256,56 +261,62 @@ test('task: open an adapter in a specific configuration via normal navigation', 
 }) => {
   await currentApi(page, duplicates);
   await page.goto(path + '#/logging');
-  await page.getByRole('link', { name: 'Status' }).click();
-  await page.getByLabel('Configuratie', { exact: true }).selectOption('PaymentsDemo');
-  await page.getByRole('button', { name: 'Details en waarschuwingen' }).click();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: /^Adapter Status/ })
+    .click();
+  await page.getByLabel('Configuration', { exact: true }).selectOption('PaymentsDemo');
+  await page.getByRole('button', { name: 'Details and warnings' }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=Echo/);
   await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
 });
 
-test('task: find configurations by the old name via keyboard and via the sidebar', async ({
+test('task: find configurations by the Dutch name via keyboard and via the sidebar', async ({
   page,
 }) => {
   await currentApi(page);
   await page.goto(path + '#/status');
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
-  const trigger = page.getByRole('button', { name: /Zoeken/ });
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
+  const trigger = page.getByRole('button', { name: /Search adapter/ });
   await trigger.focus();
   await page.keyboard.press('Enter');
-  await page.keyboard.type('Manage Configurations');
-  const option = page.getByRole('option', { name: /Configuraties/ });
-  await expect(option).toContainText('ook bekend als “Manage Configurations”');
+  await page.keyboard.type('Configuratiebeheer');
+  const option = page.getByRole('option', { name: /Manage Configurations/ });
+  await expect(option).toContainText('also known as “Configuratiebeheer”');
   await expect(option).toContainText('FrankTest · ACC');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(trigger).toBeFocused();
   await page.keyboard.press('ControlOrMeta+k');
   await expect(
-    page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' }),
+    page.getByRole('combobox', { name: 'Search page, configuration or adapter' }),
   ).toBeFocused();
   await page.keyboard.type('Manage Configurations');
   await expect(
-    page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option').first(),
-  ).toContainText('Configuraties');
+    page.getByRole('listbox', { name: 'Search results' }).getByRole('option').first(),
+  ).toContainText('Manage Configurations');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Manage Configurations' })).toBeVisible();
   await expect(page).toHaveURL(/#\/configurations\/manage$/);
-  await page.getByRole('link', { name: 'Status' }).click();
-  await page.getByRole('link', { name: 'Configuraties' }).click();
-  await expect(page.getByRole('heading', { name: 'Configuraties' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: /^Adapter Status/ })
+    .click();
+  await page.getByRole('link', { name: 'Manage Configurations' }).click();
+  await expect(page.getByRole('heading', { name: 'Manage Configurations' })).toBeVisible();
 });
 
 test('search leaves out pages the role may not open', async ({ page }) => {
   await currentApi(page, { denyLogging: true });
   await page.goto(path + '#/status');
-  await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   await expect(
-    page.getByRole('combobox', { name: 'Zoek pagina, configuratie of adapter' }),
+    page.getByRole('combobox', { name: 'Search page, configuration or adapter' }),
   ).toBeFocused();
   await page.keyboard.type('Log Files');
   await expect(
-    page.getByRole('listbox', { name: 'Zoekresultaten' }).getByRole('option'),
+    page.getByRole('listbox', { name: 'Search results' }).getByRole('option'),
   ).toHaveCount(0);
-  await expect(page.getByText('Geen resultaten voor “Log Files”.')).toBeVisible();
+  await expect(page.getByText('No results for “Log Files”.')).toBeVisible();
 });

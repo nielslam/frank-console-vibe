@@ -1,6 +1,7 @@
-<button type="button" class="search-trigger" (click)="show()" aria-haspopup="dialog" aria-label="Zoeken">
-  <wf-icon name="search" [size]="16" /> <span class="trigger-label">Zoeken</span>
-  <kbd>{{ shortcutLabel }}</kbd>
+<button type="button" class="search-trigger" (click)="show()" aria-haspopup="dialog">
+  <wf-icon name="search" [size]="16" />
+  <span class="trigger-label">Search adapter, tool or page…</span>
+  <kbd aria-hidden="true">{{ shortcutLabel }}</kbd>
 </button>
 <dialog
   #dialog
@@ -9,26 +10,26 @@
   (cancel)="$event.preventDefault(); close()"
   (click)="$event.target === dialog && close()"
 >
-  <h2 id="palette-title" class="visually-hidden">Zoeken in Frank!Console</h2>
+  <h2 id="palette-title" class="visually-hidden">Search Frank!Console</h2>
   <div class="field">
     <wf-icon class="field-icon" name="search" [size]="18" />
     <input
       #field
       type="search"
       role="combobox"
-      aria-label="Zoek pagina, configuratie of adapter"
+      aria-label="Search page, configuration or adapter"
       aria-autocomplete="list"
       aria-controls="palette-results"
       [attr.aria-expanded]="results().length > 0"
       [attr.aria-activedescendant]="activeId() ? 'palette-opt-' + active() : null"
-      placeholder="Zoek pagina, configuratie of adapter"
+      placeholder="Search page, configuration or adapter"
       autocomplete="off"
       [value]="query()"
       (input)="changeQuery(field.value)"
       (keydown)="key($event)"
     />
   </div>
-  <div id="palette-results" role="listbox" aria-label="Zoekresultaten" class="results">
+  <div id="palette-results" role="listbox" aria-label="Search results" class="results">
     <!-- Alleen renderen als het palet open is; anders staan namen dubbel in de pagina. -->
     @for (group of open() ? groups() : []; track group.name) {
       <div role="group" [attr.aria-labelledby]="'palette-group-' + $index">
@@ -47,7 +48,7 @@
             <span class="label">
               <strong>{{ result.title }}</strong>
               @if (result.matched) {
-                <span class="matched">ook bekend als “{{ result.matched }}”</span>
+                <span class="matched">also known as “{{ result.matched }}”</span>
               }
             </span>
             @if (result.context) {
@@ -60,13 +61,13 @@
   </div>
   <p class="palette-status" role="status">
     @if (loading()) {
-      Configuraties en adapters laden…
+      Loading configurations and adapters…
     } @else if (failed()) {
-      Configuraties en adapters konden niet worden geladen. Pagina's blijven doorzoekbaar.
+      Configurations and adapters could not be loaded. Pages remain searchable.
     } @else if (query() && !results().length) {
-      Geen resultaten voor “{{ query() }}”.
+      No results for “{{ query() }}”.
     } @else {
-      {{ results().length }} resultaten. Pijltjestoetsen kiezen, Enter opent, Escape sluit.
+      @if (results().length === 1) {1 result} @else { {{ results().length }} results}. Arrow keys select, Enter opens, Escape closes.
     }
   </p>
 </dialog>

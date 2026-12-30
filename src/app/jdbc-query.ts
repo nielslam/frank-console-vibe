@@ -21,20 +21,20 @@ import { Icon } from './wearefrank/icon';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Database</p>
-        <h1>Query uitvoeren</h1>
-        <p>Voer een SQL-query uit op een datasource van deze instantie.</p>
+        <p class="eyebrow">Advanced · Database</p>
+        <h1>Execute Query</h1>
+        <p>Run an SQL query on a datasource of this instance.</p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     <div class="banner banner--warn" role="note">
       <span class="banner__icon" aria-hidden="true">▲</span>
       <span
-        >Een query kan gegevens wijzigen of verwijderen, afhankelijk van de query en de
-        databaserechten van de datasource. Alles behalve een leesquery vraagt eerst
-        bevestiging.</span
+        >A query can change or delete data, depending on the query and the database
+            permissions of the datasource. Anything other than a read query asks for
+            confirmation first.</span
       >
     </div>
     @if (loadError()) {
@@ -53,7 +53,7 @@ import { Icon } from './wearefrank/icon';
             [attr.aria-describedby]="shown().datasource ? 'query-datasource-error' : null"
             (change)="chooseDatasource($any($event.target).value)"
           >
-            <option value="" [selected]="!input().datasource">Kies een datasource</option>
+            <option value="" [selected]="!input().datasource">Choose a datasource</option>
             @for (name of datasources(); track name) {
               <option [value]="name" [selected]="name === input().datasource">{{ name }}</option>
             }
@@ -63,7 +63,7 @@ import { Icon } from './wearefrank/icon';
           }
         </div>
         <div class="field">
-          <label for="query-type">Soort query</label>
+          <label for="query-type">Query type</label>
           <select id="query-type" (change)="patch({ queryType: $any($event.target).value })">
             @for (type of queryTypes(); track type) {
               <option [value]="type" [selected]="type === input().queryType">{{ type }}</option>
@@ -71,7 +71,7 @@ import { Icon } from './wearefrank/icon';
           </select>
         </div>
         <div class="field">
-          <label for="query-result">Resultaatformaat</label>
+          <label for="query-result">Result format</label>
           <select id="query-result" (change)="patch({ resultType: $any($event.target).value })">
             @for (type of resultTypes(); track type) {
               <option [value]="type" [selected]="type === input().resultType">{{ type }}</option>
@@ -96,7 +96,7 @@ import { Icon } from './wearefrank/icon';
             <p class="field-error" id="query-text-error">{{ message }}</p>
           } @else {
             <p class="hint" id="query-text-hint">
-              Meerdere opdrachten scheiden met een puntkomma. Ctrl/Cmd+Enter voert uit.
+              Separate multiple statements with a semicolon. Ctrl/Cmd+Enter runs.
             </p>
           }
         </div>
@@ -106,7 +106,7 @@ import { Icon } from './wearefrank/icon';
             [checked]="input().avoidLocking"
             (change)="patch({ avoidLocking: $any($event.target).checked })"
           />
-          <span>Locking vermijden</span>
+          <span>Avoid locking</span>
         </label>
         <label class="check">
           <input
@@ -114,20 +114,20 @@ import { Icon } from './wearefrank/icon';
             [checked]="input().trimSpaces"
             (change)="patch({ trimSpaces: $any($event.target).checked })"
           />
-          <span>Spaties inkorten</span>
+          <span>Trim spaces</span>
         </label>
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn--primary" [disabled]="running() || !allowed()">
           <wf-icon name="play" [size]="16" />{{
-            running() ? 'Bezig…' : readOnly() ? 'Uitvoeren' : 'Uitvoeren…'
+            running() ? 'Running…' : readOnly() ? 'Run' : 'Run…'
           }}
         </button>
       </div>
     </form>
 
     <p class="visually-hidden" aria-live="polite">
-      {{ running() ? 'Query wordt uitgevoerd' : result() !== null ? 'Resultaat ontvangen' : '' }}
+      {{ running() ? 'Query is running' : result() !== null ? 'Result received' : '' }}
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -137,17 +137,17 @@ import { Icon } from './wearefrank/icon';
     @if (result() !== null) {
       <section class="card result-card" aria-labelledby="query-result-title">
         <div class="result-card__head">
-          <h2 id="query-result-title" tabindex="-1">Resultaat</h2>
+          <h2 id="query-result-title" tabindex="-1">Result</h2>
         </div>
         @if (table(); as rows) {
-          <div class="table-scroll" tabindex="0" aria-label="Resultaattabel">
+          <div class="table-scroll" tabindex="0" aria-label="Result table">
             <table class="table result-table">
               <caption class="visually-hidden">
-                Resultaat van de query,
+                Result of the query,
                 {{
                   rows.rows.length
                 }}
-                rijen
+                rows
               </caption>
               <thead>
                 <tr>
@@ -165,15 +165,15 @@ import { Icon } from './wearefrank/icon';
                   </tr>
                 } @empty {
                   <tr>
-                    <td [attr.colspan]="rows.columns.length || 1">Geen rijen.</td>
+                    <td [attr.colspan]="rows.columns.length || 1">No rows.</td>
                   </tr>
                 }
               </tbody>
             </table>
           </div>
         } @else {
-          <pre class="result-output" tabindex="0" aria-label="Uitvoer van de query">{{
-            result() || '(lege uitvoer)'
+          <pre class="result-output" tabindex="0" aria-label="Query output">{{
+            result() || '(empty output)'
           }}</pre>
         }
       </section>
@@ -241,7 +241,7 @@ export class JdbcQuery implements OnInit {
           }
         },
         error: (error: HttpErrorResponse) =>
-          this.loadError.set(failureText(error, 'Datasources ophalen')),
+          this.loadError.set(failureText(error, 'Fetching datasources')),
       });
   }
 
@@ -272,19 +272,19 @@ export class JdbcQuery implements OnInit {
     const input = this.input();
     const query = input.query.trim();
     this.confirmation.set({
-      title: 'Query uitvoeren',
+      title: 'Execute Query',
       consequence:
-        'Frank voert deze query direct uit op de datasource. Wijzigingen worden vastgelegd en zijn niet via de console terug te draaien.',
+        'Frank runs this query directly on the datasource. Changes are committed and cannot be undone via the console.',
       target: [
-        ...(this.environment() ? [{ label: 'Omgeving', value: this.environment() }] : []),
+        ...(this.environment() ? [{ label: 'Environment', value: this.environment() }] : []),
         { label: 'Datasource', value: input.datasource },
-        { label: 'Soort', value: input.queryType },
+        { label: 'Type', value: input.queryType },
         { label: 'Query', value: query.length > 200 ? query.slice(0, 199) + '…' : query },
       ],
       warning: /(ACC|PRD)$/.test(this.environment())
-        ? 'Dit is een acceptatie- of productieomgeving.'
+        ? 'This is an acceptance or production environment.'
         : undefined,
-      confirmLabel: 'Query uitvoeren',
+      confirmLabel: 'Execute Query',
       danger: true,
     });
   }
@@ -308,7 +308,7 @@ export class JdbcQuery implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.running.set(false);
-          this.error.set(failureText(parseText(error), 'Query uitvoeren'));
+          this.error.set(failureText(parseText(error), 'Executing the query'));
         },
       });
   }

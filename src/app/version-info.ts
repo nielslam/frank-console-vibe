@@ -20,13 +20,13 @@ const RELEASES = 'https://github.com/frankframework/frankframework/releases';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Versie</p>
-        <h1>Versie-informatie</h1>
-        <p>Frameworkversie en omgeving van deze instantie.</p>
+        <p class="eyebrow">Advanced · Version</p>
+        <h1>Version Information</h1>
+        <p>Framework version and environment of this instance.</p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -35,18 +35,18 @@ const RELEASES = 'https://github.com/frankframework/frankframework/releases';
     }
     @if (info(); as current) {
       <section class="card" aria-labelledby="version-facts">
-        <h2 id="version-facts" class="section-title">Deze instantie</h2>
+        <h2 id="version-facts" class="section-title">This instance</h2>
         <dl class="facts">
           <div>
             <dt>Framework</dt>
             <dd>{{ current.framework.name }} {{ current.framework.version }}</dd>
           </div>
           <div>
-            <dt>Instantie</dt>
+            <dt>Instance</dt>
             <dd>{{ current.instance.name }} {{ current.instance.version }}</dd>
           </div>
           <div>
-            <dt>Omgeving</dt>
+            <dt>Environment</dt>
             <dd>{{ current['dtap.stage'] }}</dd>
           </div>
           @for (fact of facts(); track fact.label) {
@@ -59,16 +59,16 @@ const RELEASES = 'https://github.com/frankframework/frankframework/releases';
       </section>
     }
     <section class="card" aria-labelledby="version-updates">
-      <h2 id="version-updates" class="section-title">Nieuwe versies</h2>
+      <h2 id="version-updates" class="section-title">New versions</h2>
       <p>
-        De console controleert niet automatisch op updates en stuurt geen instantiegegevens naar
-        buiten. Vergelijk de versie hierboven met de releasepagina.
+        The console does not check for updates automatically and sends no instance data outside.
+          Compare the version above with the releases page.
       </p>
       <a class="btn" [href]="releases" target="_blank" rel="noopener noreferrer"
-        ><wf-icon name="external" [size]="16" />Releases van Frank!Framework<span
+        ><wf-icon name="external" [size]="16" />Frank!Framework releases<span
           class="visually-hidden"
         >
-          (opent een nieuw tabblad)</span
+          (opens a new tab)</span
         ></a
       >
     </section>
@@ -95,14 +95,14 @@ export class VersionInfo implements OnInit {
             typeof info[key] === 'string' ? (info[key] as string) : '';
           this.facts.set(
             [
-              { label: 'Applicatieserver', value: text('applicationServer') },
+              { label: 'Application server', value: text('applicationServer') },
               { label: 'Java', value: text('javaVersion') },
-              { label: 'Tijdzone server', value: text('serverTimezone') },
+              { label: 'Server time zone', value: text('serverTimezone') },
             ].filter((fact) => fact.value),
           );
         },
         error: (error: HttpErrorResponse) =>
-          this.error.set(failureText(error, 'Versiegegevens ophalen')),
+          this.error.set(failureText(error, 'Fetching version information')),
       });
   }
 }

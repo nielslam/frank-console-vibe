@@ -8,17 +8,17 @@
       <h1>{{ description()!.title }}</h1>
     </div>
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
   </header>
 
   <p class="back">
     <a routerLink="/status" [queryParams]="statusLink(loc)">
-      <wf-icon name="back" [size]="16" />Terug naar adapter {{ loc.adapter }}
+      <wf-icon name="back" [size]="16" />Back to adapter {{ loc.adapter }}
     </a>
   </p>
 
-  <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Soort opslag">
+  <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Storage kind">
     <wf-status-chip [tone]="description()!.tone">
       {{ description()!.title }} · {{ loc.processState }}
     </wf-status-chip>
@@ -45,7 +45,7 @@
   @if (denied()) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-      <h2>Geen toegang tot deze opslag</h2>
+      <h2>No access to this storage</h2>
       <p>{{ error() }}</p>
     </section>
   } @else {
@@ -53,10 +53,10 @@
       <summary>
         Filters
         @if (activeFilters()) {
-          <span class="code-chip">{{ activeFilters() }} actief</span>
+          <span class="code-chip">{{ activeFilters() }} active</span>
         }
       </summary>
-      <form #filterForm (submit)="applyFilters(filterForm, $event)" aria-label="Berichtfilters">
+      <form #filterForm (submit)="applyFilters(filterForm, $event)" aria-label="Message filters">
         <div class="filter-grid">
           @for (filter of textFilters; track filter.param) {
             <div class="filter">
@@ -83,15 +83,15 @@
           }
         </div>
         <p class="muted hint">
-          Frank filtert op de server. “Inhoud bevat” doorzoekt de berichten zelf en kan bij grote
-          opslag traag zijn.
+          Frank filters on the server. “Content contains” searches the messages themselves and can be
+          slow for large storage.
         </p>
         <div class="actions">
           <button type="submit" class="btn btn--primary">
-            <wf-icon name="search" [size]="16" />Filters toepassen
+            <wf-icon name="search" [size]="16" />Apply filters
           </button>
           <button type="button" class="btn" (click)="clearFilters()" [disabled]="!activeFilters()">
-            Filters wissen
+            Clear filters
           </button>
         </div>
       </form>
@@ -100,29 +100,29 @@
     <div class="toolbar">
       <p class="count" role="status">
         @if (loading()) {
-          Berichten laden…
+          Loading messages…
         } @else if (range(); as r) {
-          {{ r.first }}–{{ r.last }} van {{ r.filtered }}
+          {{ r.first }}–{{ r.last }} of {{ r.filtered }}
           @if (data()!.totalMessages !== r.filtered) {
-            (gefilterd uit {{ data()!.totalMessages }})
+            (filtered from {{ data()!.totalMessages }})
           }
         } @else if (data()) {
-          Geen berichten
+          No messages
           @if (activeFilters()) {
-            voor deze filters
+            for these filters
           }
         }
       </p>
       <div class="toolbar__controls">
         <label class="inline">
-          Sortering
+          Sort order
           <select [value]="query().sort" (change)="changeSort($any($event.target).value)">
-            <option value="DESC" [selected]="query().sort === 'DESC'">Nieuwste eerst</option>
-            <option value="ASC" [selected]="query().sort === 'ASC'">Oudste eerst</option>
+            <option value="DESC" [selected]="query().sort === 'DESC'">Newest first</option>
+            <option value="ASC" [selected]="query().sort === 'ASC'">Oldest first</option>
           </select>
         </label>
         <label class="inline">
-          Per pagina
+          Per page
           <select [value]="query().size" (change)="changeSize($any($event.target).value)">
             @for (size of pageSizes; track size) {
               <option [value]="size" [selected]="size === query().size">{{ size }}</option>
@@ -130,9 +130,9 @@
           </select>
         </label>
         <details class="columns-menu">
-          <summary class="btn btn--ghost">Kolommen</summary>
+          <summary class="btn btn--ghost">Columns</summary>
           <fieldset>
-            <legend class="visually-hidden">Zichtbare kolommen</legend>
+            <legend class="visually-hidden">Visible columns</legend>
             @for (column of columns(); track column.property) {
               <label>
                 <input
@@ -153,14 +153,14 @@
         <span class="banner__icon" aria-hidden="true">▲</span>
         <strong class="banner__title">{{ error() }}</strong>
         @if (data()) {
-          <span>De laatst opgehaalde lijst wordt getoond.</span>
+          <span>Showing the last fetched list.</span>
         }
       </div>
     }
 
     @if (data()?.messages?.length) {
-      <div class="selection-bar" role="group" aria-label="Acties voor selectie">
-        <span class="muted">{{ selected().size }} geselecteerd</span>
+      <div class="selection-bar" role="group" aria-label="Actions for selection">
+        <span class="muted">{{ selected().size }} selected</span>
         @if (can('downloadMessages')) {
           <button
             type="button"
@@ -168,7 +168,7 @@
             [disabled]="!selected().size || busy()"
             (click)="downloadSelection()"
           >
-            Download als ZIP
+            Download as ZIP
           </button>
         }
         @if (errorStore() && can('resendReceiverMessages') && can('resendReceiverMessage')) {
@@ -178,7 +178,7 @@
             [disabled]="!selected().size || busy()"
             (click)="ask({ kind: 'resend', ids: [...selected()] })"
           >
-            Opnieuw verwerken
+            Resend
           </button>
         }
         @if (receiverStore() && can('changeMessagesProcessState')) {
@@ -189,7 +189,7 @@
               [disabled]="!selected().size || busy()"
               (click)="ask({ kind: 'move', ids: [...selected()], target })"
             >
-              Naar {{ stateTitle(target) }}
+              To {{ stateTitle(target) }}
             </button>
           }
         }
@@ -200,7 +200,7 @@
             [disabled]="!selected().size || busy()"
             (click)="ask({ kind: 'delete', ids: [...selected()] })"
           >
-            Verwijderen
+            Delete
           </button>
         }
       </div>
@@ -211,7 +211,7 @@
             {{
               description()!.title
             }}
-            van
+            of
             {{
               loc.sourceName
             }}
@@ -221,16 +221,16 @@
               <th scope="col" class="select">
                 <input
                   type="checkbox"
-                  aria-label="Alle berichten op deze pagina selecteren"
+                  aria-label="Select all messages on this page"
                   [checked]="allSelected()"
                   (change)="toggleAll($any($event.target).checked)"
                 />
               </th>
-              <th scope="col" class="num">Nr.</th>
+              <th scope="col" class="num">No.</th>
               @for (column of visibleColumns(); track column.property) {
                 <th scope="col">{{ column.label }}</th>
               }
-              <th scope="col"><span class="visually-hidden">Openen</span></th>
+              <th scope="col"><span class="visually-hidden">Open</span></th>
             </tr>
           </thead>
           <tbody>
@@ -239,7 +239,7 @@
                 <td class="select">
                   <input
                     type="checkbox"
-                    [attr.aria-label]="'Bericht ' + message.id + ' selecteren'"
+                    [attr.aria-label]="'Select message ' + message.id"
                     [checked]="selected().has(message.id)"
                     (change)="toggle(message.id, $any($event.target).checked)"
                   />
@@ -249,7 +249,7 @@
                   @if (column.date) {
                     <td class="mono nowrap">
                       @if (message[column.property]; as value) {
-                        <time>{{ $any(value) | date: 'dd-MM-yyyy HH:mm:ss' }}</time>
+                        <time>{{ $any(value) | date: 'd MMM yyyy, HH:mm:ss' }}</time>
                       } @else {
                         —
                       }
@@ -268,8 +268,8 @@
                       class="btn btn--ghost"
                       [routerLink]="['messages', message.id]"
                       queryParamsHandling="preserve"
-                      [attr.aria-label]="'Bericht ' + message.id + ' bekijken'"
-                      >Bekijken <wf-icon name="chevron" [size]="16"
+                      [attr.aria-label]="'View message ' + message.id"
+                      >View <wf-icon name="chevron" [size]="16"
                     /></a>
                   }
                 </td>
@@ -279,32 +279,32 @@
         </table>
       </div>
 
-      <nav class="pager" aria-label="Paginering">
+      <nav class="pager" aria-label="Pagination">
         <button
           type="button"
           class="btn"
           [disabled]="query().page <= 1 || loading()"
           (click)="goToPage(query().page - 1)"
         >
-          Vorige
+          Previous
         </button>
-        <span>Pagina {{ query().page }} van {{ lastPage() }}</span>
+        <span>Page {{ query().page }} of {{ lastPage() }}</span>
         <button
           type="button"
           class="btn"
           [disabled]="query().page >= lastPage() || loading()"
           (click)="goToPage(query().page + 1)"
         >
-          Volgende
+          Next
         </button>
       </nav>
     } @else if (data() && !loading()) {
       <section class="empty-state">
         <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-        <h2>{{ activeFilters() ? 'Geen berichten voor deze filters' : 'Deze opslag is leeg' }}</h2>
+        <h2>{{ activeFilters() ? 'No messages for these filters' : 'This storage is empty' }}</h2>
         @if (data()!.recordsFiltered > 0 && query().page > 1) {
           <div class="actions">
-            <button type="button" class="btn" (click)="goToPage(1)">Naar eerste pagina</button>
+            <button type="button" class="btn" (click)="goToPage(1)">To first page</button>
           </div>
         }
       </section>
@@ -319,8 +319,8 @@
 } @else {
   <section class="empty-state">
     <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-    <h2>Onvolledig opslagadres</h2>
-    <p>Kies de opslag vanuit adapterstatus.</p>
-    <div class="actions"><a class="btn" routerLink="/status">Naar status</a></div>
+    <h2>Incomplete storage address</h2>
+    <p>Choose the storage from Adapter Status.</p>
+    <div class="actions"><a class="btn" routerLink="/status">To Adapter Status</a></div>
   </section>
 }

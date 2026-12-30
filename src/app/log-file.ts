@@ -213,9 +213,9 @@ export class LogFile implements OnInit {
   async copy(value: string, what: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(value.trim());
-      this.copied.set(`${what} gekopieerd naar het klembord.`);
+      this.copied.set(`${what} copied to the clipboard.`);
     } catch {
-      this.copied.set('Kopiëren is niet gelukt; selecteer de tekst handmatig.');
+      this.copied.set('Copying failed; select the text manually.');
     }
   }
 
@@ -231,7 +231,7 @@ export class LogFile implements OnInit {
     const at = this.fetchedAt();
     if (!at) return '';
     const minutes = Math.floor((this.now() - at) / 60_000);
-    return minutes < 1 ? 'zojuist' : `${minutes} min geleden`;
+    return minutes < 1 ? 'just now' : `${minutes} min ago`;
   }
 
   private finish(text: string, lastModified: string | null): void {
@@ -264,13 +264,13 @@ export class LogFile implements OnInit {
             status: error.status,
             statusText: error.statusText,
           }),
-          'Logbestand ophalen',
+          'Fetching the log file',
         );
       } catch {
         // Geen JSON: val terug op de generieke melding.
       }
     }
-    return failureText(error, 'Logbestand ophalen');
+    return failureText(error, 'Fetching the log file');
   }
 
   private navigate(params: Record<string, string | null>, replaceUrl = false): void {

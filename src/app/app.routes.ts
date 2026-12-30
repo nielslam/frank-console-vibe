@@ -20,7 +20,7 @@ import { Icon } from './wearefrank/icon';
       <p>{{ route.snapshot.data['description'] }}</p>
       @if (route.snapshot.data['state'] === 'error') {
         <div class="actions">
-          <a class="btn" routerLink="/status">Terug naar status</a>
+          <a class="btn" routerLink="/status">Back to Adapter Status</a>
         </div>
       }
     </section>
@@ -38,24 +38,32 @@ export const routes: Routes = [
   {
     path: 'status',
     component: AdapterStatus,
-    data: { title: 'Status' },
+    data: { title: 'Adapter Status' },
   },
-  { path: ':configuration/adapter/:name/statistics', component: AdapterStatus },
+  {
+    path: 'statistics',
+    loadComponent: () => import('./statistics-overview').then((m) => m.StatisticsOverview),
+    data: { title: 'Statistics' },
+  },
+  {
+    path: ':configuration/adapter/:name/statistics',
+    component: AdapterStatus,
+  },
   // Berichtopslag met de hashpaden van de bestaande console (Message Log, Message Store, Error Store).
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName',
     component: MessageStoreList,
-    data: { title: 'Berichtopslag' },
+    data: { title: 'Message storage' },
   },
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName/stores/:processState',
     component: MessageStoreList,
-    data: { title: 'Berichtopslag' },
+    data: { title: 'Message storage' },
   },
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName/stores/:processState/messages/:messageId',
     component: MessageDetail,
-    data: { title: 'Bericht' },
+    data: { title: 'Message' },
   },
   // Logging en runtime-informatie met de hashpaden van de bestaande console; lui geladen.
   {
@@ -66,22 +74,22 @@ export const routes: Routes = [
   {
     path: 'logging/settings',
     loadComponent: () => import('./log-settings').then((m) => m.LogSettingsPage),
-    data: { title: 'Loginstellingen' },
+    data: { title: 'Log Settings' },
   },
   {
     path: 'logging/settings/add',
     loadComponent: () => import('./log-add').then((m) => m.LogAdd),
-    data: { title: 'Logger toevoegen' },
+    data: { title: 'Add Logger' },
   },
   {
     path: 'environment-variables',
     loadComponent: () => import('./environment-variables').then((m) => m.EnvironmentVariables),
-    data: { title: 'Omgevingsvariabelen' },
+    data: { title: 'Environment Variables' },
   },
   {
     path: 'connections',
     loadComponent: () => import('./connections').then((m) => m.Connections),
-    data: { title: 'Verbindingen' },
+    data: { title: 'Connection Overview' },
   },
   // Scheduler en monitors met de hashpaden van de bestaande console; lui geladen.
   {
@@ -92,12 +100,12 @@ export const routes: Routes = [
   {
     path: 'scheduler/new',
     loadComponent: () => import('./job-form').then((m) => m.JobFormPage),
-    data: { title: 'Job toevoegen' },
+    data: { title: 'Add Job' },
   },
   {
     path: 'scheduler/edit/:group/:name',
     loadComponent: () => import('./job-form').then((m) => m.JobFormPage),
-    data: { title: 'Job wijzigen' },
+    data: { title: 'Edit Job' },
   },
   {
     path: 'monitors',
@@ -107,33 +115,33 @@ export const routes: Routes = [
   {
     path: 'monitors/new',
     loadComponent: () => import('./monitor-new').then((m) => m.MonitorNew),
-    data: { title: 'Monitor toevoegen' },
+    data: { title: 'Add Monitor' },
   },
   {
     path: 'monitors/:monitor/triggers/new',
     loadComponent: () => import('./trigger-form').then((m) => m.TriggerFormPage),
-    data: { title: 'Trigger toevoegen' },
+    data: { title: 'Add Trigger' },
   },
   {
     path: 'monitors/:monitor/triggers/:trigger',
     loadComponent: () => import('./trigger-form').then((m) => m.TriggerFormPage),
-    data: { title: 'Trigger wijzigen' },
+    data: { title: 'Edit Trigger' },
   },
   // Testing-sectie (#11) met de hashpaden van de bestaande console.
   {
     path: 'testing',
     loadComponent: () => import('./testing-hub').then((m) => m.TestingHub),
-    data: { title: 'Testen' },
+    data: { title: 'Testing' },
   },
   {
     path: 'test-pipeline',
     loadComponent: () => import('./test-pipeline').then((m) => m.TestPipeline),
-    data: { title: 'Pipeline testen' },
+    data: { title: 'Test a PipeLine' },
   },
   {
     path: 'test-service-listener',
     loadComponent: () => import('./test-service-listener').then((m) => m.TestServiceListener),
-    data: { title: 'ServiceListener testen' },
+    data: { title: 'Test Service Listener' },
   },
   {
     path: 'testing/larva',
@@ -154,22 +162,22 @@ export const routes: Routes = [
   {
     path: 'advanced',
     loadComponent: () => import('./advanced-hub').then((m) => m.AdvancedHub),
-    data: { title: 'Geavanceerd' },
+    data: { title: 'Advanced' },
   },
   {
     path: 'jdbc/execute-query',
     loadComponent: () => import('./jdbc-query').then((m) => m.JdbcQuery),
-    data: { title: 'Query uitvoeren' },
+    data: { title: 'Execute Query' },
   },
   {
     path: 'jdbc/browse-tables',
     loadComponent: () => import('./jdbc-browse').then((m) => m.JdbcBrowse),
-    data: { title: 'Tabellen bekijken' },
+    data: { title: 'Browse Tables' },
   },
   {
     path: 'ibisstore-summary',
     loadComponent: () => import('./ibisstore-summary').then((m) => m.IbisstoreSummary),
-    data: { title: 'Ibisstore-overzicht' },
+    data: { title: 'Ibisstore Summary' },
   },
   {
     path: 'liquibase',
@@ -179,17 +187,17 @@ export const routes: Routes = [
   {
     path: 'jms/browse-queue',
     loadComponent: () => import('./jms').then((m) => m.Jms),
-    data: { title: 'JMS-queue bekijken', mode: 'browse' },
+    data: { title: 'Browse Queue', mode: 'browse' },
   },
   {
     path: 'jms/send-message',
     loadComponent: () => import('./jms').then((m) => m.Jms),
-    data: { title: 'JMS-bericht versturen', mode: 'send' },
+    data: { title: 'Send Message', mode: 'send' },
   },
   {
     path: 'inlinestores/overview',
     loadComponent: () => import('./inline-stores').then((m) => m.InlineStores),
-    data: { title: 'Inline stores' },
+    data: { title: 'Inline Stores' },
   },
   {
     path: 'webservices',
@@ -204,12 +212,12 @@ export const routes: Routes = [
   {
     path: 'websocket-test',
     loadComponent: () => import('./websocket-test').then((m) => m.WebsocketTest),
-    data: { title: 'WebSocket-test' },
+    data: { title: 'WebSocket Test' },
   },
   {
     path: 'iaf-update',
     loadComponent: () => import('./version-info').then((m) => m.VersionInfo),
-    data: { title: 'Versie-informatie' },
+    data: { title: 'Version Information' },
   },
   {
     path: 'customView/:name',
@@ -220,22 +228,22 @@ export const routes: Routes = [
   {
     path: 'configurations',
     loadComponent: () => import('./configuration-xml').then((m) => m.ConfigurationXml),
-    data: { title: 'Configuratie-XML' },
+    data: { title: 'Show Configuration' },
   },
   {
     path: 'configurations/manage',
     component: ConfigurationsManage,
-    data: { title: 'Configuraties' },
+    data: { title: 'Manage Configurations' },
   },
   {
     path: 'configurations/manage/:name',
     loadComponent: () => import('./configuration-versions').then((m) => m.ConfigurationVersions),
-    data: { title: 'Configuratieversies' },
+    data: { title: 'Configuration Versions' },
   },
   {
     path: 'configurations/upload',
     loadComponent: () => import('./configuration-upload').then((m) => m.ConfigurationUpload),
-    data: { title: 'Configuratie uploaden' },
+    data: { title: 'Upload Configuration' },
   },
   {
     path: 'logging/:directory',
@@ -245,7 +253,7 @@ export const routes: Routes = [
   {
     path: 'logging/:directory/:file',
     loadComponent: () => import('./log-file').then((m) => m.LogFile),
-    data: { title: 'Logbestand' },
+    data: { title: 'Log File' },
   },
   { path: 'login', component: SessionRoute },
   { path: 'logout', component: SessionRoute },
@@ -253,20 +261,20 @@ export const routes: Routes = [
     path: 'error',
     component: ConsolePage,
     data: {
-      title: 'Foutpagina',
-      subtitle: 'De pagina kon niet worden geladen',
+      title: 'Error',
+      subtitle: 'The page could not be loaded',
       state: 'error',
-      description: 'Ga terug naar de statuspagina.',
+      description: 'Go back to the Adapter Status page.',
     },
   },
   {
     path: '**',
     component: ConsolePage,
     data: {
-      title: 'Pagina niet gevonden',
-      subtitle: 'Onbekende bestemming',
+      title: 'Page Not Found',
+      subtitle: 'Unknown destination',
       state: 'error',
-      description: 'Controleer het adres of ga naar Status.',
+      description: 'Check the address or go to Adapter Status.',
     },
   },
 ];

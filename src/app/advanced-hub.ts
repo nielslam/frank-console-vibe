@@ -24,10 +24,10 @@ import { StatusChip } from './wearefrank/status-chip';
   template: `
     <header class="page-header">
       <div>
-        <h1>Geavanceerd</h1>
+        <h1>Advanced</h1>
         <p>
-          Specialistische beheertools van deze instantie, gegroepeerd op taak. Ook bereikbaar via
-          Ctrl/Cmd+K en via links vanaf verwante schermen.
+          Specialist management tools of this instance, grouped by task. Also reachable via
+          Ctrl/Cmd+K and via links from related screens.
         </p>
       </div>
     </header>
@@ -48,14 +48,16 @@ import { StatusChip } from './wearefrank/status-chip';
                 </h3>
                 <span [id]="'adv-' + tool.id + '-state'">
                   @if (!can(tool.permission)) {
-                    <wf-status-chip tone="warn">Geen toegang voor jouw rol</wf-status-chip>
+                    <wf-status-chip tone="warn">No access for your role</wf-status-chip>
                   } @else if (tool.mutates) {
-                    <wf-status-chip tone="info">Wijzigt na bevestiging</wf-status-chip>
+                    <wf-status-chip tone="info">Changes after confirmation</wf-status-chip>
                   }
                 </span>
               </div>
               <p>{{ tool.summary }}</p>
-              <p class="hint">Was: {{ tool.legacy }}</p>
+              @if (tool.legacy.toLowerCase() !== tool.title.toLowerCase()) {
+                <p class="hint">Formerly: {{ tool.legacy }}</p>
+              }
             </li>
           }
           @if (group.id === 'diagnostics') {
@@ -68,7 +70,7 @@ import { StatusChip } from './wearefrank/status-chip';
                     } @else {
                       <a [href]="view.url" [attr.target]="view.target ?? '_blank'" rel="noopener"
                         >{{ view.name
-                        }}<span class="visually-hidden"> (opent buiten de console)</span></a
+                        }}<span class="visually-hidden"> (opens outside the console)</span></a
                       >
                     }
                   </h3>
@@ -76,13 +78,13 @@ import { StatusChip } from './wearefrank/status-chip';
                 </div>
                 <p>
                   @if (view.internal) {
-                    Ingebed via <span class="mono">{{ url(view) }}</span>
+                    Embedded via <span class="mono">{{ url(view) }}</span>
                   } @else {
-                    <wf-icon name="external" [size]="14" /> Opent
+                    <wf-icon name="external" [size]="14" /> Opens
                     <span class="mono">{{ view.url }}</span>
                   }
                 </p>
-                <p class="hint">Ingesteld met customViews.{{ view.id }}</p>
+                <p class="hint">Configured with customViews.{{ view.id }}</p>
               </li>
             }
           }
@@ -91,7 +93,7 @@ import { StatusChip } from './wearefrank/status-chip';
     }
 
     <section class="advanced-group" aria-labelledby="advanced-help">
-      <h2 class="section-title" id="advanced-help">Hulpbronnen</h2>
+      <h2 class="section-title" id="advanced-help">Resources</h2>
       <ul class="tool-grid" role="list">
         @for (link of helpLinks; track link.title) {
           <li class="card tool-card">
@@ -99,14 +101,13 @@ import { StatusChip } from './wearefrank/status-chip';
               <h3>
                 <a [href]="link.href" target="_blank" rel="noopener noreferrer"
                   >{{ link.title
-                  }}<span class="visually-hidden"> (opent in een nieuw tabblad)</span></a
+                  }}<span class="visually-hidden"> (opens in a new tab)</span></a
                 >
               </h3>
               <wf-icon name="external" [size]="14" />
             </div>
             <p>{{ link.summary }}</p>
-            <p class="hint">Was: {{ link.legacy }}</p>
-          </li>
+                      </li>
         }
       </ul>
     </section>
@@ -123,31 +124,31 @@ export class AdvancedHub implements OnInit {
       title: 'Frank!Manual',
       href: 'https://frank-manual.readthedocs.io/',
       legacy: 'Frank!Manual',
-      summary: 'Handleiding voor ontwikkelaars en operators.',
+      summary: 'Manual for developers and operators.',
     },
     {
       title: 'Frank!Doc',
       href: '../frankdoc',
       legacy: 'Frank!Doc',
-      summary: 'Naslag van alle Frank!-configuratie-elementen van deze versie.',
+      summary: 'Reference of all Frank! configuration elements of this version.',
     },
     {
-      title: 'Feedback geven',
+      title: 'Give Feedback',
       href: 'https://github.com/frankframework/frankframework/discussions',
       legacy: 'Give Feedback',
-      summary: 'Discussies over het Frank!Framework op GitHub.',
+      summary: 'Discussions about the Frank!Framework on GitHub.',
     },
     {
-      title: 'Fout melden',
+      title: 'Report a Bug',
       href: 'https://github.com/frankframework/frankframework/issues/new?template=1-bug.yml',
       legacy: 'Report a Bug',
-      summary: 'Nieuwe melding op GitHub. Vermeld zelf de versie uit Versie-informatie.',
+      summary: 'New issue on GitHub. Mention the version from Version Information yourself.',
     },
     {
       title: 'GitHub',
       href: 'https://github.com/frankframework/frankframework',
       legacy: 'GitHub',
-      summary: 'Broncode en releases van het Frank!Framework.',
+      summary: 'Source code and releases of the Frank!Framework.',
     },
   ];
 

@@ -2,6 +2,8 @@
 // los te testen zijn. Contracten volgen Frank 10.3.0 (`TestPipeline`, `TestServiceListener`,
 // `LarvaServlet`, Ladybug) en de iframe-componenten van de bestaande console.
 
+import { plural } from './plural';
+
 export type ToolId =
   'test-pipeline' | 'test-service-listener' | 'larva' | 'ladybug' | 'ladybug-legacy';
 
@@ -27,21 +29,21 @@ export interface TestingTool {
 export const TESTING_TOOLS: readonly TestingTool[] = [
   {
     id: 'test-pipeline',
-    title: 'Pipeline testen',
+    title: 'Test a PipeLine',
     path: '/test-pipeline',
     integration: 'redesigned',
-    summary: 'Stuur een bericht rechtstreeks naar de pipeline van een adapter, zonder receiver.',
+    summary: 'Send a message directly to the pipeline of an adapter, bypassing the receiver.',
     reason:
-      'Formulier op de console-API (POST /test-pipeline). Herontworpen met configuratie en adapter in de URL, bevestiging vooraf en een resultaat dat naar Status en Ladybug terugverwijst.',
+      'Form on the console API (POST /test-pipeline). Redesigned with configuration and adapter in the URL, confirmation beforehand and a result that links back to Adapter Status and Ladybug.',
   },
   {
     id: 'test-service-listener',
-    title: 'ServiceListener testen',
+    title: 'Test Service Listener',
     path: '/test-service-listener',
     integration: 'redesigned',
-    summary: 'Roep een geregistreerde service aan alsof een externe aanvrager hem aanroept.',
+    summary: 'Call a registered service as if an external client calls it.',
     reason:
-      'Formulier op de console-API (GET/POST /test-servicelistener). Herontworpen met de service in de URL en een aparte schrijfrechtcontrole.',
+      'Form on the console API (GET/POST /test-servicelistener). Redesigned with the service in the URL and a separate write permission check.',
   },
   {
     id: 'larva',
@@ -50,9 +52,9 @@ export const TESTING_TOOLS: readonly TestingTool[] = [
     integration: 'embedded',
     servlet: 'larva/',
     flag: 'larva.enabled',
-    summary: "Voer Larva-scenario's uit en bekijk de uitkomst per scenario en stap.",
+    summary: 'Run Larva scenarios and view the outcome per scenario and step.',
     reason:
-      "Eigen servlet met server-gerenderde HTML, eigen authenticatie (IbisTester) en scenario's op schijf. Er is geen API om op te bouwen, dus de console omkadert de servlet en biedt een pop-out.",
+      'Own servlet with server-rendered HTML, own authentication (IbisTester) and scenarios on disk. There is no API to build on, so the console frames the servlet and offers a pop-out.',
   },
   {
     id: 'ladybug',
@@ -60,9 +62,9 @@ export const TESTING_TOOLS: readonly TestingTool[] = [
     path: '/testing/ladybug',
     integration: 'embedded',
     servlet: 'ladybug/',
-    summary: 'Bekijk, vergelijk en herhaal debugrapporten van verwerkte berichten.',
+    summary: 'View, compare and rerun debug reports of processed messages.',
     reason:
-      'Zelfstandige Angular-applicatie met eigen backend onder /iaf/ladybug/api. Omkadering behoudt alle report-, filter- en uitvoeropties; de console filtert op deze instantie zoals de bestaande console.',
+      'Standalone Angular application with its own backend under /iaf/ladybug/api. Framing keeps all report, filter and run options; the console filters on this instance like the existing console.',
   },
   {
     id: 'ladybug-legacy',
@@ -71,9 +73,9 @@ export const TESTING_TOOLS: readonly TestingTool[] = [
     integration: 'embedded',
     servlet: 'testtool',
     flag: 'testtool.echo2.enabled',
-    summary: 'De oude Echo2-weergave van Ladybug, alleen als die op deze instantie aanstaat.',
+    summary: 'The old Echo2 view of Ladybug, only when it is enabled on this instance.',
     reason:
-      'Verouderde Echo2-servlet die alleen bestaat met testtool.echo2.enabled=true. Herontwerpen loont niet; omkadering houdt bestaande werkwijzen bereikbaar.',
+      'Outdated Echo2 servlet that only exists with testtool.echo2.enabled=true. A redesign does not pay off; framing keeps existing workflows reachable.',
   },
 ];
 
@@ -111,12 +113,12 @@ export function availabilityFor(status: number): Availability {
 }
 
 export const AVAILABILITY_TEXT: Record<Availability, string> = {
-  checking: 'Controleren…',
-  available: 'Beschikbaar',
-  disabled: 'Uitgeschakeld op deze instantie',
-  denied: 'Geen toegang voor jouw rol',
-  missing: 'Niet aanwezig op deze instantie',
-  offline: 'Niet bereikbaar',
+  checking: 'Checking…',
+  available: 'Available',
+  disabled: 'Disabled on this instance',
+  denied: 'No access for your role',
+  missing: 'Not present on this instance',
+  offline: 'Not reachable',
 };
 
 export function availabilityTone(
@@ -143,10 +145,10 @@ export interface SessionKey {
 export function sessionKeyProblem(keys: readonly SessionKey[]): string {
   const used = keys.filter((row) => row.key.trim() || row.value);
   if (used.some((row) => !row.key.trim() || !row.value))
-    return 'Geef elke sessiesleutel een naam en een waarde.';
+    return 'Give every session key a name and a value.';
   const names = used.map((row) => row.key.trim());
   if (new Set(names).size !== names.length)
-    return 'Sessiesleutels mogen niet dezelfde naam hebben.';
+    return 'Session keys must not have the same name.';
   return '';
 }
 
@@ -172,8 +174,8 @@ export type FieldErrors = Partial<
 
 export function pipelineErrors(input: PipelineInput): FieldErrors {
   const errors: FieldErrors = {};
-  if (!input.configuration) errors.configuration = 'Kies een configuratie.';
-  if (!input.adapter) errors.adapter = 'Kies een adapter.';
+  if (!input.configuration) errors.configuration = 'Choose a configuration.';
+  if (!input.adapter) errors.adapter = 'Choose an adapter.';
   const keys = sessionKeyProblem(input.sessionKeys);
   if (keys) errors.sessionKeys = keys;
   return errors;
@@ -181,9 +183,9 @@ export function pipelineErrors(input: PipelineInput): FieldErrors {
 
 export function serviceErrors(input: ServiceInput): FieldErrors {
   const errors: FieldErrors = {};
-  if (!input.service) errors.service = 'Kies een service.';
+  if (!input.service) errors.service = 'Choose a service.';
   // Frank weigert een lege aanroep met 400 "Neither a file nor a message was supplied".
-  if (!input.file && !input.message) errors.message = 'Geef een bericht of kies een bestand.';
+  if (!input.file && !input.message) errors.message = 'Enter a message or choose a file.';
   return errors;
 }
 
@@ -239,18 +241,18 @@ export function stateTone(state: string | undefined): 'good' | 'error' | 'warn' 
 }
 
 export const STATE_TEXT: Record<string, string> = {
-  SUCCESS: 'Geslaagd',
-  ERROR: 'Mislukt',
+  SUCCESS: 'Succeeded',
+  ERROR: 'Failed',
 };
 
 /** Samenvatting van de invoer voor bevestiging en resultaat; nooit de inhoud zelf. */
 export function inputSummary(input: MessageInput): string {
   if (input.file)
     return /\.zip$/i.test(input.file.name)
-      ? `ZIP-bestand ${input.file.name}: elk bestand erin wordt apart verwerkt`
-      : `Bestand ${input.file.name}`;
-  if (!input.message) return 'Leeg bericht';
-  return `Tekst · ${input.message.length} tekens`;
+      ? `ZIP file ${input.file.name}: each file in it is processed separately`
+      : `File ${input.file.name}`;
+  if (!input.message) return 'Empty message';
+  return `Text · ${plural(input.message.length, 'character')}`;
 }
 
 /** Een ZIP-run geeft per bestand `naam: STATUS` terug; de console toont dat als tabel. */

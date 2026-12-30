@@ -1,3 +1,4 @@
+import { plural } from './plural';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
@@ -27,15 +28,15 @@ import { StatusChip } from './wearefrank/status-chip';
 
 /** Kolommen in vaste volgorde; `position` en de selectie staan er altijd. */
 const COLUMNS: ReadonlyArray<{ property: keyof StoredMessage; label: string; date?: boolean }> = [
-  { property: 'insertDate', label: 'Tijdstip', date: true },
-  { property: 'id', label: 'Opslag-ID' },
-  { property: 'originalId', label: 'Origineel bericht-ID' },
-  { property: 'correlationId', label: 'Correlatie-ID' },
+  { property: 'insertDate', label: 'Time', date: true },
+  { property: 'id', label: 'Storage ID' },
+  { property: 'originalId', label: 'Original message ID' },
+  { property: 'correlationId', label: 'Correlation ID' },
   { property: 'type', label: 'Type' },
   { property: 'host', label: 'Host' },
   { property: 'label', label: 'Label' },
-  { property: 'expiryDate', label: 'Verloopt', date: true },
-  { property: 'comment', label: 'Opmerking' },
+  { property: 'expiryDate', label: 'Expires', date: true },
+  { property: 'comment', label: 'Comment' },
 ];
 const HIDDEN_BY_DEFAULT = ['type', 'host', 'expiryDate', 'originalId'];
 
@@ -127,7 +128,7 @@ export class MessageStoreList implements OnInit {
     const location = this.location();
     if (!pending || !location) return null;
     const count = pending.ids.length;
-    const many = count === 1 ? 'dit bericht' : `deze ${count} berichten`;
+    const many = count === 1 ? 'this message' : `these ${count} messages`;
     const base = {
       source: this.sourceRows(location),
       messages: pending.ids,
@@ -135,27 +136,27 @@ export class MessageStoreList implements OnInit {
     if (pending.kind === 'resend')
       return {
         ...base,
-        title: count === 1 ? 'Bericht opnieuw verwerken' : `${count} berichten opnieuw verwerken`,
-        consequence: `Frank biedt ${many} opnieuw aan adapter “${location.adapter}” aan. De volledige verwerking, inclusief versturen naar andere systemen, wordt opnieuw uitgevoerd. Lukt het, dan verdwijnt het bericht uit de foutopslag.`,
-        confirmLabel: 'Opnieuw verwerken',
+        title: count === 1 ? 'Resend message' : `Resend ${count} messages`,
+        consequence: `Frank offers ${many} to adapter “${location.adapter}” again. The full processing, including sending to other systems, is run again. If it succeeds, the message disappears from the error store.`,
+        confirmLabel: 'Resend',
       };
     if (pending.kind === 'delete')
       return {
         ...base,
-        title: count === 1 ? 'Bericht verwijderen' : `${count} berichten verwijderen`,
-        consequence: `Frank verwijdert ${many} definitief uit de foutopslag. Dit kan niet ongedaan worden gemaakt; download het bericht eerst als je het wilt bewaren.`,
-        confirmLabel: 'Definitief verwijderen',
+        title: count === 1 ? 'Delete message' : `Delete ${count} messages`,
+        consequence: `Frank permanently deletes ${many} from the error store. This cannot be undone; download the message first if you want to keep it.`,
+        confirmLabel: 'Delete permanently',
         danger: true,
       };
     return {
       ...base,
-      title: `Verplaatsen naar ${describeStore({ source: 'receivers', processState: pending.target }).title}`,
-      consequence: `Frank zet ${many} van “${location.processState}” naar “${pending.target}”.${
+      title: `Move to ${describeStore({ source: 'receivers', processState: pending.target }).title}`,
+      consequence: `Frank moves ${many} from “${location.processState}” to “${pending.target}”.${
         location.processState === 'InProcess'
-          ? ' Berichten kunnen nog op de achtergrond worden verwerkt.'
+          ? ' Messages may still be processed in the background.'
           : ''
-      }${pending.target === 'Available' ? ' De receiver pakt ze daarna opnieuw op voor verwerking.' : ''}`,
-      confirmLabel: 'Verplaatsen',
+      }${pending.target === 'Available' ? ' The receiver then picks them up again for processing.' : ''}`,
+      confirmLabel: 'Move',
     };
   });
 
@@ -203,7 +204,7 @@ export class MessageStoreList implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
           this.denied.set(isDenied(error));
-          this.error.set(failureText(error, 'Het ophalen van de berichtenlijst'));
+          this.error.set(failureText(error, 'Fetching the message list'));
         },
       });
   }
@@ -276,10 +277,10 @@ export class MessageStoreList implements OnInit {
           : this.store.move(location, pending.ids, pending.target);
     const verb =
       pending.kind === 'resend'
-        ? 'opnieuw aangeboden'
+        ? 'resent'
         : pending.kind === 'delete'
-          ? 'verwijderd'
-          : `verplaatst naar ${pending.target}`;
+          ? 'deleted'
+          : `moved to ${pending.target}`;
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: ({ failures }) => {
         this.busy.set(false);
@@ -288,19 +289,19 @@ export class MessageStoreList implements OnInit {
           failures.length
             ? {
                 tone: 'warn',
-                text: `${pending.ids.length - failures.length} van ${pending.ids.length} berichten ${verb}. Frank meldde fouten bij de overige berichten:`,
+                text: `${pending.ids.length - failures.length} of ${plural(pending.ids.length, 'message')} ${verb}. Frank reported errors for the other messages:`,
                 details: failures,
               }
             : {
                 tone: 'success',
-                text: `${pending.ids.length === 1 ? 'Bericht' : pending.ids.length + ' berichten'} ${verb}. De lijst hieronder komt uit de volgende servercontrole.`,
+                text: `${pending.ids.length === 1 ? 'Message' : pending.ids.length + ' messages'} ${verb}. The list below comes from the next server check.`,
               },
         );
         this.load();
       },
       error: (error: HttpErrorResponse) => {
         this.busy.set(false);
-        this.notice.set({ tone: 'danger', text: failureText(error, 'De actie') });
+        this.notice.set({ tone: 'danger', text: failureText(error, 'The action') });
         this.load();
       },
     });
@@ -317,11 +318,11 @@ export class MessageStoreList implements OnInit {
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.notice.set({ tone: 'success', text: `${ids.length} berichten als ZIP gedownload.` });
+          this.notice.set({ tone: 'success', text: `${plural(ids.length, 'message')} downloaded as ZIP.` });
         },
         error: (error: HttpErrorResponse) => {
           this.busy.set(false);
-          this.notice.set({ tone: 'danger', text: failureText(error, 'Downloaden') });
+          this.notice.set({ tone: 'danger', text: failureText(error, 'Downloading') });
         },
       });
   }
@@ -341,10 +342,10 @@ export class MessageStoreList implements OnInit {
 
   private sourceRows(location: StoreLocation) {
     return [
-      { label: 'Configuratie', value: location.configuration },
+      { label: 'Configuration', value: location.configuration },
       { label: 'Adapter', value: location.adapter },
       { label: location.source === 'pipes' ? 'Pipe' : 'Receiver', value: location.sourceName },
-      { label: 'Opslag', value: `${describeStore(location).title} (${location.processState})` },
+      { label: 'Storage', value: `${describeStore(location).title} (${location.processState})` },
     ];
   }
 

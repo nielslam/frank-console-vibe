@@ -1,3 +1,4 @@
+import { plural } from './plural';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -79,7 +80,7 @@ export class Monitors implements OnInit {
   readonly pending = signal<Pending | null>(null);
 
   readonly zone = computed(() => this.context().timezone);
-  readonly zoneText = computed(() => (this.zone() ? zoneLabel(this.zone()) : 'browsertijd'));
+  readonly zoneText = computed(() => (this.zone() ? zoneLabel(this.zone()) : 'browser time'));
   readonly visible = computed(() => {
     const needle = this.query().trim().toLocaleLowerCase();
     return (this.data()?.monitors ?? [])
@@ -100,24 +101,24 @@ export class Monitors implements OnInit {
     if (!pending) return null;
     const monitor = pending.monitor;
     const target = [
-      { label: 'Configuratie', value: this.configuration() },
+      { label: 'Configuration', value: this.configuration() },
       { label: 'Monitor', value: monitor.name },
     ];
     switch (pending.kind) {
       case 'raise':
         return {
-          title: 'Alarm activeren',
+          title: 'Raise alarm',
           consequence:
-            'Frank zet deze monitor handmatig in alarm met ernst WARNING en meldt dat aan alle bestemmingen van de monitor.',
-          target: [...target, { label: 'Bestemmingen', value: this.destinations(monitor) }],
-          confirmLabel: 'Alarm activeren',
+            'Frank manually puts this monitor in alarm with severity WARNING and reports it to all destinations of the monitor.',
+          target: [...target, { label: 'Destinations', value: this.destinations(monitor) }],
+          confirmLabel: 'Raise alarm',
           danger: true,
         };
       case 'clear':
         return {
-          title: 'Alarm wissen',
+          title: 'Clear alarm',
           consequence:
-            'Frank wist de alarmstatus van deze monitor en meldt het herstel aan de bestemmingen.',
+            'Frank clears the alarm state of this monitor and reports the clearing to the destinations.',
           target: [
             ...target,
             {
@@ -125,40 +126,40 @@ export class Monitors implements OnInit {
               value:
                 [monitor.alarm?.severity, monitor.alarm?.source].filter(Boolean).join(' · ') || '—',
             },
-            { label: 'Bestemmingen', value: this.destinations(monitor) },
+            { label: 'Destinations', value: this.destinations(monitor) },
           ],
-          confirmLabel: 'Alarm wissen',
+          confirmLabel: 'Clear alarm',
         };
       case 'delete':
         return {
-          title: 'Monitor verwijderen',
-          consequence: `Frank verwijdert de monitor en zijn ${monitor.triggers.length} trigger(s) uit de draaiende configuratie. Bij herladen of herstarten komt de monitor uit de configuratie-XML terug.`,
+          title: 'Delete monitor',
+          consequence: `Frank deletes the monitor and its ${plural(monitor.triggers.length, 'trigger')} from the running configuration. On reload or restart the monitor from the configuration XML comes back.`,
           target,
-          confirmLabel: 'Verwijderen',
+          confirmLabel: 'Delete',
           danger: true,
         };
       case 'edit':
         return {
-          title: 'Monitor wijzigen',
+          title: 'Edit monitor',
           consequence:
-            'Frank past de monitor in de draaiende configuratie aan. Bij herladen of herstarten geldt de configuratie-XML weer.',
+            'Frank changes the monitor in the running configuration. On reload or restart the configuration XML applies again.',
           target: [
             ...target,
             ...(pending.name !== monitor.name
-              ? [{ label: 'Nieuwe naam', value: pending.name }]
+              ? [{ label: 'New name', value: pending.name }]
               : []),
             { label: 'Type', value: pending.type },
-            { label: 'Bestemmingen', value: pending.destinations.join(', ') || 'geen' },
+            { label: 'Destinations', value: pending.destinations.join(', ') || 'none' },
           ],
-          confirmLabel: 'Wijzigen',
+          confirmLabel: 'Save',
         };
       case 'delete-trigger':
         return {
-          title: 'Trigger verwijderen',
+          title: 'Delete trigger',
           consequence:
-            'Frank verwijdert deze trigger; de events tellen daarna niet meer mee voor deze monitor.',
+            'Frank deletes this trigger; the events no longer count for this monitor afterwards.',
           target: [...target, { label: 'Trigger', value: triggerSummary(pending.trigger) }],
-          confirmLabel: 'Verwijderen',
+          confirmLabel: 'Delete',
           danger: true,
         };
     }
@@ -178,7 +179,7 @@ export class Monitors implements OnInit {
           this.pick();
         },
         error: (error: HttpErrorResponse) =>
-          this.error.set(failureText(error, 'Configuraties ophalen')),
+          this.error.set(failureText(error, 'Fetching configurations')),
       });
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroy)).subscribe((params) => {
       this.query.set(params.get('q') ?? '');
@@ -229,7 +230,7 @@ export class Monitors implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
           this.data.set(null);
-          this.error.set(failureText(error, `Monitors van ${configuration} ophalen`));
+          this.error.set(failureText(error, `Fetching monitors of ${configuration}`));
         },
       });
   }
@@ -239,7 +240,7 @@ export class Monitors implements OnInit {
   }
 
   destinations(monitor: Monitor): string {
-    return monitor.destinations.join(', ') || 'geen';
+    return monitor.destinations.join(', ') || 'none';
   }
 
   summary(trigger: MonitorTrigger): string {
@@ -293,7 +294,7 @@ export class Monitors implements OnInit {
     const draft = this.draft();
     if (!draft) return;
     if (!draft.name.trim()) {
-      this.draftError.set('Geef de monitor een naam.');
+      this.draftError.set('Give the monitor a name.');
       this.focusName(index);
       return;
     }
@@ -325,14 +326,14 @@ export class Monitors implements OnInit {
         request = this.scheduling.updateMonitor(configuration, name, { action: pending.kind });
         done =
           pending.kind === 'raise'
-            ? `Alarm van “${name}” geactiveerd.`
-            : `Alarm van “${name}” gewist.`;
-        what = pending.kind === 'raise' ? 'Alarm activeren' : 'Alarm wissen';
+            ? `Alarm of “${name}” raised.`
+            : `Alarm of “${name}” cleared.`;
+        what = pending.kind === 'raise' ? 'Raising the alarm' : 'Clearing the alarm';
         break;
       case 'delete':
         request = this.scheduling.deleteMonitor(configuration, name);
-        done = `Monitor “${name}” verwijderd.`;
-        what = 'Monitor verwijderen';
+        done = `Monitor “${name}” deleted.`;
+        what = 'Deleting the monitor';
         break;
       case 'edit':
         request = this.scheduling.updateMonitor(configuration, name, {
@@ -341,13 +342,13 @@ export class Monitors implements OnInit {
           type: pending.type,
           destinations: pending.destinations,
         });
-        done = `Monitor “${pending.name}” gewijzigd.`;
-        what = 'Monitor wijzigen';
+        done = `Monitor “${pending.name}” changed.`;
+        what = 'Editing the monitor';
         break;
       case 'delete-trigger':
         request = this.scheduling.deleteTrigger(configuration, name, pending.trigger);
-        done = `Trigger van “${name}” verwijderd.`;
-        what = 'Trigger verwijderen';
+        done = `Trigger of “${name}” deleted.`;
+        what = 'Deleting the trigger';
         break;
     }
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({

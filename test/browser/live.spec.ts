@@ -16,10 +16,10 @@ test.describe('signed-in Observer', () => {
 
   test('opens the real 10.3.0 shell, maintains a direct route, and logs out', async ({ page }) => {
     await page.goto(path + '#/status?configuration=TX&adapter=Demo');
-    await expect(page.getByRole('heading', { name: 'Adapterstatus' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
     await expect(
       page
-        .getByRole('complementary', { name: 'Primaire navigatie' })
+        .getByRole('complementary', { name: 'Primary navigation' })
         .getByText('FrankConsoleIssue4', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('LOC', { exact: true })).toBeVisible();
@@ -31,13 +31,16 @@ test.describe('signed-in Observer', () => {
     expect(security.securityRoles.filter((role: { allowed: boolean }) => role.allowed)).toEqual([
       { name: 'IbisObserver', allowed: true },
     ]);
-    await page.getByRole('link', { name: 'Logging' }).click();
+    await page
+      .getByRole('navigation', { name: 'Main menu' })
+      .getByRole('link', { name: 'Logging' })
+      .click();
     await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
     const logout = page.waitForResponse((response) => response.url().endsWith('/iaf/api/logout'));
-    await page.getByRole('link', { name: 'Afmelden' }).click();
+    await page.getByRole('link', { name: 'Sign out' }).click();
     expect((await logout).status()).toBe(401);
-    await expect(page.getByRole('heading', { name: 'Aanmelden bij Frank!Console' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Afmelden' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Sign in to Frank!Console' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign out' })).toHaveCount(0);
   });
 });
 
@@ -48,7 +51,7 @@ test.describe('signed-in Administrator', () => {
     page,
   }) => {
     await page.goto(path + '#/configurations/manage');
-    await expect(page.getByRole('heading', { name: 'Configuraties', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Manage Configurations', level: 1 })).toBeVisible();
     const roles = await page.request.get('/iaf/api/securityitems');
     expect(roles.ok()).toBeTruthy();
     const security = await roles.json();
@@ -84,7 +87,7 @@ test.describe('synthetic adapter lifecycle', () => {
         (r) => r.url().endsWith(endpoint) && r.request().method() === 'PUT',
       );
       await page
-        .getByRole('button', { name: action === 'start' ? 'Receiver starten' : 'Receiver stoppen' })
+        .getByRole('button', { name: action === 'start' ? 'Start receiver' : 'Stop receiver' })
         .click();
       await dialog;
       expect((await sent).status()).toBe(202);
@@ -93,23 +96,23 @@ test.describe('synthetic adapter lifecycle', () => {
     if ((await state()) === 'started') {
       await change('stop');
       await expect.poll(state).toBe('stopped');
-      await expect(page.getByRole('button', { name: 'Receiver starten' })).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Start receiver' })).toBeEnabled();
     }
     const cancel = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Receiver starten' }).click();
+    await page.getByRole('button', { name: 'Start receiver' }).click();
     await cancel;
     expect(await state()).toBe('stopped');
     await change('start');
     await expect.poll(state).toBe('started');
-    await expect(page.getByRole('button', { name: 'Receiver stoppen' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Stop receiver' })).toBeEnabled();
     await change('stop');
     await expect.poll(state).toBe('stopped');
 
-    await page.getByRole('link', { name: 'Statistieken' }).click();
+    await page.getByRole('link', { name: 'Statistics of PaymentEcho' }).click();
     await expect(page).toHaveURL(/#\/PaymentsDemo\/adapter\/PaymentEcho\/statistics/);
-    await expect(page.getByRole('heading', { name: 'Verwerkingsstatistieken' })).toBeVisible();
-    await expect(page.getByText('Er zijn nog geen verwerkingsmetingen.')).toBeVisible();
-    await page.getByRole('link', { name: 'Terug naar adapterstatus' }).click();
+    await expect(page.getByRole('heading', { name: 'Processing statistics' })).toBeAttached();
+    await expect(page.getByText('No messages processed yet.').first()).toBeVisible();
+    await page.getByRole('link', { name: 'Back to Adapter Status' }).click();
     await expect(page.getByText('PaymentReceiver', { exact: true })).toBeVisible();
   });
 });
@@ -124,10 +127,10 @@ test.describe('synthetic adapter as Observer', () => {
     await expect(page.getByText('PaymentReceiver', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('button', {
-        name: /Adapter starten|Adapter stoppen|Receiver starten|Receiver stoppen/,
+        name: /Start adapter|Stop adapter|Start receiver|Stop receiver/,
       }),
     ).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Statistieken' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Statistics of PaymentEcho' })).toBeVisible();
   });
 });
 
@@ -145,8 +148,8 @@ test.describe('synthetic adapter actions', () => {
     };
 
     for (const [action, label, expected] of [
-      ['stop', 'Adapter stoppen', 'stopped'],
-      ['start', 'Adapter starten', 'started'],
+      ['stop', 'Stop adapter', 'stopped'],
+      ['start', 'Start adapter', 'started'],
     ]) {
       const confirmation = page.waitForEvent('dialog').then(async (dialog) => {
         expect(dialog.message()).toContain('PaymentEcho');
@@ -178,22 +181,22 @@ test.describe('synthetic message stores as DataAdmin', () => {
     page,
   }) => {
     await page.goto(path + '#/status?configuration=MessagesDemo&adapter=InvoiceProcessor');
-    await page.getByRole('link', { name: /^Foutopslag van InvoiceQueue/ }).click();
-    await expect(page.getByRole('heading', { name: 'Foutopslag', level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: /^Error store of InvoiceQueue/ }).click();
+    await expect(page.getByRole('heading', { name: 'Error store', level: 1 })).toBeVisible();
     await page.getByText('Filters', { exact: true }).click();
-    await page.getByRole('searchbox', { name: 'Opmerking' }).fill('INV-LARGE');
-    await page.getByRole('button', { name: 'Filters toepassen' }).click();
+    await page.getByRole('searchbox', { name: 'Comment' }).fill('INV-LARGE');
+    await page.getByRole('button', { name: 'Apply filters' }).click();
     await expect(page).toHaveURL(/comment=INV-LARGE/);
-    await expect(page.getByText(/1–1 van 1/)).toBeVisible();
-    await page.getByRole('link', { name: /^Bericht .* bekijken$/ }).click();
-    await expect(page.getByText(/Eerste 20\.000 van 302\.072 tekens getoond/)).toBeVisible();
+    await expect(page.getByText(/1–1 of 1/)).toBeVisible();
+    await page.getByRole('link', { name: /^View message / }).click();
+    await expect(page.getByText(/Showing the first 20,000 of 302,072\s+characters/)).toBeVisible();
     await expect(page.getByText('XML', { exact: true })).toBeVisible();
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Volledig bericht downloaden' }).click();
+    await page.getByRole('button', { name: 'Download full message' }).click();
     expect((await download).suggestedFilename()).toMatch(/^msg-\d+\.xml$/);
-    await page.getByRole('link', { name: 'Terug naar foutopslag' }).click();
+    await page.getByRole('link', { name: 'Back to error store' }).click();
     await expect(page).toHaveURL(/stores\/Error\?comment=INV-LARGE$/);
-    await expect(page.getByRole('searchbox', { name: 'Opmerking' })).toHaveValue('INV-LARGE');
+    await expect(page.getByRole('searchbox', { name: 'Comment' })).toHaveValue('INV-LARGE');
   });
 
   test('confirms a resend; Frank reports the failing synthetic pipe and keeps the message', async ({
@@ -204,14 +207,14 @@ test.describe('synthetic message stores as DataAdmin', () => {
         '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error?comment=INV-A',
     );
     const before = await errorCount(page);
-    await page.getByRole('link', { name: /^Bericht .* bekijken$/ }).click();
-    await page.getByRole('button', { name: 'Opnieuw verwerken' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Bericht opnieuw verwerken' });
+    await page.getByRole('link', { name: /^View message / }).click();
+    await page.getByRole('button', { name: 'Resend' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Resend message' });
     await expect(dialog.getByText('InvoiceProcessor', { exact: true })).toBeVisible();
     await expect(dialog.getByText('InvoiceQueue', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(/volledige verwerking/)).toBeVisible();
+    await expect(dialog.getByText(/full processing/)).toBeVisible();
     const sent = page.waitForResponse((r) => r.request().method() === 'PUT');
-    await dialog.getByRole('button', { name: 'Opnieuw verwerken' }).click();
+    await dialog.getByRole('button', { name: 'Resend' }).click();
     // De synthetische pipe faalt altijd: Frank verwerkt synchroon en meldt de fout.
     expect((await sent).status()).toBe(500);
     await expect(page.getByText(/unable to retry message/)).toBeVisible();
@@ -226,12 +229,12 @@ test.describe('synthetic message stores as Observer', () => {
     page,
   }) => {
     await page.goto(path + '#/status?configuration=MessagesDemo&adapter=InvoiceProcessor');
-    await expect(page.getByText(/Foutopslag \(\d+\)/).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /Foutopslag/ })).toHaveCount(0);
+    await expect(page.getByText(/Error store \(\d+\)/).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /Error store/ })).toHaveCount(0);
     await page.goto(
       path + '#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error',
     );
-    await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
     const api = await page.request.get(errorStore);
     expect(api.ok()).toBeFalsy();
     expect(await api.text()).toMatch(/Access Denied/i);
@@ -296,56 +299,56 @@ test.describe('configuration management', () => {
       };
       await page.goto(path + '#/configurations/manage?q=parity');
       await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
-      await page.getByRole('link', { name: 'Configuratie uploaden' }).click();
+      await page.getByRole('link', { name: 'Upload Configuration' }).click();
       await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
 
       // Bestand zonder BuildInfo: concreet geweigerd vóór verzenden.
-      await page.getByLabel('kies een bestand').setInputFiles({
-        name: 'zonder-buildinfo.zip',
+      await page.getByLabel('choose a file').setInputFiles({
+        name: 'without-buildinfo.zip',
         mimeType: 'application/zip',
         buffer: configurationZip(DB_CONFIG, 'x').subarray(0, 10),
       });
-      await expect(page.getByRole('alert')).toContainText('geen geldig zip-archief');
+      await expect(page.getByRole('alert')).toContainText('not a valid zip archive');
 
-      await page.getByRole('checkbox', { name: /^Startversie/ }).uncheck();
-      await page.getByLabel('kies een bestand').setInputFiles(file);
+      await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
+      await page.getByLabel('choose a file').setInputFiles(file);
       await expect(page.getByText(`${DB_CONFIG} ${version}`)).toBeVisible();
-      await page.getByRole('button', { name: 'Controleren en uploaden' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Configuratie uploaden?' });
-      await expect(dialog).toContainText('De huidige startversie blijft ongewijzigd');
+      await page.getByRole('button', { name: 'Check and upload' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Upload configuration?' });
+      await expect(dialog).toContainText('The current active version stays unchanged');
       const sent = page.waitForResponse(
         (r) => r.url().endsWith('/iaf/api/configurations') && r.request().method() === 'POST',
       );
-      await dialog.getByRole('button', { name: 'Uploaden' }).click();
+      await dialog.getByRole('button', { name: 'Upload' }).click();
       expect((await sent).status()).toBe(200);
-      await expect(page.getByRole('heading', { name: 'Configuratie opgeslagen' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Configuration saved' })).toBeVisible();
 
       // Hetzelfde bestand opnieuw: de bestaande versie wordt als conflict herkend.
-      await page.getByRole('button', { name: 'Nog een bestand uploaden' }).click();
-      await page.getByRole('checkbox', { name: /^Startversie/ }).uncheck();
-      await page.getByLabel('kies een bestand').setInputFiles(file);
-      await expect(page.getByText('Versie bestaat al')).toBeVisible();
-      await page.getByRole('button', { name: 'Controleren en uploaden' }).click();
+      await page.getByRole('button', { name: 'Upload another file' }).click();
+      await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
+      await page.getByLabel('choose a file').setInputFiles(file);
+      await expect(page.getByText('Version already exists')).toBeVisible();
+      await page.getByRole('button', { name: 'Check and upload' }).click();
       await expect(page.getByRole('alert')).toContainText(
-        `Versie ${version} van ${DB_CONFIG} bestaat al`,
+        `Version ${version} of ${DB_CONFIG} already exists`,
       );
 
       // Versies: vinden, vergelijken met de draaiende versie, en verwijderen na bevestiging.
       await page.goto(path + `#/configurations/manage/${DB_CONFIG}?q=${version}`);
       await expect(page.getByRole('row')).toHaveCount(2);
-      await page.getByRole('button', { name: `Acties voor versie ${version}` }).click();
-      await page.getByRole('menuitem', { name: 'Vergelijken met draaiende versie' }).click();
+      await page.getByRole('button', { name: `Actions for version ${version}` }).click();
+      await page.getByRole('menuitem', { name: 'Compare with running version' }).click();
       await expect(page).toHaveURL(new RegExp(`compare=.+,${version}`));
       await expect(
         page.locator('.diff__line--add').filter({ hasText: 'UploadEchoV2' }).first(),
       ).toBeVisible();
 
-      await page.getByRole('button', { name: `Acties voor versie ${version}` }).click();
-      await page.getByRole('menuitem', { name: 'Versie verwijderen' }).click();
-      const remove = page.getByRole('dialog', { name: 'Versie verwijderen?' });
+      await page.getByRole('button', { name: `Actions for version ${version}` }).click();
+      await page.getByRole('menuitem', { name: 'Delete version' }).click();
+      const remove = page.getByRole('dialog', { name: 'Delete version?' });
       await expect(remove).toContainText(version);
       const deleted = page.waitForResponse((r) => r.request().method() === 'DELETE');
-      await remove.getByRole('button', { name: 'Verwijderen' }).click();
+      await remove.getByRole('button', { name: 'Delete' }).click();
       expect((await deleted).ok()).toBeTruthy();
       await expect
         .poll(async () =>
@@ -362,18 +365,18 @@ test.describe('configuration management', () => {
 
     test('reloads one configuration only after confirmation', async ({ page }) => {
       await page.goto(path + '#/configurations/manage');
-      await page.getByRole('button', { name: 'Acties voor PaymentsDemo' }).click();
-      await page.getByRole('menuitem', { name: 'Herladen' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Configuratie herladen?' });
+      await page.getByRole('button', { name: 'Actions for PaymentsDemo' }).click();
+      await page.getByRole('menuitem', { name: 'Reload' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Reload configuration?' });
       await expect(dialog).toContainText('PaymentsDemo');
       const sent = page.waitForResponse(
         (r) =>
           r.url().endsWith('/iaf/api/configurations/PaymentsDemo') &&
           r.request().method() === 'PUT',
       );
-      await dialog.getByRole('button', { name: 'Herladen' }).click();
+      await dialog.getByRole('button', { name: 'Reload' }).click();
       expect((await sent).status()).toBe(202);
-      await expect(page.getByText(/herladen van “PaymentsDemo” geaccepteerd/)).toBeVisible();
+      await expect(page.getByText(/accepted reloading “PaymentsDemo”/)).toBeVisible();
       const state = async () =>
         (
           (await (await page.request.get('/iaf/api/server/configurations')).json()) as Array<{
@@ -393,24 +396,24 @@ test.describe('configuration management', () => {
     }) => {
       await page.goto(path + '#/configurations/manage');
       await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Configuratie uploaden' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Upload Configuration' })).toHaveCount(0);
       await page.getByRole('link', { name: DB_CONFIG }).click();
-      await expect(page.getByRole('heading', { name: `Versies van ${DB_CONFIG}` })).toBeVisible();
+      await expect(page.getByRole('heading', { name: `Versions of ${DB_CONFIG}` })).toBeVisible();
       await page
-        .getByRole('button', { name: /^Acties voor versie / })
+        .getByRole('button', { name: /^Actions for version / })
         .first()
         .click();
-      await expect(page.getByRole('menuitem', { name: /Versie verwijderen/ })).toHaveAttribute(
+      await expect(page.getByRole('menuitem', { name: /Delete version/ })).toHaveAttribute(
         'aria-disabled',
         'true',
       );
       await page.keyboard.press('Escape');
 
       await page.goto(path + '#/configurations?name=PaymentsDemo&adapter=PaymentEcho');
-      await expect(page.getByText(/gemarkeerd op regel \d+/)).toBeVisible();
+      await expect(page.getByText(/highlighted on line \d+/)).toBeVisible();
 
       await page.goto(path + '#/configurations/upload');
-      await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
       const upload = await page.request.post('/iaf/api/configurations', {
         multipart: {
           datasource: '',
@@ -446,12 +449,12 @@ test.describe('logs, log settings and runtime information (#9)', () => {
       await expect(page).toHaveURL(new RegExp(`#/logging/${LOGS}$`));
       await page.getByRole('link', { name: 'parity-demo.log', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'parity-demo.log' })).toBeVisible();
-      await expect(page.getByText(/10 van 10 regels/)).toBeVisible();
-      await page.getByLabel('Niveau').selectOption('ERROR');
-      await expect(page.getByText('4 van 4 gevonden regels (10 in totaal)')).toBeVisible();
+      await expect(page.getByText(/10 of 10 lines/)).toBeVisible();
+      await page.getByLabel('Level').selectOption('ERROR');
+      await expect(page.getByText('4 of 4 matching lines (10 in total)')).toBeVisible();
       await expect(page.getByText('PipeRunException: synthetic failure')).toBeVisible();
       await page
-        .getByRole('navigation', { name: 'Genoemd in deze regels' })
+        .getByRole('navigation', { name: 'Mentioned in these lines' })
         .getByRole('link', { name: /OrderProcessor/ })
         .click();
       await expect(page).toHaveURL(/#\/status\?configuration=MessagesDemo&adapter=OrderProcessor$/);
@@ -471,20 +474,20 @@ test.describe('logs, log settings and runtime information (#9)', () => {
       page,
     }) => {
       await page.goto(path + `#/logging/${LOGS}%2Frotated?q=29`);
-      await expect(page.getByText('Lijst afgebroken')).toBeVisible();
-      await expect(page.getByText('Deze map bevat 30 items; Frank toont er 25')).toBeVisible();
-      await page.getByRole('button', { name: 'Zoek “29” op de server' }).click();
+      await expect(page.getByText('List truncated')).toBeVisible();
+      await expect(page.getByText('This directory contains 30 items; Frank shows 25')).toBeVisible();
+      await page.getByRole('button', { name: 'Search “29” on the server' }).click();
       await expect(
         page.getByRole('link', { name: 'parity-rotated-29.log', exact: true }),
       ).toBeVisible();
-      await expect(page.getByText('Lijst afgebroken')).toBeHidden();
+      await expect(page.getByText('List truncated')).toBeHidden();
     });
 
     test('reads settings without edit controls; the server refuses changes', async ({ page }) => {
       await page.goto(path + '#/logging/settings');
-      await expect(page.getByLabel('Root-logniveau')).toBeDisabled();
-      await expect(page.getByRole('button', { name: 'Herconfigureren' })).toBeDisabled();
-      await expect(page.getByRole('link', { name: 'Logger toevoegen' })).toHaveCount(0);
+      await expect(page.getByLabel('Root log level')).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Reconfigure' })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Add Logger' })).toHaveCount(0);
       await expect(
         page
           .getByRole('cell', { name: 'org.frankframework.core' })
@@ -504,7 +507,7 @@ test.describe('logs, log settings and runtime information (#9)', () => {
       await expect(row).toContainText('*****');
       await expect(page.getByText('synthetic-not-a-real-secret')).toHaveCount(0);
       await page.goto(path + '#/connections?domain=JDBC');
-      await expect(page.getByRole('heading', { name: 'Verbindingen' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Connection Overview' })).toBeVisible();
       await expect(page.getByRole('cell', { name: 'Query-sender' })).toBeVisible();
     });
   });
@@ -519,38 +522,38 @@ test.describe('logs, log settings and runtime information (#9)', () => {
       test.setTimeout(90_000);
       const logger = 'org.parity.live';
       await page.goto(path + '#/logging/settings/add');
-      await expect(page.getByRole('heading', { name: 'Logger toevoegen', level: 1 })).toBeVisible();
-      await page.getByLabel('Loggernaam').fill(logger);
-      await page.getByLabel('Niveau').selectOption('DEBUG');
-      await page.getByRole('button', { name: 'Toevoegen' }).click();
+      await expect(page.getByRole('heading', { name: 'Add Logger', level: 1 })).toBeVisible();
+      await page.getByLabel('Logger name').fill(logger);
+      await page.getByLabel('Level').selectOption('DEBUG');
+      await page.getByRole('button', { name: 'Add' }).click();
       const added = page.waitForResponse(
         (r) => r.url().endsWith('/server/logging/settings') && r.request().method() === 'POST',
         { timeout: 60_000 },
       );
       await page
-        .getByRole('dialog', { name: 'Logger toevoegen' })
-        .getByRole('button', { name: 'Toevoegen' })
+        .getByRole('dialog', { name: 'Add Logger' })
+        .getByRole('button', { name: 'Add' })
         .click();
       expect((await added).status()).toBeLessThan(300);
       await expect(page).toHaveURL(/#\/logging\/settings\?q=org\.parity\.live$/);
-      const level = page.getByLabel(`Niveau van ${logger}`);
+      const level = page.getByLabel(`Level of ${logger}`);
       await expect(level).toHaveValue('DEBUG');
 
       await level.selectOption('WARN');
       await page
-        .getByRole('dialog', { name: 'Logdefinitie wijzigen' })
-        .getByRole('button', { name: 'Niveau wijzigen' })
+        .getByRole('dialog', { name: 'Change log definition' })
+        .getByRole('button', { name: 'Change level' })
         .click();
-      await expect(page.getByText(`Logger ${logger} staat nu op WARN.`)).toBeVisible();
+      await expect(page.getByText(`Logger ${logger} is now set to WARN.`)).toBeVisible();
       await expect(level).toHaveValue('WARN');
 
-      await page.getByRole('button', { name: 'Herconfigureren' }).click();
+      await page.getByRole('button', { name: 'Reconfigure' }).click();
       await page
-        .getByRole('dialog', { name: 'Log4j2 herconfigureren' })
-        .getByRole('button', { name: 'Herconfigureren' })
+        .getByRole('dialog', { name: 'Reconfigure Log4j2' })
+        .getByRole('button', { name: 'Reconfigure' })
         .click();
-      await expect(page.getByText('Logdefinities opnieuw geladen.')).toBeVisible();
-      await expect(page.getByLabel(`Niveau van ${logger}`)).toHaveCount(0);
+      await expect(page.getByText('Log definitions reloaded.')).toBeVisible();
+      await expect(page.getByLabel(`Level of ${logger}`)).toHaveCount(0);
     });
   });
 });
@@ -571,17 +574,17 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
       await page.goto(path + '#/scheduler?group=SchedulerDemo');
       await expect(page.getByRole('heading', { name: 'Scheduler', level: 1 })).toBeVisible();
       await expect(page.getByTestId('server-zone')).toHaveText('Etc/UTC (UTC+00:00)');
-      await expect(page.getByText(/Je browser staat op Europe\/Amsterdam/)).toBeVisible();
+      await expect(page.getByText(/Your browser is set to Europe\/Amsterdam/)).toBeVisible();
       const nightly = page.getByRole('row', { name: /Parity nightly ping/ });
       await expect(nightly).toContainText('cron 0 0 3 * * ?');
       // Volgende uitvoering om 03:00 servertijd, niet 04:00 browsertijd.
       await expect(nightly).toContainText(', 03:00:00');
-      await expect(page.getByRole('button', { name: 'Scheduler pauzeren' })).toBeDisabled();
-      await expect(page.getByRole('link', { name: 'Job toevoegen' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Pause scheduler' })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Add Job' })).toHaveCount(0);
       // Eerst in beeld: scrollen sluit een open actiemenu.
       await nightly.scrollIntoViewIfNeeded();
-      await nightly.getByRole('button', { name: 'Acties voor Parity nightly ping' }).click();
-      await expect(page.getByRole('menuitem', { name: /Nu uitvoeren/ })).toBeDisabled();
+      await nightly.getByRole('button', { name: 'Actions for Parity nightly ping' }).click();
+      await expect(page.getByRole('menuitem', { name: /Run now/ })).toBeDisabled();
       await page.keyboard.press('Escape');
       const refused = await page.request.put(
         '/iaf/api/schedules/SchedulerDemo/jobs/Parity%20hourly%20ping',
@@ -589,7 +592,7 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
       );
       expect(refused.ok()).toBeFalsy();
       await page.goto(path + '#/scheduler/new');
-      await expect(page.getByRole('heading', { name: 'Geen toegang' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible();
     });
 
     test('reads monitors and triggers; raise, edit and delete are unavailable and refused', async ({
@@ -599,9 +602,9 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
       const card = page.getByRole('listitem').filter({ hasText: 'Parity pipe exception' });
       await expect(card).toContainText('Adapters: ScheduledPing');
       await expect(card).toContainText('3× in 600 s');
-      await expect(card.getByRole('button', { name: 'Alarm activeren' })).toBeDisabled();
-      await expect(card.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
-      await expect(card.getByRole('link', { name: /Trigger toevoegen/ })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: 'Raise alarm' })).toBeDisabled();
+      await expect(card.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled();
+      await expect(card.getByRole('link', { name: /Add Trigger/ })).toHaveCount(0);
       const refused = await page.request.delete(
         '/iaf/api/configurations/SchedulerDemo/monitors/Parity%20pipe%20exception',
       );
@@ -619,10 +622,10 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
     }) => {
       await page.goto(path + '#/monitors?configuration=SchedulerDemo');
       const card = page.getByRole('listitem').filter({ hasText: 'Parity pipe exception' });
-      await expect(card.getByRole('button', { name: 'Alarm activeren' })).toBeEnabled();
-      await expect(card.getByRole('button', { name: 'Wijzigen' }).first()).toBeEnabled();
-      await expect(card.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
-      await expect(card.getByRole('button', { name: /Trigger .* verwijderen/ })).toBeDisabled();
+      await expect(card.getByRole('button', { name: 'Raise alarm' })).toBeEnabled();
+      await expect(card.getByRole('button', { name: 'Edit' }).first()).toBeEnabled();
+      await expect(card.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled();
+      await expect(card.getByRole('button', { name: /Delete trigger .*/ })).toBeDisabled();
     });
   });
 
@@ -636,56 +639,56 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
       await page.request.delete(`/iaf/api/schedules/ParityLive/jobs/${encodeURIComponent(JOB)}`);
       try {
         await page.goto(path + '#/scheduler');
-        await page.getByRole('link', { name: 'Job toevoegen' }).click();
-        await page.getByLabel('Naam', { exact: true }).fill(JOB);
-        await page.getByLabel('Jobgroep', { exact: true }).fill('ParityLive');
-        await page.getByLabel('Configuratie', { exact: true }).selectOption('SchedulerDemo');
+        await page.getByRole('link', { name: 'Add Job' }).click();
+        await page.getByLabel('Name', { exact: true }).fill(JOB);
+        await page.getByLabel('Job group', { exact: true }).fill('ParityLive');
+        await page.getByLabel('Configuration', { exact: true }).selectOption('SchedulerDemo');
         await page.getByLabel('Adapter', { exact: true }).selectOption('ScheduledPing');
         await expect(page.getByLabel('Listener', { exact: true })).toHaveValue('SchedulerDemoPing');
-        await page.getByLabel('Cronexpressie', { exact: true }).fill('0 30 5 * * ?');
-        await page.getByLabel('Bericht', { exact: true }).fill('parity-live');
-        await page.getByRole('button', { name: 'Toevoegen' }).click();
-        const dialog = page.getByRole('dialog', { name: 'Job toevoegen' });
+        await page.getByLabel('Cron expression', { exact: true }).fill('0 30 5 * * ?');
+        await page.getByLabel('Message', { exact: true }).fill('parity-live');
+        await page.getByRole('button', { name: 'Add' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add Job' });
         await expect(dialog).toContainText('cron 0 30 5 * * ? (Etc/UTC (UTC+00:00))');
-        await dialog.getByRole('button', { name: 'Toevoegen' }).click();
+        await dialog.getByRole('button', { name: 'Add' }).click();
         await expect(page).toHaveURL(/group=ParityLive/);
         const row = page.getByRole('row', { name: new RegExp(JOB) });
         await expect(row).toContainText('Database');
         await expect(row).toContainText(', 05:30:00');
 
-        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
-        await page.getByRole('menuitem', { name: 'Pauzeren' }).click();
+        await row.getByRole('button', { name: `Actions for ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Pause' }).click();
         await page
-          .getByRole('dialog', { name: 'Job pauzeren' })
-          .getByRole('button', { name: 'Pauzeren' })
+          .getByRole('dialog', { name: 'Pause job' })
+          .getByRole('button', { name: 'Pause' })
           .click();
-        await expect(row).toContainText('Gepauzeerd');
-        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
-        await page.getByRole('menuitem', { name: 'Hervatten' }).click();
+        await expect(row).toContainText('Paused');
+        await row.getByRole('button', { name: `Actions for ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Resume' }).click();
         await page
-          .getByRole('dialog', { name: 'Job hervatten' })
-          .getByRole('button', { name: 'Hervatten' })
+          .getByRole('dialog', { name: 'Resume job' })
+          .getByRole('button', { name: 'Resume' })
           .click();
-        await expect(row).toContainText('Actief');
+        await expect(row).toContainText('Active');
 
-        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
-        await page.getByRole('menuitem', { name: 'Wijzigen' }).click();
-        await expect(page.getByLabel('Cronexpressie', { exact: true })).toHaveValue('0 30 5 * * ?');
-        await page.getByLabel('Cronexpressie', { exact: true }).fill('0 45 6 * * ?');
-        await page.getByRole('button', { name: 'Wijzigen' }).click();
+        await row.getByRole('button', { name: `Actions for ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+        await expect(page.getByLabel('Cron expression', { exact: true })).toHaveValue('0 30 5 * * ?');
+        await page.getByLabel('Cron expression', { exact: true }).fill('0 45 6 * * ?');
+        await page.getByRole('button', { name: 'Save' }).click();
         await page
-          .getByRole('dialog', { name: 'Job wijzigen' })
-          .getByRole('button', { name: 'Wijzigen' })
+          .getByRole('dialog', { name: 'Edit Job' })
+          .getByRole('button', { name: 'Save' })
           .click();
         await expect(row).toContainText('cron 0 45 6 * * ?');
 
-        await row.getByRole('button', { name: `Acties voor ${JOB}` }).click();
-        await page.getByRole('menuitem', { name: 'Verwijderen' }).click();
+        await row.getByRole('button', { name: `Actions for ${JOB}` }).click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
         await page
-          .getByRole('dialog', { name: 'Job verwijderen' })
-          .getByRole('button', { name: 'Verwijderen' })
+          .getByRole('dialog', { name: 'Delete job' })
+          .getByRole('button', { name: 'Delete' })
           .click();
-        await expect(page.getByText(`Job “${JOB}” (ParityLive) is verwijderd.`)).toBeVisible();
+        await expect(page.getByText(`Job “${JOB}” (ParityLive) deleted.`)).toBeVisible();
         await expect(page.getByRole('row', { name: new RegExp(JOB) })).toHaveCount(0);
       } finally {
         await page.request.delete(`/iaf/api/schedules/ParityLive/jobs/${encodeURIComponent(JOB)}`);
@@ -695,20 +698,20 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
     test('runs a configured job once and keeps its schedule', async ({ page }) => {
       await page.goto(path + '#/scheduler?group=SchedulerDemo&q=hourly');
       const row = page.getByRole('row', { name: /Parity hourly ping/ });
-      await expect(row).toContainText('elke 1 uur');
-      await row.getByRole('button', { name: 'Acties voor Parity hourly ping' }).click();
-      await expect(page.getByRole('menuitem', { name: /Verwijderen/ })).toBeDisabled();
-      await page.getByRole('menuitem', { name: 'Nu uitvoeren' }).click();
+      await expect(row).toContainText('every 1 hour');
+      await row.getByRole('button', { name: 'Actions for Parity hourly ping' }).click();
+      await expect(page.getByRole('menuitem', { name: /Delete/ })).toBeDisabled();
+      await page.getByRole('menuitem', { name: 'Run now' }).click();
       const run = page.waitForResponse((r) => r.request().method() === 'PUT');
       await page
-        .getByRole('dialog', { name: 'Job nu uitvoeren' })
-        .getByRole('button', { name: 'Nu uitvoeren' })
+        .getByRole('dialog', { name: 'Run job now' })
+        .getByRole('button', { name: 'Run now' })
         .click();
       expect((await run).status()).toBe(202);
       await expect(
-        page.getByText('Job “Parity hourly ping” (SchedulerDemo) is gestart.'),
+        page.getByText('Job “Parity hourly ping” (SchedulerDemo) started.'),
       ).toBeVisible();
-      await expect(row).toContainText('elke 1 uur');
+      await expect(row).toContainText('every 1 hour');
     });
 
     test('adds a monitor and trigger, raises and clears the alarm and removes both', async ({
@@ -718,53 +721,53 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
       await page.request.delete(monitorApi);
       try {
         await page.goto(path + '#/monitors?configuration=SchedulerDemo');
-        await page.getByRole('link', { name: 'Monitor toevoegen' }).click();
-        await page.getByLabel('Naam', { exact: true }).fill(MONITOR);
-        await page.getByRole('button', { name: 'Toevoegen' }).click();
+        await page.getByRole('link', { name: 'Add Monitor' }).click();
+        await page.getByLabel('Name', { exact: true }).fill(MONITOR);
+        await page.getByRole('button', { name: 'Add' }).click();
         await page
-          .getByRole('dialog', { name: 'Monitor toevoegen' })
-          .getByRole('button', { name: 'Toevoegen' })
+          .getByRole('dialog', { name: 'Add Monitor' })
+          .getByRole('button', { name: 'Add' })
           .click();
         const card = page.getByRole('listitem').filter({ hasText: MONITOR });
-        await expect(card).toContainText('Deze monitor heeft geen triggers.');
+        await expect(card).toContainText('This monitor has no triggers.');
 
-        await card.getByRole('link', { name: `Trigger toevoegen aan ${MONITOR}` }).click();
+        await card.getByRole('link', { name: `Add trigger to ${MONITOR}` }).click();
         await page.getByRole('checkbox', { name: 'Receiver Shutdown' }).check();
-        await page.getByRole('radio', { name: 'Per bron' }).check();
+        await page.getByRole('radio', { name: 'By source' }).check();
         await page.getByRole('checkbox', { name: 'ScheduledPing / ScheduledPingReceiver' }).check();
-        await page.getByRole('button', { name: 'Toevoegen' }).click();
+        await page.getByRole('button', { name: 'Add' }).click();
         await page
-          .getByRole('dialog', { name: 'Trigger toevoegen' })
-          .getByRole('button', { name: 'Toevoegen' })
+          .getByRole('dialog', { name: 'Add Trigger' })
+          .getByRole('button', { name: 'Add' })
           .click();
-        await expect(card).toContainText('Bronnen: ScheduledPing / ScheduledPingReceiver');
+        await expect(card).toContainText('Sources: ScheduledPing / ScheduledPingReceiver');
 
-        await card.getByRole('button', { name: 'Alarm activeren' }).click();
+        await card.getByRole('button', { name: 'Raise alarm' }).click();
         await page
-          .getByRole('dialog', { name: 'Alarm activeren' })
-          .getByRole('button', { name: 'Alarm activeren' })
+          .getByRole('dialog', { name: 'Raise alarm' })
+          .getByRole('button', { name: 'Raise alarm' })
           .click();
         await expect(card).toContainText('Alarm · WARNING');
-        await expect(card.getByRole('button', { name: 'Verwijderen', exact: true })).toBeDisabled();
-        await card.getByRole('button', { name: 'Alarm wissen' }).click();
+        await expect(card.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled();
+        await card.getByRole('button', { name: 'Clear alarm' }).click();
         await page
-          .getByRole('dialog', { name: 'Alarm wissen' })
-          .getByRole('button', { name: 'Alarm wissen' })
+          .getByRole('dialog', { name: 'Clear alarm' })
+          .getByRole('button', { name: 'Clear alarm' })
           .click();
-        await expect(card).toContainText('Geen alarm');
+        await expect(card).toContainText('No alarm');
 
-        await card.getByRole('button', { name: /Trigger .* verwijderen/ }).click();
+        await card.getByRole('button', { name: /Delete trigger .*/ }).click();
         await page
-          .getByRole('dialog', { name: 'Trigger verwijderen' })
-          .getByRole('button', { name: 'Verwijderen' })
+          .getByRole('dialog', { name: 'Delete trigger' })
+          .getByRole('button', { name: 'Delete' })
           .click();
-        await expect(card).toContainText('Deze monitor heeft geen triggers.');
-        await card.getByRole('button', { name: 'Verwijderen', exact: true }).click();
+        await expect(card).toContainText('This monitor has no triggers.');
+        await card.getByRole('button', { name: 'Delete', exact: true }).click();
         await page
-          .getByRole('dialog', { name: 'Monitor verwijderen' })
-          .getByRole('button', { name: 'Verwijderen' })
+          .getByRole('dialog', { name: 'Delete monitor' })
+          .getByRole('button', { name: 'Delete' })
           .click();
-        await expect(page.getByText(`Monitor “${MONITOR}” verwijderd.`)).toBeVisible();
+        await expect(page.getByText(`Monitor “${MONITOR}” deleted.`)).toBeVisible();
         await expect(page.getByRole('listitem').filter({ hasText: MONITOR })).toHaveCount(0);
       } finally {
         await page.request.delete(monitorApi);
@@ -782,21 +785,21 @@ test.describe('testing section (#11)', () => {
     }) => {
       await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=GreetingEcho');
       await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('GreetingEcho');
-      await page.getByLabel('Tekst', { exact: true }).fill('<person><name>Ada</name></person>');
-      await page.getByRole('button', { name: 'Sessiesleutel toevoegen' }).click();
-      await page.getByLabel('Naam 1').fill('kanaal');
-      await page.getByLabel('Waarde 1').fill('console');
-      await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Pipeline uitvoeren' });
+      await page.getByLabel('Text', { exact: true }).fill('<person><name>Ada</name></person>');
+      await page.getByRole('button', { name: 'Add session key' }).click();
+      await page.getByLabel('Name 1').fill('kanaal');
+      await page.getByLabel('Value 1').fill('console');
+      await page.getByRole('button', { name: 'Run…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Run pipeline' });
       await expect(dialog).toContainText('FrankConsoleIssue4 · LOC');
       const response = page.waitForResponse((r) => r.url().endsWith('/iaf/api/test-pipeline'));
-      await dialog.getByRole('button', { name: 'Uitvoeren' }).click();
+      await dialog.getByRole('button', { name: 'Run' }).click();
       expect((await response).status()).toBe(200);
-      await expect(page.getByText('Geslaagd')).toBeVisible();
-      await expect(page.getByLabel('Uitvoer van de pipeline')).toHaveText(
+      await expect(page.getByText('Succeeded')).toBeVisible();
+      await expect(page.getByLabel('Pipeline output')).toHaveText(
         '<greeting kanaal="console">Hallo Ada</greeting>',
       );
-      await expect(page.getByRole('link', { name: 'Adapter in Status' })).toHaveAttribute(
+      await expect(page.getByRole('link', { name: 'Adapter in Adapter Status' })).toHaveAttribute(
         'href',
         /configuration=TestingDemo&adapter=GreetingEcho/,
       );
@@ -804,11 +807,11 @@ test.describe('testing section (#11)', () => {
 
     test('shows the ERROR outcome of the rejecting adapter', async ({ page }) => {
       await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=RejectingCheck');
-      await page.getByLabel('Tekst', { exact: true }).fill('<x/>');
-      await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Uitvoeren' }).click();
-      await expect(page.getByText('Mislukt')).toBeVisible();
-      await expect(page.getByLabel('Uitvoer van de pipeline')).toContainText('Reject');
+      await page.getByLabel('Text', { exact: true }).fill('<x/>');
+      await page.getByRole('button', { name: 'Run…' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Run' }).click();
+      await expect(page.getByText('Failed')).toBeVisible();
+      await expect(page.getByLabel('Pipeline output')).toContainText('Reject');
     });
 
     test('calls the synthetic web service listener', async ({ page }) => {
@@ -816,10 +819,10 @@ test.describe('testing section (#11)', () => {
       await expect(page.getByLabel('Service', { exact: true })).toHaveValue(
         'urn:testingdemo:greeting',
       );
-      await page.getByLabel('Tekst', { exact: true }).fill('<person><name>Bo</name></person>');
-      await page.getByRole('button', { name: 'Aanroepen…' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Aanroepen' }).click();
-      await expect(page.getByLabel('Antwoord van de service')).toHaveText(
+      await page.getByLabel('Text', { exact: true }).fill('<person><name>Bo</name></person>');
+      await page.getByRole('button', { name: 'Call…' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Call' }).click();
+      await expect(page.getByLabel('Service response')).toHaveText(
         '<greeting kanaal="standaard">Hallo Bo</greeting>',
       );
     });
@@ -841,21 +844,21 @@ test.describe('testing section (#11)', () => {
       page,
     }) => {
       await page.goto(path + '#/testing');
-      const embedded = page.getByRole('region', { name: 'Ingebed via de bestaande servlet' });
-      await expect(embedded.getByRole('listitem').nth(1)).toContainText('Beschikbaar');
+      const embedded = page.getByRole('region', { name: 'Embedded via the existing servlet' });
+      await expect(embedded.getByRole('listitem').nth(1)).toContainText('Available');
       await expect(embedded.getByRole('listitem').nth(2)).toContainText(
-        'Uitgeschakeld op deze instantie',
+        'Disabled on this instance',
       );
       await expect(
         page
-          .getByRole('region', { name: 'Herontworpen in de console' })
+          .getByRole('region', { name: 'Redesigned in the console' })
           .getByRole('listitem')
           .first(),
-      ).toContainText('Geen toegang voor jouw rol');
+      ).toContainText('No access for your role');
       await page.goto(path + '#/test-pipeline');
-      await expect(page.getByText('Geen toegang').first()).toBeVisible();
+      await expect(page.getByText('No access').first()).toBeVisible();
       await page.goto(path + '#/test-service-listener');
-      await expect(page.getByRole('button', { name: 'Aanroepen…' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: 'Call…' })).toBeDisabled();
       // De server blijft beslissen: ook buiten de UI om weigert Frank de aanroep.
       const denied = await page.request.post('/iaf/api/test-servicelistener', {
         multipart: {
@@ -897,34 +900,34 @@ test.describe('advanced tools (#12)', () => {
       await page.goto(path + '#/advanced');
       const database = page.getByRole('region', { name: 'Database' });
       await expect(database.getByRole('listitem').first()).toContainText(
-        'Geen toegang voor jouw rol',
+        'No access for your role',
       );
       await expect(
-        page.getByRole('region', { name: 'Diagnostiek en versie' }).getByRole('link', {
+        page.getByRole('region', { name: 'Diagnostics and version' }).getByRole('link', {
           name: 'Frank!Doc',
         }),
       ).toBeVisible();
 
       await page.goto(path + '#/ibisstore-summary?datasource=jdbc/frankconsoleissue4');
       await expect(
-        page.getByRole('heading', { name: 'Samenvatting · jdbc/frankconsoleissue4' }),
+        page.getByRole('heading', { name: 'Summary · jdbc/frankconsoleissue4' }),
       ).toBeVisible();
       await expect(page.getByRole('rowheader', { name: 'invoices' })).toBeVisible();
 
       await page.goto(path + '#/security-items');
-      await expect(page.getByText('IbisObserver · jouw rol')).toBeVisible();
+      await expect(page.getByText('IbisObserver · your role')).toBeVisible();
       await expect(page.getByRole('rowheader', { name: 'jdbc/frankconsoleissue4' })).toBeVisible();
 
       await page.goto(path + '#/webservices');
       await expect(page.getByRole('rowheader', { name: '/advanced/ping' })).toBeVisible();
 
       await page.goto(path + '#/jms/browse-queue');
-      await expect(page.getByText('geen JMS connection factories')).toBeVisible();
+      await expect(page.getByText('no JMS connection factories')).toBeVisible();
 
       await page.goto(path + '#/jdbc/execute-query');
-      await expect(page.getByText('Geen toegang').first()).toBeVisible();
+      await expect(page.getByText('No access').first()).toBeVisible();
       await page.goto(path + '#/jdbc/browse-tables');
-      await expect(page.getByText('Geen toegang').first()).toBeVisible();
+      await expect(page.getByText('No access').first()).toBeVisible();
       // De server blijft beslissen, ook buiten de UI om.
       const denied = await page.request.post('/iaf/api/jdbc/query', {
         data: {
@@ -941,11 +944,11 @@ test.describe('advanced tools (#12)', () => {
       await page.goto(path + '#/customView/Frank!Doc');
       await expect(page.locator('iframe')).toHaveAttribute('src', '/iaf/frankdoc/');
       await page.goto(path + '#/websocket-test');
-      await page.getByRole('button', { name: 'Verbinden' }).click();
-      await expect(page.getByText('Verbonden', { exact: true })).toBeVisible();
-      await page.getByLabel('Testbericht').fill('parity-ping');
-      await page.getByRole('button', { name: 'Versturen' }).click();
-      await expect(page.getByRole('log')).toContainText('Ontvangen op /event/test');
+      await page.getByRole('button', { name: 'Connect' }).click();
+      await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+      await page.getByLabel('Test message').fill('parity-ping');
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expect(page.getByRole('log')).toContainText('Received on /event/test');
       await expect(page.getByRole('log')).toContainText('parity-ping');
     });
   });
@@ -958,24 +961,24 @@ test.describe('advanced tools (#12)', () => {
     }) => {
       await page.goto(path + '#/jdbc/execute-query');
       await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
-      await page.getByLabel('Resultaatformaat').selectOption('json');
+      await page.getByLabel('Result format').selectOption('json');
       await page.getByLabel('Query', { exact: true }).fill('select count(*) as N from IBISSTORE');
-      await page.getByRole('button', { name: 'Uitvoeren', exact: true }).click();
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
       await expect(page.getByRole('columnheader', { name: 'N' })).toBeVisible();
 
       await page
         .getByLabel('Query', { exact: true })
         .fill('create table if not exists CONSOLE_PARITY_TMP (ID INT)');
-      await page.getByRole('button', { name: 'Uitvoeren…' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Query uitvoeren' });
+      await page.getByRole('button', { name: 'Run…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Execute Query' });
       await expect(dialog).toContainText('FrankConsoleIssue4 · LOC');
-      await dialog.getByRole('button', { name: 'Query uitvoeren' }).click();
-      await expect(page.getByRole('heading', { name: 'Resultaat' })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Execute Query' }).click();
+      await expect(page.getByRole('heading', { name: 'Result' })).toBeVisible();
 
       await page.goto(
         path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=CONSOLE_PARITY_TMP',
       );
-      await expect(page.getByRole('heading', { name: '0 rijen' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '0 rows' })).toBeVisible();
     });
   });
 
@@ -986,14 +989,14 @@ test.describe('advanced tools (#12)', () => {
       await page.goto(
         path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=IBISSTORE&maxRow=3',
       );
-      await expect(page.getByRole('heading', { name: '3 rijen' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '3 rows' })).toBeVisible();
       await page.goto(path + '#/liquibase');
-      await expect(page.getByLabel('Configuratie', { exact: true })).toHaveValue('IAF_Util');
+      await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('IAF_Util');
       await page
         .getByLabel('Changelog', { exact: true })
         .setInputFiles('test/liquibase/IAF_DatabaseChangelog.xml');
-      await page.getByRole('button', { name: 'SQL genereren' }).click();
-      await expect(page.getByRole('region', { name: 'Gegenereerde SQL' })).toContainText(
+      await page.getByRole('button', { name: 'Generate SQL' }).click();
+      await expect(page.getByRole('region', { name: 'Generated SQL' })).toContainText(
         'CONSOLE_PARITY_DEMO',
         { timeout: 20_000 },
       );
@@ -1003,5 +1006,26 @@ test.describe('advanced tools (#12)', () => {
       );
       await expect(page.getByRole('alert')).toBeVisible();
     });
+  });
+});
+
+test.describe('statistics and charts against the real 10.3.0 data', () => {
+  test.use({ httpCredentials: { username: 'parity-observer', password: 'local-observer-only' } });
+
+  test('status header, adapter charts and the cross-adapter overview', async ({ page }) => {
+    await page.goto(path + '#/status');
+    const summary = page.getByRole('region', { name: 'Summary' });
+    await expect(summary.getByText('Messages processed')).toBeVisible();
+    await expect(summary.getByRole('figure', { name: /Adapter states/ })).toBeVisible();
+    await page.goto(path + '#/MessagesDemo/adapter/InvoiceProcessor/statistics');
+    const hourly = page.getByRole('figure', { name: /Received per hour of the day/ });
+    await expect(hourly).toContainText('since start (UTC)');
+    await hourly.getByRole('button', { name: 'Show as table' }).click();
+    await expect(hourly.getByRole('row')).toHaveCount(25);
+    await expect(page.getByRole('figure', { name: /Duration per pipe/ })).toContainText(
+      'RejectInvoice',
+    );
+    await page.goto(path + '#/statistics?sort=errors');
+    await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText('InvoiceProcessor');
   });
 });

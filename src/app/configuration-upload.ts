@@ -83,15 +83,15 @@ export class ConfigurationUpload implements OnInit {
   );
   readonly blocking = computed(() => {
     const inspection = this.inspection();
-    if (!inspection) return 'Kies een bestand om te uploaden.';
-    if (inspection.checking) return 'Het bestand wordt nog gecontroleerd.';
+    if (!inspection) return 'Choose a file to upload.';
+    if (inspection.checking) return 'The file is still being checked.';
     if (inspection.error) return inspection.error;
-    if (!this.datasource()) return 'Kies een datasource.';
+    if (!this.datasource()) return 'Choose a datasource.';
     const conflict = this.conflicts()[0];
     if (conflict)
-      return `Versie ${conflict.version} van ${conflict.name} bestaat al. Verhoog configuration.version in BuildInfo.properties, of zet “Startversie” aan om deze versie te vervangen.`;
+      return `Version ${conflict.version} of ${conflict.name} already exists. Increase configuration.version in BuildInfo.properties, or turn on “Active version” to replace this version.`;
     if (!this.multiple() && inspection.detected.length > 1)
-      return `Het archief bevat ${inspection.detected.length} configuraties. Zet “Meerdere configuraties” aan.`;
+      return `The archive contains ${inspection.detected.length} configurations. Turn on “Multiple configurations”.`;
     return '';
   });
 
@@ -101,57 +101,57 @@ export class ConfigurationUpload implements OnInit {
     if (confirming === 'upload' && inspection) {
       const detected = inspection.detected.map((item) => `${item.name} ${item.version}`).join(', ');
       return {
-        title: 'Configuratie uploaden?',
-        consequence: `Frank slaat ${detected || 'de configuratie uit het archief'} op in de configuratiedatabase.${
+        title: 'Upload configuration?',
+        consequence: `Frank stores ${detected || 'the configuration from the archive'} in the configuration database.${
           this.activate()
-            ? ' De nieuwe versie wordt de startversie; ze draait pas na herladen.'
-            : ' De huidige startversie blijft ongewijzigd.'
+            ? ' The new version becomes the active version; it only runs after a reload.'
+            : ' The current active version stays unchanged.'
         }`,
         target: [
           {
-            label: 'Bestand',
+            label: 'File',
             value: `${inspection.file.name} (${formatBytes(inspection.file.size)})`,
           },
           { label: 'Datasource', value: this.datasource() },
-          ...(detected ? [{ label: 'Inhoud', value: detected }] : []),
+          ...(detected ? [{ label: 'Content', value: detected }] : []),
           {
-            label: 'Opties',
+            label: 'Options',
             value:
               [
-                this.multiple() ? 'meerdere configuraties' : '',
-                this.activate() ? 'startversie' : '',
-                this.autoReload() ? 'automatisch herladen' : '',
+                this.multiple() ? 'multiple configurations' : '',
+                this.activate() ? 'active version' : '',
+                this.autoReload() ? 'auto reload' : '',
               ]
                 .filter(Boolean)
-                .join(', ') || 'geen',
+                .join(', ') || 'none',
           },
         ],
         warning: this.replaces().length
-          ? `Versie ${this.replaces()
+          ? `Version ${this.replaces()
               .map((item) => `${item.name} ${item.version}`)
-              .join(', ')} bestaat al en wordt vervangen door de inhoud van dit bestand.`
+              .join(', ')} already exists and is replaced by the content of this file.`
           : undefined,
-        confirmLabel: 'Uploaden',
+        confirmLabel: 'Upload',
       };
     }
     if (confirming && typeof confirming === 'object')
       return confirming.load
         ? {
-            title: 'Configuratie laden?',
-            consequence: `Frank laadt de nieuwe configuratie “${confirming.reload}” met de startversie uit de database en start haar adapters.`,
+            title: 'Load configuration?',
+            consequence: `Frank loads the new configuration “${confirming.reload}” with the active version from the database and starts its adapters.`,
             target: [
-              { label: 'Configuratie', value: confirming.reload },
+              { label: 'Configuration', value: confirming.reload },
               { label: 'Datasource', value: this.datasource() },
             ],
-            warning: 'De adapters gaan direct berichten verwerken zodra ze gestart zijn.',
-            confirmLabel: 'Laden',
+            warning: 'The adapters start processing messages as soon as they are started.',
+            confirmLabel: 'Load',
           }
         : {
-            title: 'Configuratie herladen?',
-            consequence: `Frank stopt de adapters van “${confirming.reload}” en laadt de startversie uit de database.`,
-            target: [{ label: 'Configuratie', value: confirming.reload }],
-            warning: 'De adapters van deze configuratie zijn kort niet beschikbaar.',
-            confirmLabel: 'Herladen',
+            title: 'Reload configuration?',
+            consequence: `Frank stops the adapters of “${confirming.reload}” and loads the active version from the database.`,
+            target: [{ label: 'Configuration', value: confirming.reload }],
+            warning: 'The adapters of this configuration are briefly unavailable.',
+            confirmLabel: 'Reload',
           };
     return null;
   });
@@ -166,7 +166,7 @@ export class ConfigurationUpload implements OnInit {
           if (!this.datasource() && list.length) this.datasource.set(list[0]);
         },
         error: (error: HttpErrorResponse) =>
-          this.datasourceError.set(failureText(error, 'Datasources ophalen')),
+          this.datasourceError.set(failureText(error, 'Fetching datasources')),
       });
     this.configurations
       .list()
@@ -247,7 +247,7 @@ export class ConfigurationUpload implements OnInit {
           this.outcomes.set(outcomes);
           this.phase.set(outcomes.length && outcomes.every((item) => item.ok) ? 'done' : 'failed');
           if (!outcomes.length)
-            this.failure.set('Frank gaf geen resultaat terug voor dit bestand.');
+            this.failure.set('Frank returned no result for this file.');
           this.configurations
             .list()
             .pipe(takeUntilDestroyed(this.destroy))
@@ -270,14 +270,14 @@ export class ConfigurationUpload implements OnInit {
         next: () =>
           this.reloadNotice.set({
             tone: 'success',
-            text: `Frank heeft het ${load ? 'laden' : 'herladen'} van “${name}” geaccepteerd. Controleer de status in het configuratieoverzicht.`,
+            text: `Frank accepted ${load ? 'loading' : 'reloading'} “${name}”. Check the status in Manage Configurations.`,
           }),
         error: (error: HttpErrorResponse) =>
           this.reloadNotice.set({
             tone: 'danger',
             text: isDenied(error)
-              ? `Frank heeft het ${load ? 'laden' : 'herladen'} geweigerd voor jouw rol.`
-              : failureText(error, load ? 'Laden' : 'Herladen'),
+              ? `Frank refused ${load ? 'loading' : 'reloading'} for your role.`
+              : failureText(error, load ? 'Loading' : 'Reloading'),
           }),
       });
   }
@@ -316,7 +316,7 @@ export class ConfigurationUpload implements OnInit {
           detected: [],
           checking: false,
           error:
-            'BuildInfo.properties mist configuration.name of configuration.version. Frank kan de versie niet bepalen.',
+            'BuildInfo.properties lacks configuration.name or configuration.version. Frank cannot determine the version.',
         });
         return;
       }
@@ -327,7 +327,7 @@ export class ConfigurationUpload implements OnInit {
         file,
         detected: [],
         checking: false,
-        error: 'Het bestand kon niet worden gelezen.',
+        error: 'The file could not be read.',
       });
     }
   }

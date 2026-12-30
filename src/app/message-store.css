@@ -284,3 +284,16 @@ h1 .mono {
     margin-left: 0;
   }
 }
+
+/* Context van een bericht: in één stap naar status, statistieken, logs of opnieuw testen. */
+.context-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+@media (max-width: 760px) {
+  .context-strip .btn {
+    min-height: 44px;
+  }
+}

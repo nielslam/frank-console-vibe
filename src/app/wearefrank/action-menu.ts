@@ -140,7 +140,7 @@ let nextId = 0;
   `,
 })
 export class ActionMenu {
-  readonly label = input('Acties');
+  readonly label = input('Actions');
   readonly ariaLabel = input('');
   readonly items = input.required<MenuItem[]>();
   readonly selected = output<string>();

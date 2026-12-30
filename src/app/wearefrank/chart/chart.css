@@ -1,0 +1,320 @@
+/* Gedeelde grafiekstijl (ZWART). Kleuren uitsluitend via --chart-*-tokens in styles.css. */
+:host {
+  display: block;
+  min-width: 0;
+}
+.muted {
+  color: var(--color-muted);
+}
+
+/* Lege toestand: tekst in plaats van een lege grafiek */
+.wf-chart-empty {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  font: 700 0.875rem/1.3 var(--font-heading);
+}
+.wf-chart-empty p {
+  margin: 0;
+  font: 500 0.8125rem/1.4 var(--font-ui);
+}
+
+/* Liggende staven */
+.hbars {
+  display: grid;
+  grid-template-columns: minmax(5rem, 12rem) minmax(12rem, 1fr);
+  gap: 2px 12px;
+  align-items: center;
+  min-width: 18rem;
+}
+.hbars__label {
+  overflow: hidden;
+  color: var(--color-ink);
+  font: 500 0.75rem/1.3 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hbars__track {
+  position: relative;
+  display: block;
+  height: 28px;
+  margin-right: 4.5rem;
+  border-left: 1px solid var(--chart-axis);
+  /* Recessief raster op 50% en 100% van de as */
+  background:
+    linear-gradient(
+      to right,
+      transparent calc(50% - 0.5px),
+      var(--chart-grid) calc(50% - 0.5px),
+      var(--chart-grid) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(to left, var(--chart-grid) 1px, transparent 1px);
+  border-radius: 0;
+  cursor: default;
+}
+.hbars__track:hover .hbars__bar,
+.hbars__track:focus-visible .hbars__bar {
+  background: var(--chart-1-strong);
+}
+.hbars__bar {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 16px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--chart-1);
+}
+.hbars__range {
+  position: absolute;
+  top: 13px;
+  height: 2px;
+  background: var(--color-ink);
+  opacity: 0.55;
+}
+.hbars__range::before,
+.hbars__range::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 10px;
+  background: inherit;
+}
+.hbars__range::before {
+  left: 0;
+}
+.hbars__range::after {
+  right: 0;
+}
+.hbars__value {
+  position: absolute;
+  top: 50%;
+  padding-left: 6px;
+  transform: translateY(-50%);
+  color: var(--color-ink);
+  font: 600 0.75rem/1 var(--font-ui);
+  white-space: nowrap;
+}
+.hbars__axis {
+  position: relative;
+  display: block;
+  height: 18px;
+  margin-right: 4.5rem;
+  color: var(--color-muted);
+  font: 500 0.6875rem/1 var(--font-ui);
+}
+.hbars__axis span {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.hbars__axis span:first-child {
+  transform: none;
+}
+
+/* Staande staven (histogram) */
+.vbars {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  grid-template-rows: 160px auto;
+  column-gap: 6px;
+  min-width: 20rem;
+}
+.vbars__axis {
+  position: relative;
+  color: var(--color-muted);
+  font: 500 0.6875rem/1 var(--font-ui);
+  text-align: right;
+}
+.vbars__axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+.vbars__plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 2px;
+  align-items: end;
+  border-bottom: 1px solid var(--chart-axis);
+}
+.vbars__grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--chart-grid);
+}
+.vbars__col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  z-index: 1;
+}
+.vbars__bar {
+  display: block;
+  width: min(100%, 24px);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--chart-1);
+}
+.vbars__col:hover .vbars__bar,
+.vbars__col:focus-visible .vbars__bar {
+  background: var(--chart-1-strong);
+}
+.vbars__value {
+  position: absolute;
+  margin-bottom: 4px;
+  color: var(--color-ink);
+  font: 600 0.6875rem/1 var(--font-ui);
+  white-space: nowrap;
+}
+.vbars__labels {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 2px;
+  padding-top: 4px;
+  color: var(--color-muted);
+  font: 500 0.6875rem/1 var(--font-ui);
+}
+.vbars__labels span {
+  overflow: visible;
+  white-space: nowrap;
+}
+
+/* Gestapelde balk */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend strong {
+  color: var(--color-ink);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: center;
+}
+.stack--rows {
+  grid-template-columns: minmax(5rem, 12rem) minmax(8rem, 1fr) auto;
+  min-width: 18rem;
+}
+.stack__label {
+  overflow: hidden;
+  font: 500 0.75rem/1.3 var(--font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stack__total {
+  color: var(--color-muted);
+  font: 600 0.75rem/1 var(--font-ui);
+  text-align: right;
+}
+.stack__bar {
+  display: flex;
+  gap: 2px;
+  min-height: 24px;
+}
+.stack__seg {
+  display: block;
+  flex-basis: 0;
+  min-width: 6px;
+  min-height: 24px;
+  border-radius: 0;
+}
+.stack__seg:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.stack__seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.stack__seg:only-child {
+  border-radius: 4px;
+}
+.stack__seg:hover,
+.stack__seg:focus-visible {
+  filter: brightness(0.85);
+}
+.stack__rest {
+  flex-basis: 0;
+}
+.stack__seg:nth-last-child(2):has(+ .stack__rest) {
+  border-radius: 0 4px 4px 0;
+}
+.stack__seg:first-child:nth-last-child(2):has(+ .stack__rest) {
+  border-radius: 4px;
+}
+.stack__none {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+[data-tone='ok'] {
+  background: var(--chart-ok);
+}
+[data-tone='neutral'] {
+  background: var(--chart-neutral);
+}
+[data-tone='warn'] {
+  background: var(--chart-warn);
+}
+[data-tone='series'] {
+  background: var(--chart-1);
+}
+/* Fout krijgt arcering als tweede codering naast kleur en legenda. */
+[data-tone='error'] {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 4px, rgb(255 255 255 / 35%) 4px 6px),
+    var(--chart-error);
+}
+
+/* Hoog contrast: vlakken worden systeemkleuren, patroon en rand houden ze uit elkaar. */
+@media (forced-colors: active) {
+  .hbars__bar,
+  .vbars__bar,
+  .stack__seg,
+  .swatch,
+  .hbars__range,
+  .hbars__range::before,
+  .hbars__range::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  [data-tone='ok'].stack__seg,
+  [data-tone='ok'].swatch {
+    background: Canvas;
+  }
+  [data-tone='error'].stack__seg,
+  [data-tone='error'].swatch {
+    background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 5px);
+  }
+  .hbars__track:focus-visible,
+  .vbars__col:focus-visible,
+  .stack__seg:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

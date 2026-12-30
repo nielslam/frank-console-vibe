@@ -74,7 +74,7 @@ describe('log browser helpers', () => {
     expect(joinPath('C:\\logs', 'x.log')).toBe('C:\\logs\\x.log');
     expect(baseName('/a/b/c.log')).toBe('c.log');
     expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(1_630_429)).toBe('1,6 MiB');
+    expect(formatBytes(1_630_429)).toBe('1.6 MiB');
   });
 });
 
@@ -123,8 +123,8 @@ describe('settings, environment and connections', () => {
     expect(
       settingsChanges(before, { ...before, loglevel: 'DEBUG', maxMessageLength: 500 }),
     ).toEqual([
-      { label: 'Root-logniveau', from: 'INFO', to: 'DEBUG' },
-      { label: 'Maximale berichtlengte', from: 'onbeperkt (-1)', to: '500 tekens' },
+      { label: 'Root log level', from: 'INFO', to: 'DEBUG' },
+      { label: 'Maximum message length', from: 'unlimited (-1)', to: '500 characters' },
     ]);
   });
 
@@ -168,12 +168,12 @@ describe('routes and search for logging', () => {
     expect(isLogFile('/logging/%2Fusr%2Flocal%2Ftomcat%2Flogs/x.log')).toBe(true);
     expect(isLogFile('/logging/settings/add')).toBe(false);
     expect(isLogFile('/logging/settings')).toBe(false);
-    expect(destinationFor('/logging/settings/add')?.title).toBe('Logger toevoegen');
-    expect(destinationFor('/logging/settings')?.title).toBe('Loginstellingen');
+    expect(destinationFor('/logging/settings/add')?.title).toBe('Add Logger');
+    expect(destinationFor('/logging/settings')?.title).toBe('Log Settings');
     expect(destinationFor('/logging/%2Fx')?.title).toBe('Logging');
   });
 
-  it('finds the runtime screens by their old names, under Geavanceerd and only with the right', () => {
+  it('finds the runtime screens by their old names, as menu pages and only with the right', () => {
     const permissions = new Set([
       'getLogDirectory',
       'getLogDefinitions',
@@ -183,7 +183,7 @@ describe('routes and search for logging', () => {
     const index = buildIndex({ permissions });
     expect(search(index, 'Log Settings')[0]).toMatchObject({
       url: '/logging/settings',
-      group: 'Geavanceerd',
+      group: 'Pages',
     });
     expect(search(index, 'Environment Variables')[0].url).toBe('/environment-variables');
     expect(search(index, 'Connection Overview')[0].url).toBe('/connections');

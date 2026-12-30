@@ -11,8 +11,110 @@ export interface Destination {
   permission: string | readonly string[];
   /** Namen uit de bestaande console en andere zoektermen. */
   synonyms: string[];
-  /** Specialistische schermen verschijnen onder Geavanceerd, niet in de zijbalk. */
-  advanced?: boolean;
+  /** Menugroep in de zijbalk; zie NAV_GROUPS en docs/werkwijze-zoekbaarheid.md. */
+  group: NavGroupId;
+  /** `false`: niet in het menu, wel via zoeken en een knop op het ouderscherm. Standaard `true`. */
+  primary?: boolean;
+  /** Naam in de oude console wanneer die afwijkt; ondertitel in het menu en zoekterm. */
+  legacyName?: string;
+  /** Kortere menunaam wanneer die afwijkt van de paginatitel. */
+  navLabel?: string;
+  /** Menu-item dat actief is op dit niet-primaire scherm. */
+  parent?: string;
+}
+
+export type NavGroupId = 'overzicht' | 'testen' | 'foutopsporing' | 'beheer' | 'overig';
+
+/** Vaste volgorde van groepen en items in de zijbalk. */
+export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; items: string[] }> = [
+  {
+    id: 'overzicht',
+    label: 'Overview',
+    items: ['/status', '/statistics', '/configurations/manage', '/configurations'],
+  },
+  {
+    id: 'testen',
+    label: 'Testing',
+    items: ['/test-pipeline', '/test-service-listener', '/testing/larva', '/testing/ladybug'],
+  },
+  {
+    id: 'foutopsporing',
+    label: 'Troubleshooting',
+    items: [
+      '/logging',
+      '/ibisstore-summary',
+      '/jdbc/execute-query',
+      '/jdbc/browse-tables',
+      '/jms/browse-queue',
+      '/jms/send-message',
+    ],
+  },
+  {
+    id: 'beheer',
+    label: 'Management',
+    items: [
+      '/scheduler',
+      '/monitors',
+      '/environment-variables',
+      '/connections',
+      '/webservices',
+      '/security-items',
+      '/logging/settings',
+    ],
+  },
+  {
+    id: 'overig',
+    label: 'Other',
+    items: [
+      '/liquibase',
+      '/inlinestores/overview',
+      '/websocket-test',
+      '/iaf-update',
+      '/testing/ladybug-legacy',
+      '/advanced',
+      '/testing',
+    ],
+  },
+];
+
+export interface NavGroup {
+  id: NavGroupId;
+  label: string;
+  items: Destination[];
+}
+
+/** Snelkoppelingen in de rail en op de statuspagina: de taken waarvoor de console het vaakst open gaat. */
+export const RAIL = [
+  '/status',
+  '/statistics',
+  '/test-pipeline',
+  '/testing/ladybug',
+  '/logging',
+  '/ibisstore-summary',
+];
+
+export function navLabel(item: Destination): string {
+  return item.navLabel ?? item.title;
+}
+
+/** Gegroepeerd menu voor deze rechten; lege groepen vallen weg. */
+export function navigation(permissions: ReadonlySet<string>): NavGroup[] {
+  return NAV_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: group.items
+      .map((path) => NAVIGATION.find((item) => item.path === path)!)
+      .filter((item) => item && item.primary !== false && permitted(item, permissions)),
+  })).filter((group) => group.items.length);
+}
+
+/** Langste overeenkomst onder de menu-items; niet-primaire schermen lichten hun ouder op. */
+export function menuItemFor(path: string): string | undefined {
+  const match = NAVIGATION.filter(
+    (item) => path === item.path || path.startsWith(item.path + '/'),
+  ).sort((a, b) => b.path.length - a.path.length)[0];
+  if (!match) return undefined;
+  return match.primary === false ? match.parent : match.path;
 }
 
 // Alleen gerouteerde schermen. Een scherm zonder route hoort hier pas bij zodra
@@ -25,28 +127,56 @@ export function permitted(item: Pick<Destination, 'permission'>, permissions: Re
 
 export const NAVIGATION: Destination[] = [
   {
-    path: '/status',
-    title: 'Status',
-    icon: '◷',
+    path: '/statistics',
+    title: 'Statistics',
+    icon: '▥',
+    group: 'overzicht',
     permission: 'getAdapters',
-    synonyms: ['Adapter Status', 'Adapterstatus', 'Adapters', 'Dashboard', 'Receivers'],
+    synonyms: [
+      'Statistieken',
+      'Adapter statistics',
+      'Adapterstatistieken',
+      'Messages processed',
+      'Berichten verwerkt',
+      'Errors',
+      'Fouten',
+      'Charts',
+      'Grafieken',
+    ],
+  },
+  {
+    path: '/status',
+    title: 'Adapter Status',
+    icon: '◷',
+    group: 'overzicht',
+    permission: 'getAdapters',
+    synonyms: ['Status', 'Adapterstatus', 'Adapters', 'Dashboard', 'Receivers'],
   },
   {
     path: '/logging',
     title: 'Logging',
     icon: '≋',
+    group: 'foutopsporing',
     permission: 'getLogDirectory',
-    synonyms: ['Log Files', 'Logbestanden', 'Logs', 'Show Directory', 'Logmap', 'File Viewer'],
+    synonyms: [
+      'Log Files',
+      'Logbestanden',
+      'Logs',
+      'Show Directory',
+      'Logmap',
+      'File Viewer',
+      'Foutopsporing',
+    ],
   },
   {
     path: '/logging/settings',
-    title: 'Loginstellingen',
+    title: 'Log Settings',
     icon: '≋',
+    group: 'beheer',
     // De bestaande console opent dit scherm met getLogConfiguration óf getLogDefinitions.
     permission: ['getLogConfiguration', 'getLogDefinitions'],
-    advanced: true,
     synonyms: [
-      'Log Settings',
+      'Loginstellingen',
       'Logging settings',
       'Log Definitions',
       'Logniveau',
@@ -59,20 +189,22 @@ export const NAVIGATION: Destination[] = [
   },
   {
     path: '/logging/settings/add',
-    title: 'Logger toevoegen',
+    title: 'Add Logger',
     icon: '≋',
+    group: 'beheer',
+    primary: false,
+    parent: '/logging/settings',
     permission: 'createLogDefinition',
-    advanced: true,
-    synonyms: ['Add Logger', 'Add Logging', 'Logdefinitie toevoegen'],
+    synonyms: ['Add Logging', 'Logger toevoegen', 'Logdefinitie toevoegen'],
   },
   {
     path: '/environment-variables',
-    title: 'Omgevingsvariabelen',
+    title: 'Environment Variables',
     icon: '⚙',
+    group: 'beheer',
     permission: 'getEnvironmentVariables',
-    advanced: true,
     synonyms: [
-      'Environment Variables',
+      'Omgevingsvariabelen',
       'Application Constants',
       'System Properties',
       'Systeemproperties',
@@ -81,38 +213,43 @@ export const NAVIGATION: Destination[] = [
   },
   {
     path: '/connections',
-    title: 'Verbindingen',
+    title: 'Connection Overview',
     icon: '⇄',
+    group: 'beheer',
     permission: 'getConnections',
-    advanced: true,
-    synonyms: ['Connection Overview', 'Connections', 'Verbindingsoverzicht', 'Overview'],
+    synonyms: ['Connections', 'Verbindingen', 'Verbindingsoverzicht', 'Overview'],
   },
   {
     path: '/configurations/manage',
-    title: 'Configuraties',
+    title: 'Manage Configurations',
     icon: '▤',
+    group: 'overzicht',
     permission: 'getAllConfigurations',
     synonyms: [
       'Configurations',
-      'Manage Configurations',
+      'Configuraties',
       'Configuratiebeheer',
       'Configuratieoverzicht',
+      'Versions',
       'Versies',
       'Version History',
       'Download Active Configs',
       'Full Reload',
+      'Reload',
       'Herladen',
     ],
   },
   {
     path: '/configurations',
-    title: 'Configuratie-XML',
+    title: 'Show Configuration',
     icon: '▤',
+    group: 'overzicht',
     permission: 'getConfigurationXML',
-    advanced: true,
     synonyms: [
+      'Configurations',
       'Show Configurations',
-      'Show configuration',
+      'Configuration XML',
+      'Configuratie-XML',
       'Configuratiebron',
       'XML',
       'Loaded configuration',
@@ -120,71 +257,98 @@ export const NAVIGATION: Destination[] = [
   },
   {
     path: '/configurations/upload',
-    title: 'Configuratie uploaden',
+    title: 'Upload Configuration',
     icon: '▤',
+    group: 'overzicht',
+    primary: false,
+    parent: '/configurations/manage',
     permission: 'uploadConfiguration',
-    advanced: true,
-    synonyms: ['Upload Config', 'Upload Configuration', 'Uploaden', 'Nieuwe versie'],
+    synonyms: ['Upload Config', 'Configuratie uploaden', 'Uploaden', 'New version', 'Nieuwe versie'],
   },
   {
     path: '/scheduler',
     title: 'Scheduler',
     icon: '◴',
+    group: 'beheer',
     permission: 'getSchedules',
-    advanced: true,
     synonyms: [
       'Schedules',
       'Jobs',
+      'Scheduled jobs',
       'Geplande jobs',
       'Planner',
       'Cron',
       'Pause Scheduler',
       'Start Scheduler',
       'Trigger',
+      'Job group',
       'Jobgroep',
     ],
   },
   {
     path: '/scheduler/new',
-    title: 'Job toevoegen',
+    title: 'Add Job',
     icon: '◴',
+    group: 'beheer',
+    primary: false,
+    parent: '/scheduler',
     permission: 'createSchedule',
-    advanced: true,
-    synonyms: ['Add new schedule', 'New schedule', 'Schedule toevoegen', 'Databasejob'],
+    synonyms: [
+      'Add new schedule',
+      'New schedule',
+      'Job toevoegen',
+      'Schedule toevoegen',
+      'Database job',
+      'Databasejob',
+    ],
   },
   {
     path: '/monitors',
     title: 'Monitors',
     icon: '◉',
+    group: 'beheer',
     permission: 'getMonitors',
-    advanced: true,
-    synonyms: ['Monitoring', 'Alarmen', 'Alarm', 'Triggers', 'Raise', 'Clear', 'Export XML'],
+    synonyms: [
+      'Monitoring',
+      'Alarms',
+      'Alarmen',
+      'Alarm',
+      'Triggers',
+      'Raise',
+      'Clear',
+      'Export XML',
+    ],
   },
   {
     path: '/monitors/new',
-    title: 'Monitor toevoegen',
+    title: 'Add Monitor',
     icon: '◉',
+    group: 'beheer',
+    primary: false,
+    parent: '/monitors',
     permission: 'addMonitor',
-    advanced: true,
-    synonyms: ['Add monitor', 'New monitor', 'Nieuwe monitor'],
+    synonyms: ['New monitor', 'Monitor toevoegen', 'Nieuwe monitor'],
   },
   {
     path: '/testing',
-    title: 'Testen',
+    title: 'Testing',
     icon: '⚗',
+    group: 'overig',
+    navLabel: 'Testing Overview',
     // Iedere consolerol mag de servicelijst lezen; Pipeline testen vraagt IbisTester.
     permission: ['getServiceListeners', 'testPipeLine'],
-    synonyms: ['Testing', 'Testtools', 'Test tools', 'Testomgeving'],
+    synonyms: ['Testen', 'Testen-overzicht', 'Testtools', 'Test tools', 'Testomgeving'],
   },
   {
     path: '/test-pipeline',
-    title: 'Pipeline testen',
+    title: 'Test a PipeLine',
     icon: '⚗',
+    group: 'testen',
     permission: 'testPipeLine',
-    advanced: true,
     synonyms: [
-      'Test a PipeLine',
       'Test Pipeline',
+      'Pipeline testen',
+      'Test adapter',
       'Adapter testen',
       'Bericht testen',
       'Session Keys',
@@ -192,13 +356,14 @@ export const NAVIGATION: Destination[] = [
   },
   {
     path: '/test-service-listener',
-    title: 'ServiceListener testen',
+    title: 'Test Service Listener',
     icon: '⚗',
+    group: 'testen',
     permission: 'getServiceListeners',
-    advanced: true,
     synonyms: [
       'Test a ServiceListener',
       'Test ServiceListener',
+      'ServiceListener testen',
       'Service testen',
       'Listener testen',
     ],
@@ -208,31 +373,32 @@ export const NAVIGATION: Destination[] = [
     path: '/testing/larva',
     title: 'Larva',
     icon: '⚗',
+    group: 'testen',
     permission: 'getServiceListeners',
-    advanced: true,
-    synonyms: ['Larva Test Tool', 'Scenarios', "Scenario's", 'Testscenario'],
+    synonyms: ['Larva Test Tool', 'Scenarios', "Scenario's", 'Test scenario', 'Testscenario'],
   },
   {
     path: '/testing/ladybug',
     title: 'Ladybug',
     icon: '⚗',
+    group: 'testen',
     permission: 'getServiceListeners',
-    advanced: true,
-    synonyms: ['Ladybug Test Tool', 'Test Tool', 'Debugger', 'Rapporten', 'Reports'],
+    synonyms: ['Ladybug Test Tool', 'Test Tool', 'Debugger', 'Reports', 'Rapporten'],
   },
   {
     path: '/testing/ladybug-legacy',
     title: 'Ladybug (legacy)',
     icon: '⚗',
+    group: 'overig',
     permission: 'getServiceListeners',
-    advanced: true,
-    synonyms: ['Ladybug legacy', 'Echo2', 'Oude Ladybug', 'testtool'],
+    synonyms: ['Ladybug legacy', 'Echo2', 'Old Ladybug', 'Oude Ladybug', 'testtool'],
   },
   // Geavanceerd (#12): vaste plek voor specialistische beheertools, gegroepeerd op taak.
   {
     path: '/advanced',
-    title: 'Geavanceerd',
+    title: 'Advanced',
     icon: '⚙',
+    group: 'overig',
     // Eén leesrecht volstaat; elk scherm toetst daarna zijn eigen upstream-recht.
     permission: [
       'executeJdbcQuery',
@@ -246,12 +412,14 @@ export const NAVIGATION: Destination[] = [
       'getSecurityItems',
     ],
     synonyms: [
-      'Advanced',
+      'Geavanceerd',
+      'Management tools',
       'Beheertools',
       'Specialistisch',
       'Expert',
       'Custom Views',
       // Hulpbronnen (#13) staan onderaan Geavanceerd.
+      'Resources',
       'Hulpbronnen',
       'Frank!Manual',
       'Frank!Doc',
@@ -262,37 +430,54 @@ export const NAVIGATION: Destination[] = [
   },
   {
     path: '/jdbc/execute-query',
-    title: 'Query uitvoeren',
+    title: 'Execute Query',
     icon: '⛁',
+    group: 'foutopsporing',
     permission: 'executeJdbcQuery',
-    advanced: true,
-    synonyms: ['Execute JDBC Query', 'JDBC', 'SQL', 'Database query', 'Query'],
+    synonyms: [
+      'Execute JDBC Query',
+      'JDBC',
+      'SQL',
+      'Database query',
+      'Query',
+      'Query uitvoeren',
+      'JDBC-query',
+    ],
   },
   {
     path: '/jdbc/browse-tables',
-    title: 'Tabellen bekijken',
+    title: 'Browse Tables',
     icon: '⛁',
+    group: 'foutopsporing',
     permission: 'browseJdbcTable',
-    advanced: true,
-    synonyms: ['Browse JDBC Tables', 'JDBC', 'Database', 'Tabel', 'Browse Tables'],
+    synonyms: ['Browse JDBC Tables', 'JDBC', 'Database', 'Table', 'Tabel', 'Tabellen bekijken'],
   },
   {
     path: '/ibisstore-summary',
-    title: 'Ibisstore-overzicht',
+    title: 'Ibisstore Summary',
     icon: '⛁',
+    group: 'foutopsporing',
     permission: 'getIbisStoreSummary',
-    advanced: true,
-    synonyms: ['Ibisstore Summary', 'IBISSTORE', 'Ibisstore', 'JDBC', 'Slots'],
+    synonyms: [
+      'IBISSTORE',
+      'Ibisstore',
+      'Ibisstore-overzicht',
+      'Message storage',
+      'Berichtopslag',
+      'JDBC',
+      'Slots',
+    ],
   },
   {
     path: '/liquibase',
     title: 'Liquibase',
     icon: '⛁',
+    group: 'overig',
     permission: 'generateSQL',
-    advanced: true,
     synonyms: [
       'Liquibase Script',
       'Changelog',
+      'Database migration',
       'Database migratie',
       'Generate SQL',
       'jdbcMigrator',
@@ -300,60 +485,105 @@ export const NAVIGATION: Destination[] = [
   },
   {
     path: '/jms/browse-queue',
-    title: 'JMS-queue bekijken',
+    title: 'Browse Queue',
     icon: '⇆',
+    group: 'foutopsporing',
     permission: 'browseQueue',
-    advanced: true,
-    synonyms: ['Browse JMS Queue', 'JMS', 'Queue', 'Topic', 'Wachtrij bekijken'],
+    synonyms: [
+      'Browse JMS Queue',
+      'JMS',
+      'Queue',
+      'Topic',
+      'JMS-queue bekijken',
+      'Wachtrij bekijken',
+    ],
   },
   {
     path: '/jms/send-message',
-    title: 'JMS-bericht versturen',
+    title: 'Send Message',
     icon: '⇆',
+    group: 'foutopsporing',
     permission: 'putJmsMessage',
-    advanced: true,
-    synonyms: ['Send JMS Message', 'JMS', 'Queue', 'Bericht op queue zetten'],
+    synonyms: [
+      'Send JMS Message',
+      'JMS',
+      'Queue',
+      'JMS-bericht versturen',
+      'Bericht op queue zetten',
+    ],
   },
   {
     path: '/inlinestores/overview',
-    title: 'Inline stores',
+    title: 'Inline Stores',
     icon: '⇆',
+    group: 'overig',
     permission: 'getMessageBrowsers',
-    advanced: true,
     synonyms: ['InlineStore Overview', 'InlineStore', 'Inline store', 'Message browsers'],
   },
   {
     path: '/webservices',
     title: 'Webservices',
     icon: '⇄',
+    group: 'beheer',
     permission: 'getWebServices',
-    advanced: true,
-    synonyms: ['Webservices', 'WSDL', 'OpenAPI', 'API listeners', 'REST', 'Servicecontracten'],
+    synonyms: [
+      'Web services',
+      'WSDL',
+      'OpenAPI',
+      'API listeners',
+      'REST',
+      'Service contracts',
+      'Servicecontracten',
+    ],
   },
   {
     path: '/security-items',
     title: 'Security Items',
     icon: '⚿',
+    group: 'beheer',
     permission: 'getSecurityItems',
-    advanced: true,
-    synonyms: ['Security Items', 'Beveiliging', 'Certificaten', 'Rollen', 'Roles', 'TLS'],
+    synonyms: [
+      'Security',
+      'Beveiliging',
+      'Certificates',
+      'Certificaten',
+      'Rollen',
+      'Roles',
+      'TLS',
+    ],
   },
   // Geen upstream-routeguard; getServiceListeners staat voor "iedere consolerol".
   {
     path: '/websocket-test',
-    title: 'WebSocket-test',
+    title: 'WebSocket Test',
     icon: '⚙',
+    group: 'overig',
     permission: 'getServiceListeners',
-    advanced: true,
-    synonyms: ['Websocket Test', 'WebSocket', 'STOMP', 'Live updates', 'Verbindingsdiagnose'],
+    synonyms: [
+      'WebSocket-test',
+      'WebSocket',
+      'STOMP',
+      'Live updates',
+      'Connection diagnostics',
+      'Verbindingsdiagnose',
+    ],
   },
   {
     path: '/iaf-update',
-    title: 'Versie-informatie',
+    title: 'Version Information',
     icon: '⚙',
+    group: 'overig',
     permission: 'getServiceListeners',
-    advanced: true,
-    synonyms: ['FF! update', 'IAF update', 'Update', 'Versie', 'Release', 'Frank!Framework versie'],
+    synonyms: [
+      'FF! update',
+      'IAF update',
+      'Update',
+      'Version',
+      'Versie',
+      'Versie-informatie',
+      'Release',
+      'Frank!Framework version',
+    ],
   },
 ];
 
@@ -370,12 +600,14 @@ export interface SearchSource {
     /** Alleen receivernaam en opslagstatus; nooit tellingen, berichten of payloads. */
     stores?: ReadonlyArray<{ receiver: string; state: string }>;
   }>;
+  /** Recent geteste adapters (Pipeline testen); alleen configuratie en adapternaam. */
+  recent?: ReadonlyArray<{ configuration: string; adapter: string }>;
   /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
   jobs?: ReadonlyArray<{ group: string; name: string }>;
 }
 
 export type SearchGroup =
-  "Pagina's" | 'Configuraties' | 'Adapters' | 'Berichtopslag' | 'Geavanceerd';
+  'Recent' | 'Pages' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
 
 export interface SearchEntry {
   id: string;
@@ -394,20 +626,21 @@ export interface SearchResult extends SearchEntry {
 }
 
 export const GROUPS: SearchGroup[] = [
-  "Pagina's",
-  'Configuraties',
+  'Recent',
+  'Pages',
+  'Configurations',
   'Adapters',
-  'Berichtopslag',
-  'Geavanceerd',
+  'Message storage',
+  'Advanced',
 ];
 
 /** Oude consolenamen per opslagstatus, zodat bijvoorbeeld “error store” blijft werken. */
 const STORE_TERMS: Record<string, string[]> = {
-  Error: ['Error Store', 'Errorstore', 'Foutberichten', 'Foutopslag'],
-  Done: ['Message Log', 'Messagelog', 'Auditlog', 'Verwerkt'],
-  Available: ['Message Store', 'Wachtrij'],
-  InProcess: ['Message Store', 'In verwerking'],
-  Hold: ['Message Store', 'Vastgehouden'],
+  Error: ['Error Store', 'Errorstore', 'Error messages', 'Foutberichten', 'Foutopslag'],
+  Done: ['Message Log', 'Messagelog', 'Auditlog', 'Processed', 'Verwerkt'],
+  Available: ['Message Store', 'Queue', 'Wachtrij'],
+  InProcess: ['Message Store', 'In process', 'In verwerking'],
+  Hold: ['Message Store', 'On hold', 'Vastgehouden'],
 };
 
 function normalize(value: string): string {
@@ -427,28 +660,56 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
     permitted(item, source.permissions),
   ).map((item) => ({
     id: 'page:' + item.path,
-    group: item.advanced ? 'Geavanceerd' : "Pagina's",
+    group: item.group === 'overig' || item.primary === false ? 'Advanced' : 'Pages',
     title: item.title,
     context: environment,
     url: item.path,
     icon: item.icon,
-    terms: [item.title, ...item.synonyms],
+    terms: [
+      item.title,
+      ...(item.navLabel ? [item.navLabel] : []),
+      ...(item.legacyName ? [item.legacyName] : []),
+      ...item.synonyms,
+    ],
   }));
+  if (allowed('testPipeLine'))
+    for (const target of source.recent ?? []) {
+      entries.push({
+        id: `recent:${target.configuration}/${target.adapter}`,
+        group: 'Recent',
+        title: `Test a PipeLine · ${target.adapter}`,
+        context: [target.configuration, environment].filter(Boolean).join(' · '),
+        url: link('/test-pipeline', {
+          configuration: target.configuration,
+          adapter: target.adapter,
+        }),
+        icon: '⚗',
+        terms: [
+          `Test a PipeLine · ${target.adapter}`,
+          target.adapter,
+          'Recent',
+          'Test again',
+          'Opnieuw testen',
+          'Pipeline testen',
+        ],
+      });
+    }
   // Versiebeheer bestaat alleen voor databaseconfiguraties en volgt het eigen leesrecht.
   if (allowed('getConfigurationDetailsByName'))
     for (const configuration of source.configurations ?? []) {
       if (configuration.type !== 'DatabaseClassLoader') continue;
       entries.push({
         id: 'versions:' + configuration.name,
-        group: 'Configuraties',
-        title: `Versies · ${configuration.name}`,
-        context: environment ? `Configuratieversies · ${environment}` : 'Configuratieversies',
+        group: 'Configurations',
+        title: `Versions · ${configuration.name}`,
+        context: environment ? `Configuration versions · ${environment}` : 'Configuration versions',
         url: '/configurations/manage/' + encodeURIComponent(configuration.name),
         icon: '▤',
         terms: [
-          `Versies · ${configuration.name}`,
+          `Versions · ${configuration.name}`,
           configuration.name,
           'Version History',
+          'Versies',
           'Manage Configurations',
         ],
       });
@@ -458,7 +719,7 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
     for (const job of source.jobs ?? []) {
       entries.push({
         id: `job:${job.group}/${job.name}`,
-        group: 'Geavanceerd',
+        group: 'Advanced',
         title: job.name,
         context: ['Job', job.group, environment].filter(Boolean).join(' · '),
         url: link('/scheduler', { group: job.group, q: job.name }),
@@ -471,9 +732,9 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
   for (const configuration of source.configurations ?? []) {
     entries.push({
       id: 'configuration:' + configuration.name,
-      group: 'Configuraties',
+      group: 'Configurations',
       title: configuration.name,
-      context: environment ? `Configuratie · ${environment}` : 'Configuratie',
+      context: environment ? `Configuration · ${environment}` : 'Configuration',
       url: link('/status', { configuration: configuration.name }),
       icon: '▤',
       terms: [configuration.name],
@@ -489,6 +750,50 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       icon: '◷',
       terms: [adapter.name, ...(adapter.receivers ?? [])],
     });
+    // Taken per adapter: in één stap naar statistieken, foutopslag of testen.
+    const tasks: Array<[string, string, string, string[]]> = [];
+    if (allowed('getAdapterStatistics'))
+      tasks.push([
+        'statistics',
+        `/${encodeURIComponent(adapter.configuration)}/adapter/${encodeURIComponent(adapter.name)}/statistics`,
+        '▥',
+        ['statistieken'],
+      ]);
+    const errorStore = adapter.stores?.find((store) => store.state === 'Error');
+    if (errorStore && allowed('browseMessages') && allowed('browseMessage'))
+      tasks.push([
+        'error store',
+        storePath({
+          configuration: adapter.configuration,
+          adapter: adapter.name,
+          source: 'receivers',
+          sourceName: errorStore.receiver,
+          processState: 'Error',
+        }),
+        '▣',
+        ['foutopslag', 'Errorstore'],
+      ]);
+    if (allowed('testPipeLine'))
+      tasks.push([
+        'test',
+        link('/test-pipeline', { configuration: adapter.configuration, adapter: adapter.name }),
+        '⚗',
+        ['Test a PipeLine', 'testen'],
+      ]);
+    for (const [task, url, icon, legacy] of tasks)
+      entries.push({
+        id: `adapter-${task}:${adapter.configuration}/${adapter.name}`,
+        group: 'Adapters',
+        title: `${adapter.name} · ${task}`,
+        context: [adapter.configuration, environment].filter(Boolean).join(' · '),
+        url,
+        icon,
+        terms: [
+          `${adapter.name} · ${task}`,
+          `${adapter.name} ${task}`,
+          ...legacy.map((l) => `${adapter.name} ${l}`),
+        ],
+      });
   }
   // Opslag volgt de routeketen van de bestaande console: browseMessages + browseMessage.
   if (!allowed('browseMessages') || !allowed('browseMessage')) return entries;
@@ -497,7 +802,7 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       const title = `${storeTitle({ source: 'receivers', processState: store.state })} · ${store.receiver}`;
       entries.push({
         id: `store:${adapter.configuration}/${adapter.name}/${store.receiver}/${store.state}`,
-        group: 'Berichtopslag',
+        group: 'Message storage',
         title,
         context: [adapter.name, adapter.configuration, environment].filter(Boolean).join(' · '),
         url: storePath({
@@ -526,7 +831,7 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
   const ranked: Array<{ result: SearchResult; score: number }> = [];
   for (const entry of index) {
     if (!needle) {
-      if (entry.group === "Pagina's" || entry.group === 'Geavanceerd')
+      if (entry.group === 'Recent' || entry.group === 'Pages' || entry.group === 'Advanced')
         ranked.push({ result: entry, score: 0 });
       continue;
     }

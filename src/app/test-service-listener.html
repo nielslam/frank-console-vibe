@@ -1,25 +1,25 @@
 <header class="page-header">
   <div>
-    <p class="eyebrow">Testen</p>
-    <h1>ServiceListener testen</h1>
-    <p>Roep een geregistreerde service aan alsof een externe aanvrager dat doet.</p>
+    <p class="eyebrow">Testing</p>
+    <h1>Test Service Listener</h1>
+    <p>Call a registered service as if an external client does.</p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
   </div>
 </header>
 <p class="back">
-  <a routerLink="/testing"><wf-icon name="back" [size]="16" />Naar Testen</a>
+  <a routerLink="/testing"><wf-icon name="back" [size]="16" />To Testing</a>
 </p>
 
 @if (!allowed()) {
   <div class="banner banner--info" role="status">
     <span class="banner__icon" aria-hidden="true">i</span>
     <span
-      >Je kunt de services bekijken. Aanroepen vraagt IbisTester; Frank weigert het voor jouw
-      rol.</span
+      >You can view the services. Calling requires IbisTester; Frank refuses it for your
+      role.</span
     >
   </div>
 }
@@ -42,19 +42,19 @@
           [attr.aria-describedby]="shown().service ? 'service-name-error' : 'service-name-hint'"
           (change)="chooseService($any($event.target).value)"
         >
-          <option value="" [selected]="!service()">Kies een service</option>
+          <option value="" [selected]="!service()">Choose a service</option>
           @for (name of services(); track name) {
             <option [value]="name" [selected]="name === service()">{{ name }}</option>
           }
           @if (service() && !loading() && !services().includes(service())) {
-            <option [value]="service()" selected>{{ service() }} (niet geregistreerd)</option>
+            <option [value]="service()" selected>{{ service() }} (not registered)</option>
           }
         </select>
         @if (shown().service; as message) {
           <p class="field-error" id="service-name-error">{{ message }}</p>
         } @else {
           <p class="hint" id="service-name-hint">
-            {{ services().length }} geregistreerde services (naam of namespace-URI).
+            {{ services().length }} registered services (name or namespace URI).
           </p>
         }
       </div>
@@ -62,10 +62,10 @@
   </fieldset>
 
   <fieldset class="form-section">
-    <legend>Bericht</legend>
+    <legend>Message</legend>
     <div class="settings-grid">
       <div class="field field--wide">
-        <label for="service-message">Tekst</label>
+        <label for="service-message">Text</label>
         <textarea
           id="service-message"
           class="message-input"
@@ -84,16 +84,16 @@
         }
       </div>
       <div class="field">
-        <label for="service-file">Of een bestand</label>
+        <label for="service-file">Or a file</label>
         <input #fileInput id="service-file" type="file" (change)="chooseFile(fileInput)" />
         @if (file()) {
           <button type="button" class="btn btn--ghost" (click)="clearFile(fileInput)">
-            <wf-icon name="close" [size]="16" />Bestand verwijderen
+            <wf-icon name="close" [size]="16" />Remove file
           </button>
         }
       </div>
       <div class="field">
-        <label for="service-encoding">Tekenset</label>
+        <label for="service-encoding">Character set</label>
         <input
           id="service-encoding"
           type="text"
@@ -107,20 +107,20 @@
   </fieldset>
 
   <div class="form-actions">
-    <button type="button" class="btn" (click)="reset(fileInput)">Leegmaken</button>
+    <button type="button" class="btn" (click)="reset(fileInput)">Clear</button>
     <button
       type="submit"
       class="btn btn--primary"
       [disabled]="running() || !allowed()"
-      [attr.title]="allowed() ? null : 'Aanroepen vraagt IbisTester'"
+      [attr.title]="allowed() ? null : 'Calling requires IbisTester'"
     >
-      <wf-icon name="play" [size]="16" />{{ running() ? 'Bezig…' : 'Aanroepen…' }}
+      <wf-icon name="play" [size]="16" />{{ running() ? 'Running…' : 'Call…' }}
     </button>
   </div>
 </form>
 
 <p class="visually-hidden" aria-live="polite">
-  {{ running() ? 'Service wordt aangeroepen' : run() ? 'Resultaat ontvangen' : '' }}
+  {{ running() ? 'Service is being called' : run() ? 'Result received' : '' }}
 </p>
 
 @if (error()) {
@@ -132,9 +132,9 @@
 @if (run(); as current) {
   <section class="card result-card" aria-labelledby="service-result">
     <div class="result-card__head">
-      <h2 id="service-result" tabindex="-1">Resultaat</h2>
+      <h2 id="service-result" tabindex="-1">Result</h2>
       <wf-status-chip [tone]="tone(current.result.state)">{{
-        stateText[current.result.state ?? ''] ?? current.result.state ?? 'Onbekend'
+        stateText[current.result.state ?? ''] ?? current.result.state ?? 'Unknown'
       }}</wf-status-chip>
     </div>
     <p class="context-strip">
@@ -142,15 +142,15 @@
         >Service <strong>{{ current.service }}</strong></span
       >
       <span
-        >Invoer <strong>{{ current.input }}</strong></span
+        >Input <strong>{{ current.input }}</strong></span
       >
     </p>
-    <pre class="result-output" tabindex="0" aria-label="Antwoord van de service">{{
-      current.result.result || '(leeg antwoord)'
+    <pre class="result-output" tabindex="0" aria-label="Service response">{{
+      current.result.result || '(empty response)'
     }}</pre>
     <div class="form-actions form-actions--start">
       <a class="btn btn--ghost" routerLink="/testing/ladybug"
-        ><wf-icon name="external" [size]="16" />Rapporten in Ladybug</a
+        ><wf-icon name="external" [size]="16" />Reports in Ladybug</a
       >
     </div>
   </section>

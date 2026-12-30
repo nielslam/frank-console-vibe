@@ -1,23 +1,23 @@
 <header class="page-header">
   <div>
     <h1>Logging</h1>
-    <p>Logbestanden van deze instantie. Zoekterm, patroon en sortering staan in de URL.</p>
+    <p>Log files of this instance. Search term, pattern and sort order are kept in the URL.</p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
     @if (can('getLogDefinitions') || can('getLogConfiguration')) {
       <a class="btn" routerLink="/logging/settings"
-        ><wf-icon name="settings" [size]="16" />Loginstellingen</a
+        ><wf-icon name="settings" [size]="16" />Log Settings</a
       >
     }
   </div>
 </header>
 
 @if (related().length) {
-  <nav class="related" aria-label="Runtime-informatie">
-    <span class="muted">Ook:</span>
+  <nav class="related" aria-label="Runtime information">
+    <span class="muted">Also:</span>
     @for (link of related(); track link.path) {
       <a [routerLink]="link.path">{{ link.label }}</a>
     }
@@ -25,7 +25,7 @@
 }
 
 @if (data(); as current) {
-  <nav class="path-crumbs" aria-label="Map">
+  <nav class="path-crumbs" aria-label="Directory">
     <wf-icon name="folder" [size]="16" />
     <ol>
       @for (crumb of crumbs(); track crumb.path; let last = $last) {
@@ -42,8 +42,8 @@
       type="button"
       class="btn btn--ghost btn--icon"
       (click)="copyPath(current.directory)"
-      aria-label="Pad van deze map kopiëren"
-      title="Pad kopiëren"
+      aria-label="Copy path of this directory"
+      title="Copy path"
     >
       <wf-icon name="copy" [size]="16" />
     </button>
@@ -54,18 +54,18 @@
 <div class="log-toolbar" role="search">
   <div class="log-toolbar__field">
     <wf-icon name="search" [size]="16" />
-    <label class="visually-hidden" for="log-search">Zoek bestand of map</label>
+    <label class="visually-hidden" for="log-search">Search file or directory</label>
     <input
       id="log-search"
       type="search"
-      placeholder="Zoek bestand of map…"
+      placeholder="Search file or directory…"
       autocomplete="off"
       [value]="query()"
       (input)="search($any($event.target).value)"
       (keydown.enter)="truncated() && searchOnServer()"
     />
   </div>
-  <label class="visually-hidden" for="log-sort">Sorteren</label>
+  <label class="visually-hidden" for="log-sort">Sort</label>
   <select
     id="log-sort"
     class="log-toolbar__select"
@@ -80,12 +80,12 @@
   </select>
   @if (wildcard()) {
     <span class="filter-chip">
-      Patroon <code>{{ wildcard() }}</code>
+      Pattern <code>{{ wildcard() }}</code>
       <button
         type="button"
         class="btn btn--ghost btn--icon"
         (click)="clearWildcard()"
-        aria-label="Patroon wissen"
+        aria-label="Clear pattern"
       >
         <wf-icon name="close" [size]="14" />
       </button>
@@ -95,13 +95,13 @@
 
 @if (data(); as current) {
   <p class="log-caption" aria-live="polite">
-    {{ matches().length }} van {{ fileCount() }} items
+    {{ matches().length }} of @if (fileCount() === 1) {1 item} @else { {{ fileCount() }} items}
     @if (wildcard()) {
-      met patroon <code>{{ wildcard() }}</code>
+      with pattern <code>{{ wildcard() }}</code>
     }
-    · opgehaald {{ ageText() }}
+    · fetched {{ ageText() }}
     @if (stale()) {
-      <wf-status-chip tone="warn">Mogelijk verouderd</wf-status-chip>
+      <wf-status-chip tone="warn">Possibly outdated</wf-status-chip>
     }
   </p>
 }
@@ -112,7 +112,7 @@
     <span>
       {{ error() }}
       @if (data()) {
-        Je ziet de lijst van {{ fetchedAt() | date: 'HH:mm:ss' }}.
+        You are seeing the list from {{ fetchedAt() | date: 'HH:mm:ss' }}.
       }
     </span>
   </div>
@@ -121,12 +121,12 @@
   <div class="banner banner--warn" role="status">
     <span class="banner__icon" aria-hidden="true">▲</span>
     <span>
-      <strong class="banner__title">Lijst afgebroken</strong>
-      Deze map bevat {{ count }} items; Frank toont er {{ fileCount() }} (instelling
-      <code>log.viewer.maxitems</code>). Zoek op de server met een patroon om de rest te vinden.
+      <strong class="banner__title">List truncated</strong>
+      This directory contains @if (count === 1) {1 item} @else { {{ count }} items}; Frank shows {{ fileCount() }} of them (setting
+      <code>log.viewer.maxitems</code>). Search on the server with a pattern to find the rest.
       @if (query()) {
         <button type="button" class="btn btn--small" (click)="searchOnServer()">
-          Zoek “{{ query() }}” op de server
+          Search “{{ query() }}” on the server
         </button>
       }
     </span>
@@ -135,25 +135,25 @@
 
 @if (!data()) {
   @if (loading()) {
-    <div class="skeleton" style="height: 14rem" role="status" aria-label="Logmap laden"></div>
+    <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading log directory"></div>
   }
 } @else if (!matches().length) {
   <section class="empty-state">
     <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-    <h2>Geen bestanden gevonden</h2>
+    <h2>No files found</h2>
     <p>
       @if (query()) {
-        Niets in deze map komt overeen met “{{ query() }}”.
+        Nothing in this directory matches “{{ query() }}”.
       } @else {
-        Deze map is leeg of het patroon levert niets op.
+        This directory is empty or the pattern returns nothing.
       }
     </p>
     <div class="actions">
       @if (query()) {
-        <button type="button" class="btn" (click)="search('')">Zoekterm wissen</button>
+        <button type="button" class="btn" (click)="search('')">Clear search term</button>
       }
       @if (wildcard()) {
-        <button type="button" class="btn" (click)="clearWildcard()">Patroon wissen</button>
+        <button type="button" class="btn" (click)="clearWildcard()">Clear pattern</button>
       }
     </div>
   </section>
@@ -161,17 +161,17 @@
   <div class="table-scroll">
     <table class="table log-table">
       <caption class="visually-hidden">
-        Bestanden en mappen in
+        Files and directories in
         {{
           data()!.directory
         }}
       </caption>
       <thead>
         <tr>
-          <th scope="col">Naam</th>
-          <th scope="col" class="num">Grootte</th>
-          <th scope="col" class="col-optional">Gewijzigd</th>
-          <th scope="col"><span class="visually-hidden">Acties</span></th>
+          <th scope="col">Name</th>
+          <th scope="col" class="num">Size</th>
+          <th scope="col" class="col-optional">Modified</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -180,11 +180,11 @@
             <th scope="row">
               <a [routerLink]="entryLink(entry)" class="log-entry">
                 <wf-icon [name]="entry.type === 'directory' ? 'folder' : 'file'" [size]="16" />
-                <span>{{ entry.name === '..' ? '.. (bovenliggende map)' : entry.name }}</span>
+                <span>{{ entry.name === '..' ? '.. (parent directory)' : entry.name }}</span>
               </a>
             </th>
             <td class="num">{{ entry.type === 'file' ? entry.sizeDisplay : '' }}</td>
-            <td class="col-optional">{{ entry.lastModified | date: 'dd-MM-yyyy HH:mm:ss' }}</td>
+            <td class="col-optional">{{ entry.lastModified | date: 'd MMM yyyy, HH:mm:ss' }}</td>
             <td class="cell-actions">
               @if (entry.type === 'file') {
                 <a
@@ -200,7 +200,7 @@
                   type="button"
                   class="btn btn--ghost btn--small col-optional"
                   (click)="popout(entry)"
-                  [attr.aria-label]="'Open ' + entry.name + ' als tekst in een nieuw tabblad'"
+                  [attr.aria-label]="'Open ' + entry.name + ' as text in a new tab'"
                 >
                   <wf-icon name="external" [size]="16" />Pop-out
                 </button>

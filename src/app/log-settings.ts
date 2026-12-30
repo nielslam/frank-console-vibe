@@ -74,38 +74,38 @@ export class LogSettingsPage implements OnInit {
     if (pending.kind === 'settings') {
       const rows = settingsChanges(this.settings()!, pending.settings);
       return {
-        title: 'Loginstellingen wijzigen',
+        title: 'Change log settings',
         consequence:
-          'De wijziging geldt direct voor de hele instantie, tot een herstart of herconfiguratie. Frank legt de wijziging vast in het securitylog.',
+          'The change applies immediately to the whole instance, until a restart or reconfiguration. Frank records the change in the security log.',
         target: rows.map((row) => ({ label: row.label, value: `${row.from} → ${row.to}` })),
-        warning: rows.some((row) => row.label === 'Root-logniveau' && /TRACE|DEBUG/.test(row.to))
-          ? 'Een laag niveau als DEBUG of TRACE kan veel logregels en gevoelige gegevens opleveren.'
+        warning: rows.some((row) => row.label === 'Root log level' && /TRACE|DEBUG/.test(row.to))
+          ? 'A low level such as DEBUG or TRACE can produce many log lines and sensitive data.'
           : undefined,
-        confirmLabel: 'Wijzigen',
+        confirmLabel: 'Change',
       };
     }
     if (pending.kind === 'logger')
       return {
-        title: pending.definition ? 'Logdefinitie wijzigen' : 'Logniveau van logger wijzigen',
+        title: pending.definition ? 'Change log definition' : 'Change logger log level',
         consequence: pending.definition
-          ? 'Het niveau geldt direct voor deze logdefinitie.'
-          : 'Frank maakt een nieuwe logdefinitie voor dit pakket; die gaat voor het root-logniveau. Herconfigureren verwijdert de definitie weer.',
+          ? 'The level applies immediately to this log definition.'
+          : 'Frank creates a new log definition for this package; it takes precedence over the root log level. Reconfiguring removes the definition again.',
         target: [
           { label: 'Logger', value: pending.logger },
-          { label: 'Niveau', value: `${pending.from} → ${pending.level}` },
+          { label: 'Level', value: `${pending.from} → ${pending.level}` },
         ],
         warning: /TRACE|DEBUG/.test(pending.level)
-          ? 'DEBUG en TRACE kunnen veel logregels en gevoelige gegevens opleveren.'
+          ? 'DEBUG and TRACE can produce many log lines and sensitive data.'
           : undefined,
-        confirmLabel: 'Niveau wijzigen',
+        confirmLabel: 'Change level',
       };
     return {
-      title: 'Log4j2 herconfigureren',
+      title: 'Reconfigure Log4j2',
       consequence:
-        'Frank laadt de logconfiguratie opnieuw. Logdefinities die via de console zijn toegevoegd of gewijzigd verdwijnen.',
-      target: [{ label: 'Instantie', value: 'Alle loggers' }],
-      warning: 'Handmatig gewijzigde niveaus gaan verloren.',
-      confirmLabel: 'Herconfigureren',
+        'Frank reloads the log configuration. Log definitions added or changed via the console disappear.',
+      target: [{ label: 'Instance', value: 'All loggers' }],
+      warning: 'Manually changed levels are lost.',
+      confirmLabel: 'Reconfigure',
       danger: true,
     };
   });
@@ -130,7 +130,7 @@ export class LogSettingsPage implements OnInit {
           this.settingsError.set('');
         },
         error: (error: HttpErrorResponse) =>
-          this.settingsError.set(failureText(error, 'Loginstellingen ophalen')),
+          this.settingsError.set(failureText(error, 'Fetching log settings')),
       });
   }
 
@@ -145,7 +145,7 @@ export class LogSettingsPage implements OnInit {
           this.definitionsError.set('');
         },
         error: (error: HttpErrorResponse) =>
-          this.definitionsError.set(failureText(error, 'Logdefinities ophalen')),
+          this.definitionsError.set(failureText(error, 'Fetching log definitions')),
       });
   }
 
@@ -198,16 +198,16 @@ export class LogSettingsPage implements OnInit {
       pending.kind === 'settings'
         ? [
             this.logging.updateSettings(pending.settings),
-            'Loginstellingen bijgewerkt.',
-            'Loginstellingen wijzigen',
+            'Log settings updated.',
+            'Changing log settings',
           ]
         : pending.kind === 'logger'
           ? [
               this.logging.setLoggerLevel(pending.logger, pending.level),
-              `Logger ${pending.logger} staat nu op ${pending.level}.`,
-              'Logniveau wijzigen',
+              `Logger ${pending.logger} is now set to ${pending.level}.`,
+              'Changing the log level',
             ]
-          : [this.logging.reconfigure(), 'Logdefinities opnieuw geladen.', 'Herconfigureren'];
+          : [this.logging.reconfigure(), 'Log definitions reloaded.', 'Reconfiguring'];
     this.busy.set(true);
     this.notice.set(null);
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({

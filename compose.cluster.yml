@@ -1,0 +1,38 @@
+# Lokale clusteropzet: een losse Frank!Console die via de Hazelcast-managementbus
+# de data van meerdere Frank!Framework-instanties toont. De framework-instanties
+# draaien zonder eigen console-toegang naar buiten; alleen de console is bereikbaar.
+#
+#   docker compose -p frank-cluster -f compose.cluster.yml up -d
+#   open http://127.0.0.1:18090/  (admin / admin)
+name: frank-cluster
+services:
+  console:
+    image: frankframework/frank-console:10.3.0
+    ports:
+      - "127.0.0.1:${FRANK_CLUSTER_CONSOLE_PORT:-18090}:8080"
+    environment:
+      management.gateway.outbound.class: org.frankframework.management.gateway.HazelcastOutboundGateway
+      application.security.console.authentication.type: IN_MEMORY
+      application.security.console.authentication.username: admin
+      application.security.console.authentication.password: admin
+    depends_on:
+      - frank
+    networks: [bus]
+
+  frank:
+    image: frankframework/frankframework:10.3.0@sha256:b08344567323547ea31d539a1d1fcaa3d4c52c8df355d9619b52cc9273eefc6f
+    deploy:
+      replicas: 2
+    volumes:
+      - ./test/cluster:/opt/frank/resources:ro
+      - ./test/configurations:/opt/frank/configurations:ro
+    environment:
+      instance.name: FrankCluster
+      dtap.stage: LOC
+      configurations.directory.autoLoad: "true"
+      jdbc.migrator.active: "true"
+      management.gateway.inbound.class: org.frankframework.management.gateway.HazelcastInboundGateway
+    networks: [bus]
+
+networks:
+  bus: {}

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -7,6 +7,7 @@ import { STORE_TYPES, SummaryRow, SummarySlot, summaryLink } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
+import { BarChart, BarDatum } from './wearefrank/chart';
 import { Icon } from './wearefrank/icon';
 
 /**
@@ -16,17 +17,17 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-ibisstore-summary',
-  imports: [Icon, RouterLink],
+  imports: [BarChart, Icon, RouterLink],
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Database</p>
-        <h1>Ibisstore-overzicht</h1>
-        <p>Aantallen berichten in de IBISSTORE per type, slot en datum. Alleen lezen.</p>
+        <p class="eyebrow">Advanced · Database</p>
+        <h1>Ibisstore Summary</h1>
+        <p>Message counts in the IBISSTORE per type, slot and date. Read-only.</p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
       <div class="banner banner--danger" role="alert">
@@ -46,12 +47,12 @@ import { Icon } from './wearefrank/icon';
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn--primary" [disabled]="loading() || !datasource()">
-          <wf-icon name="stats" [size]="16" />{{ loading() ? 'Bezig…' : 'Samenvatting tonen' }}
+          <wf-icon name="stats" [size]="16" />{{ loading() ? 'Running…' : 'Show summary' }}
         </button>
       </div>
     </form>
     <p class="visually-hidden" aria-live="polite">
-      {{ loading() ? 'Samenvatting wordt opgehaald' : rows() ? 'Samenvatting geladen' : '' }}
+      {{ loading() ? 'Fetching summary' : rows() ? 'Summary loaded' : '' }}
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">
@@ -61,21 +62,35 @@ import { Icon } from './wearefrank/icon';
     @if (rows(); as list) {
       <section class="card result-card" aria-labelledby="summary-title">
         <div class="result-card__head">
-          <h2 id="summary-title" tabindex="-1">Samenvatting · {{ shownFor() }}</h2>
+          <h2 id="summary-title" tabindex="-1">Summary · {{ shownFor() }}</h2>
+        </div>
+        <div class="summary-chart">
+          <wf-bar-chart
+            caption="Messages per slot"
+            [note]="
+              slotBars().length > 12
+                ? 'The 12 largest slots; the table below shows everything.'
+                : 'Per type and slot'
+            "
+            labelHeader="Slot"
+            valueHeader="Messages"
+            [data]="slotBars().slice(0, 12)"
+            empty="No messages in the IBISSTORE."
+          />
         </div>
         <div class="table-scroll">
           <table class="table">
             <caption class="visually-hidden">
-              Berichten per type en slot
+              Messages per type and slot
             </caption>
             <thead>
               <tr>
                 <th scope="col">Type</th>
                 <th scope="col">Slot</th>
                 <th scope="col">Adapter</th>
-                <th scope="col" class="num">Berichten</th>
-                <th scope="col">Per datum</th>
-                <th scope="col"><span class="visually-hidden">Openen</span></th>
+                <th scope="col" class="num">Messages</th>
+                <th scope="col">Per date</th>
+                <th scope="col"><span class="visually-hidden">Open</span></th>
               </tr>
             </thead>
             <tbody>
@@ -98,7 +113,7 @@ import { Icon } from './wearefrank/icon';
                           >
                         }
                       } @else {
-                        <span class="hint">Niet gekoppeld</span>
+                        <span class="hint">Not linked</span>
                       }
                     </td>
                     <td class="num">{{ slot.msgcount }}</td>
@@ -112,7 +127,7 @@ import { Icon } from './wearefrank/icon';
                     <td>
                       @if (link(row.type, slot); as target) {
                         <a [routerLink]="target"
-                          >Berichten<span class="visually-hidden"> van {{ slot.id }}</span></a
+                          >Messages<span class="visually-hidden"> of {{ slot.id }}</span></a
                         >
                       }
                     </td>
@@ -120,7 +135,7 @@ import { Icon } from './wearefrank/icon';
                 }
               } @empty {
                 <tr>
-                  <td colspan="6">De IBISSTORE is leeg.</td>
+                  <td colspan="6">The IBISSTORE is empty.</td>
                 </tr>
               }
             </tbody>
@@ -139,6 +154,18 @@ export class IbisstoreSummary implements OnInit {
   private readonly destroy = inject(DestroyRef);
 
   readonly types = STORE_TYPES;
+  /** Grootste slots eerst; label met type en adapter, zodat de staaf zonder tabel leesbaar is. */
+  readonly slotBars = computed<BarDatum[]>(() =>
+    (this.rows() ?? [])
+      .flatMap((row) =>
+        (row.slots ?? []).map((slot) => ({
+          label: `${row.type} · ${slot.adapter ?? slot.id}`,
+          value: slot.msgcount,
+          detail: `${this.types[row.type] ?? row.name} · slot ${slot.id}`,
+        })),
+      )
+      .sort((a, b) => b.value - a.value),
+  );
   readonly datasources = signal<string[]>([]);
   readonly datasource = signal(this.route.snapshot.queryParamMap.get('datasource') ?? '');
   readonly shownFor = signal('');
@@ -163,7 +190,7 @@ export class IbisstoreSummary implements OnInit {
           }
         },
         error: (error: HttpErrorResponse) =>
-          this.loadError.set(failureText(error, 'Datasources ophalen')),
+          this.loadError.set(failureText(error, 'Fetching datasources')),
       });
   }
 
@@ -192,7 +219,7 @@ export class IbisstoreSummary implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
           this.rows.set(null);
-          this.error.set(failureText(error, 'Samenvatting ophalen'));
+          this.error.set(failureText(error, 'Fetching the summary'));
         },
       });
   }

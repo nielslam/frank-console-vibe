@@ -30,7 +30,7 @@ export interface MessageAction {
             <dt>{{ row.label }}</dt>
             <dd class="mono">{{ row.value }}</dd>
           }
-          <dt>{{ current.messages.length === 1 ? 'Bericht' : 'Berichten' }}</dt>
+          <dt>{{ current.messages.length === 1 ? 'Message' : 'Messages' }}</dt>
           <dd>
             <ul class="action-ids">
               @for (id of current.messages.slice(0, 8); track id) {
@@ -38,12 +38,12 @@ export interface MessageAction {
               }
             </ul>
             @if (current.messages.length > 8) {
-              <span class="muted">en nog {{ current.messages.length - 8 }} berichten</span>
+              <span class="muted">and {{ current.messages.length - 8 }} more messages</span>
             }
           </dd>
         </dl>
         <div class="modal__footer">
-          <button type="button" class="btn" (click)="cancelled.emit()">Annuleren</button>
+          <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
           <button
             type="button"
             class="btn btn--primary"

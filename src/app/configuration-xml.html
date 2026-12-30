@@ -1,49 +1,49 @@
 <header class="page-header">
   <div>
-    <p class="eyebrow">Configuraties</p>
-    <h1>Configuratie-XML</h1>
+    <p class="eyebrow">Configurations</p>
+    <h1>Show Configuration</h1>
     <p>
-      Alleen-lezen. De keuze voor configuratie, adapter en weergave staat in de URL en is te delen.
+      Read-only. The chosen configuration, adapter and view are kept in the URL and can be shared.
     </p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="copy()" [disabled]="xml() === null">
-      <wf-icon name="file" [size]="16" />XML kopiëren
+      <wf-icon name="file" [size]="16" />Copy XML
     </button>
   </div>
 </header>
 
 <p class="back">
   <a routerLink="/configurations/manage"
-    ><wf-icon name="back" [size]="16" />Terug naar configuraties</a
+    ><wf-icon name="back" [size]="16" />Back to Manage Configurations</a
   >
 </p>
 
 <div class="xml-controls">
   <div class="field">
-    <label for="xml-configuration">Configuratie</label>
+    <label for="xml-configuration">Configuration</label>
     <select id="xml-configuration" [value]="name()" (change)="choose($any($event.target).value)">
-      <option value="" [selected]="!name()">Alle configuraties</option>
+      <option value="" [selected]="!name()">All configurations</option>
       @for (row of names(); track row.name) {
         <option [value]="row.name" [selected]="row.name === name()">{{ row.name }}</option>
       }
     </select>
   </div>
   <div class="field">
-    <span class="field__label" id="xml-mode">Weergave</span>
+    <span class="field__label" id="xml-mode">View</span>
     <div class="segmented" role="group" aria-labelledby="xml-mode">
       <button type="button" [attr.aria-pressed]="loaded()" (click)="setLoaded(true)">
-        Geladen
+        Loaded
       </button>
       <button type="button" [attr.aria-pressed]="!loaded()" (click)="setLoaded(false)">
-        Oorspronkelijk
+        Original
       </button>
     </div>
   </div>
   @if (adapter()) {
     <p class="muted">
       Adapter <strong>{{ adapter() }}</strong>
-      {{ highlight() ? 'gemarkeerd op regel ' + highlight()![0] : 'niet gevonden in deze XML' }}
+      {{ highlight() ? 'highlighted on line ' + highlight()![0] : 'not found in this XML' }}
     </p>
   }
 </div>
@@ -58,13 +58,13 @@
     <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
   </div>
 } @else if (xml() === null) {
-  <div class="skeleton" style="height: 16rem" aria-label="XML laden" role="status"></div>
+  <div class="skeleton" style="height: 16rem" aria-label="Loading XML" role="status"></div>
 } @else {
   <pre
     class="xml"
     tabindex="0"
     [attr.aria-label]="
-      'XML van ' + (name() || 'alle configuraties') + (loaded() ? ', geladen' : ', oorspronkelijk')
+      'XML of ' + (name() || 'all configurations') + (loaded() ? ', loaded' : ', original')
     "
   ><code>@for (line of lines(); track $index) {<span class="xml__line" [class.xml__line--hit]="isHit($index + 1)" [id]="'xml-line-' + ($index + 1)"><span class="xml__num" aria-hidden="true">{{ $index + 1 }}</span><span>{{ line }}</span></span>}</code></pre>
 }

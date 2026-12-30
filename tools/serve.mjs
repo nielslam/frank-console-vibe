@@ -65,7 +65,7 @@ function proxy(req, response, path = req.url) {
 async function staticFile(req, response, filename) {
   try {
     const file = await stat(filename);
-    if (!file.isFile()) return reply(response, 404, 'Bestand niet gevonden.');
+    if (!file.isFile()) return reply(response, 404, 'File not found.');
     response.writeHead(200, {
       'content-type': mimetypes[extname(filename)] ?? 'application/octet-stream',
       'content-length': file.size,
@@ -73,7 +73,7 @@ async function staticFile(req, response, filename) {
     if (req.method === 'HEAD') return response.end();
     createReadStream(filename).pipe(response);
   } catch {
-    reply(response, 404, 'Bestand niet gevonden. Draai indien nodig npm run build.');
+    reply(response, 404, 'File not found. Run npm run build if needed.');
   }
 }
 
@@ -94,9 +94,9 @@ const server = createServer((req, response) => {
   if (path.startsWith(upstreamBase))
     return proxy(req, response, base + req.url.slice(upstreamBase.length));
   if (consoleMode === 'upstream' && path.startsWith(base)) return proxy(req, response);
-  if (!path.startsWith(base)) return reply(response, 404, 'Pagina niet gevonden.');
+  if (!path.startsWith(base)) return reply(response, 404, 'Page not found.');
   if (req.method !== 'GET' && req.method !== 'HEAD')
-    return reply(response, 405, 'Methode niet ondersteund.');
+    return reply(response, 405, 'Method not supported.');
 
   if (path === base || path === base + 'index.html') {
     // Use Frank's own browser challenge to protect the shell in the local live setup.
@@ -104,7 +104,7 @@ const server = createServer((req, response) => {
       incoming.resume();
       if (incoming.statusCode === 401 && incoming.headers['www-authenticate']) {
         response.writeHead(401, { 'www-authenticate': incoming.headers['www-authenticate'] });
-        return response.end('Frank!Console vereist aanmelding.');
+        return response.end('Frank!Console requires login.');
       }
       // A reachable app can still explain an upstream outage or a denied role.
       void staticFile(req, response, resolve(root, 'index.html'));
@@ -116,7 +116,7 @@ const server = createServer((req, response) => {
   }
 
   const filename = resolve(root, path.slice(base.length));
-  if (!filename.startsWith(root + sep)) return reply(response, 404, 'Bestand niet gevonden.');
+  if (!filename.startsWith(root + sep)) return reply(response, 404, 'File not found.');
   void staticFile(req, response, filename);
 });
 

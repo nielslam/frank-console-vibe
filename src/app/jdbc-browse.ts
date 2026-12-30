@@ -20,13 +20,13 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
   template: `
     <header class="page-header">
       <div>
-        <p class="eyebrow">Geavanceerd · Database</p>
-        <h1>Tabellen bekijken</h1>
-        <p>Blader door de rijen van een tabel. Alleen lezen.</p>
+        <p class="eyebrow">Advanced · Database</p>
+        <h1>Browse Tables</h1>
+        <p>Browse the rows of a table. Read-only.</p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />Naar Geavanceerd</a>
+      <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
       <div class="banner banner--danger" role="alert">
@@ -43,7 +43,7 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
             [attr.aria-describedby]="shown().datasource ? 'browse-datasource-error' : null"
             (change)="patch({ datasource: $any($event.target).value })"
           >
-            <option value="" [selected]="!input().datasource">Kies een datasource</option>
+            <option value="" [selected]="!input().datasource">Choose a datasource</option>
             @for (name of datasources(); track name) {
               <option [value]="name" [selected]="name === input().datasource">{{ name }}</option>
             }
@@ -53,7 +53,7 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
           }
         </div>
         <div class="field">
-          <label for="browse-table">Tabel</label>
+          <label for="browse-table">Table</label>
           <input
             id="browse-table"
             type="text"
@@ -81,7 +81,7 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
           />
         </div>
         <div class="field">
-          <label for="browse-order">Sortering (ORDER BY)</label>
+          <label for="browse-order">Sort order (ORDER BY)</label>
           <input
             id="browse-order"
             type="text"
@@ -115,19 +115,19 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
             [checked]="input().numberOfRowsOnly"
             (change)="patch({ numberOfRowsOnly: $any($event.target).checked })"
           />
-          <span>Alleen het aantal rijen</span>
+          <span>Only the number of rows</span>
         </label>
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn--primary" [disabled]="loading()">
-          <wf-icon name="search" [size]="16" />{{ loading() ? 'Bezig…' : 'Bekijken' }}
+          <wf-icon name="search" [size]="16" />{{ loading() ? 'Running…' : 'Browse' }}
         </button>
       </div>
     </form>
 
     <p class="visually-hidden" aria-live="polite">
       {{
-        loading() ? 'Tabel wordt gelezen' : result() ? result()!.rows.length + ' rijen geladen' : ''
+        loading() ? 'Reading table' : result() ? result()!.rows.length + ' rows loaded' : ''
       }}
     </p>
     @if (error()) {
@@ -138,15 +138,15 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
     @if (result(); as rows) {
       <section class="card result-card" aria-labelledby="browse-result-title">
         <div class="result-card__head">
-          <h2 id="browse-result-title" tabindex="-1">{{ rows.rows.length }} rijen</h2>
+          <h2 id="browse-result-title" tabindex="-1">@if (rows.rows.length === 1) {1 row} @else { {{ rows.rows.length }} rows}</h2>
         </div>
         @if (query()) {
           <p class="hint mono">{{ query() }}</p>
         }
-        <div class="table-scroll" tabindex="0" aria-label="Rijen van de tabel">
+        <div class="table-scroll" tabindex="0" aria-label="Table rows">
           <table class="table result-table">
             <caption class="visually-hidden">
-              Rijen van
+              Rows of
               {{
                 input().table
               }}
@@ -167,7 +167,7 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
                 </tr>
               } @empty {
                 <tr>
-                  <td [attr.colspan]="rows.columns.length || 1">Geen rijen in dit bereik.</td>
+                  <td [attr.colspan]="rows.columns.length || 1">No rows in this range.</td>
                 </tr>
               }
             </tbody>
@@ -185,8 +185,8 @@ export class JdbcBrowse implements OnInit {
   private readonly destroy = inject(DestroyRef);
 
   readonly rangeFields: Array<{ key: 'minRow' | 'maxRow'; label: string }> = [
-    { key: 'minRow', label: 'Eerste rij' },
-    { key: 'maxRow', label: 'Laatste rij' },
+    { key: 'minRow', label: 'First row' },
+    { key: 'maxRow', label: 'Last row' },
   ];
   readonly datasources = signal<string[]>([]);
   readonly input = signal<BrowseInput>(fromParams(this.route.snapshot.queryParamMap));
@@ -213,7 +213,7 @@ export class JdbcBrowse implements OnInit {
           if (this.route.snapshot.queryParamMap.get('table')) this.submit();
         },
         error: (error: HttpErrorResponse) =>
-          this.loadError.set(failureText(error, 'Datasources ophalen')),
+          this.loadError.set(failureText(error, 'Fetching datasources')),
       });
   }
 
@@ -261,7 +261,7 @@ export class JdbcBrowse implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
           this.result.set(null);
-          this.error.set(failureText(error, 'Tabel lezen'));
+          this.error.set(failureText(error, 'Reading the table'));
         },
       });
   }

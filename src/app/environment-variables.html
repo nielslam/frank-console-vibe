@@ -1,20 +1,20 @@
 <header class="page-header">
   <div>
-    <h1>Omgevingsvariabelen</h1>
+    <h1>Environment Variables</h1>
     <p>
-      Alleen-lezen. Frank maskeert de properties uit <code>properties.hide</code> op de server; de
-      console toont de waarden zoals Frank ze stuurt en neemt ze nooit op in zoeken.
+      Read-only. Frank masks the properties from <code>properties.hide</code> on the server; the
+      console shows the values as Frank sends them and never includes them in search.
     </p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
   </div>
 </header>
 
 <p class="back">
-  <a routerLink="/logging"><wf-icon name="back" [size]="16" />Naar logbestanden</a>
+  <a routerLink="/logging"><wf-icon name="back" [size]="16" />To log files</a>
 </p>
 
 @if (error()) {
@@ -24,7 +24,7 @@
 }
 
 @if (data()) {
-  <div class="tabs" role="group" aria-label="Application constants van configuratie">
+  <div class="tabs" role="group" aria-label="Application constants of configuration">
     @for (name of configurations(); track name) {
       <button
         type="button"
@@ -34,7 +34,7 @@
         "
         (click)="choose(name)"
       >
-        {{ name === 'Global' ? 'Globaal' : name }}
+        {{ name === 'Global' ? 'Global' : name }}
       </button>
     }
   </div>
@@ -42,17 +42,17 @@
   <div class="log-toolbar" role="search">
     <div class="log-toolbar__field">
       <wf-icon name="search" [size]="16" />
-      <label class="visually-hidden" for="env-search">Zoek op naam of waarde</label>
+      <label class="visually-hidden" for="env-search">Search by name or value</label>
       <input
         id="env-search"
         type="search"
-        placeholder="Zoek op naam of waarde…"
+        placeholder="Search by name or value…"
         autocomplete="off"
         [value]="query()"
         (input)="search($any($event.target).value)"
       />
     </div>
-    <span class="muted" aria-live="polite">{{ matches() }} properties</span>
+    <span class="muted" aria-live="polite">@if (matches() === 1) {1 property} @else { {{ matches() }} properties}</span>
   </div>
 
   @for (section of sections(); track section.id) {
@@ -60,7 +60,7 @@
       <h2 class="section-title" [id]="'env-' + section.id">
         {{ section.title }}
         <span class="muted"
-          >· {{ section.context }} · {{ section.rows.length }} van {{ section.total }}</span
+          >· {{ section.context }} · {{ section.rows.length }} of {{ section.total }}</span
         >
       </h2>
       @if (section.rows.length) {
@@ -76,8 +76,8 @@
             </caption>
             <thead>
               <tr>
-                <th scope="col">Naam</th>
-                <th scope="col">Waarde</th>
+                <th scope="col">Name</th>
+                <th scope="col">Value</th>
               </tr>
             </thead>
             <tbody>
@@ -91,7 +91,7 @@
           </table>
         </div>
       } @else {
-        <p class="muted">Geen properties{{ query() ? ' gevonden voor “' + query() + '”' : '' }}.</p>
+        <p class="muted">No properties{{ query() ? ' found for “' + query() + '”' : '' }}.</p>
       }
     </section>
   }
@@ -100,6 +100,6 @@
     class="skeleton"
     style="height: 16rem"
     role="status"
-    aria-label="Omgevingsvariabelen laden"
+    aria-label="Loading environment variables"
   ></div>
 }

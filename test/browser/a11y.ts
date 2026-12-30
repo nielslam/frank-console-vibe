@@ -52,19 +52,19 @@ export async function a11yViolations(page: Page): Promise<string[]> {
       return el.getAttribute('title') ?? '';
     };
 
-    if (!document.documentElement.lang) problems.push('html zonder lang');
+    if (!document.documentElement.lang) problems.push('html without lang');
     if (document.querySelectorAll('main').length !== 1)
-      problems.push('niet precies één main-landmark');
+      problems.push('not exactly one main landmark');
     if (!Array.from(document.querySelectorAll('h1')).some(visible))
-      problems.push('geen zichtbare h1');
+      problems.push('no visible h1');
 
     const ids = new Map<string, number>();
     document.querySelectorAll('[id]').forEach((el) => ids.set(el.id, (ids.get(el.id) ?? 0) + 1));
-    for (const [id, count] of ids) if (count > 1 && id) problems.push(`dubbele id "${id}"`);
+    for (const [id, count] of ids) if (count > 1 && id) problems.push(`duplicate id "${id}"`);
 
     document
       .querySelectorAll('img:not([alt])')
-      .forEach((el) => visible(el) && problems.push('img zonder alt ' + describe(el)));
+      .forEach((el) => visible(el) && problems.push('img without alt ' + describe(el)));
 
     const interactive =
       'a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=option],[role=checkbox],[role=switch],[role=link]';
@@ -75,7 +75,7 @@ export async function a11yViolations(page: Page): Promise<string[]> {
       )
         return;
       if (el.closest('[aria-hidden="true"]')) return;
-      if (!nameOf(el).trim()) problems.push('geen toegankelijke naam ' + describe(el));
+      if (!nameOf(el).trim()) problems.push('no accessible name ' + describe(el));
     });
 
     // 2.5.8 Target Size (Minimum): knoppen minstens 24×24 CSS-pixels. Uitzondering "equivalent":
@@ -89,7 +89,7 @@ export async function a11yViolations(page: Page): Promise<string[]> {
         const box = el.getBoundingClientRect();
         if (box.width < 24 || box.height < 24)
           problems.push(
-            `doel kleiner dan 24px (${Math.round(box.width)}×${Math.round(box.height)}) ${describe(el)}`,
+            `target smaller than 24px (${Math.round(box.width)}×${Math.round(box.height)}) ${describe(el)}`,
           );
       });
 

@@ -1,18 +1,18 @@
 <header class="page-header">
   <div>
     <p class="eyebrow">Scheduler</p>
-    <h1>{{ edit() ? 'Job wijzigen' : 'Job toevoegen' }}</h1>
+    <h1>{{ edit() ? 'Edit Job' : 'Add Job' }}</h1>
     <p>
       {{
         edit()
-          ? 'Wijzig schema, doel of bericht van deze databasejob.'
-          : 'Plan een databasejob die een bericht naar een JavaListener stuurt.'
+          ? 'Change the schedule, target or message of this database job.'
+          : 'Schedule a database job that sends a message to a JavaListener.'
       }}
     </p>
   </div>
 </header>
 <p class="back">
-  <a routerLink="/scheduler"><wf-icon name="back" [size]="16" />Terug naar scheduler</a>
+  <a routerLink="/scheduler"><wf-icon name="back" [size]="16" />Back to Scheduler</a>
 </p>
 
 @if (error()) {
@@ -23,27 +23,27 @@
 @if (!allowed()) {
   <div class="banner banner--warn" role="status">
     <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>Jouw rol mag deze job niet opslaan; Frank weigert de wijziging.</span>
+    <span>Your role may not save this job; Frank refuses the change.</span>
   </div>
 }
 @if (!edit() && context().databaseSchedules === false) {
   <div class="banner banner--info" role="status">
     <span class="banner__icon" aria-hidden="true">i</span>
     <span
-      >loadDatabaseSchedules.active staat uit: Frank plant de job wel in, maar bewaart hem niet in
-      de database en hij verdwijnt bij een herstart.</span
+      >loadDatabaseSchedules.active is off: Frank does schedule the job, but does not store it in
+        the database and it disappears on a restart.</span
     >
   </div>
 }
 
 @if (loading()) {
-  <div class="skeleton" style="height: 20rem" role="status" aria-label="Job laden"></div>
+  <div class="skeleton" style="height: 20rem" role="status" aria-label="Loading job"></div>
 } @else if (notEditable()) {
   <section class="empty-state">
     <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
-    <h2>Niet te wijzigen</h2>
+    <h2>Cannot be edited</h2>
     <p>{{ notEditable() }}</p>
-    <div class="actions"><a class="btn" routerLink="/scheduler">Terug naar scheduler</a></div>
+    <div class="actions"><a class="btn" routerLink="/scheduler">Back to Scheduler</a></div>
   </section>
 } @else {
   @if (key(); as current) {
@@ -52,10 +52,10 @@
         >Job <strong>{{ current.name }}</strong></span
       >
       <span
-        >Groep <strong>{{ current.group }}</strong></span
+        >Group <strong>{{ current.group }}</strong></span
       >
       <span
-        >Tijdzone server <strong>{{ zone() }}</strong></span
+        >Server time zone <strong>{{ zone() }}</strong></span
       >
     </p>
   }
@@ -64,7 +64,7 @@
       <legend>Job</legend>
       <div class="settings-grid">
         <div class="field">
-          <label for="job-name">Naam</label>
+          <label for="job-name">Name</label>
           <input
             id="job-name"
             type="text"
@@ -78,14 +78,14 @@
             (input)="update('name', $any($event.target).value)"
           />
           @if (edit()) {
-            <p class="hint" id="job-name-hint">Frank wijzigt altijd de job onder deze naam.</p>
+            <p class="hint" id="job-name-hint">Frank always changes the job under this name.</p>
           }
           @if (shown().name; as message) {
             <p class="field-error" id="job-name-error">{{ message }}</p>
           }
         </div>
         <div class="field">
-          <label for="job-group">Jobgroep</label>
+          <label for="job-group">Job group</label>
           <input
             id="job-group"
             type="text"
@@ -101,7 +101,7 @@
           }
         </div>
         <div class="field field--wide">
-          <label for="job-description">Omschrijving</label>
+          <label for="job-description">Description</label>
           <input
             id="job-description"
             type="text"
@@ -113,24 +113,24 @@
             (input)="update('description', $any($event.target).value)"
           />
           <p class="hint" id="job-description-hint">
-            {{ shown().description || 'Optioneel, maximaal 255 tekens.' }}
+            {{ shown().description || 'Optional, at most 255 characters.' }}
           </p>
         </div>
       </div>
     </fieldset>
 
     <fieldset class="form-section">
-      <legend>Doel</legend>
+      <legend>Target</legend>
       <div class="settings-grid">
         <div class="field">
-          <label for="job-configuration">Configuratie</label>
+          <label for="job-configuration">Configuration</label>
           <select
             id="job-configuration"
             [attr.aria-invalid]="!!shown().configuration"
             [attr.aria-describedby]="shown().configuration ? 'job-configuration-error' : null"
             (change)="update('configuration', $any($event.target).value)"
           >
-            <option value="" [selected]="!form().configuration">Kies een configuratie</option>
+            <option value="" [selected]="!form().configuration">Choose a configuration</option>
             @for (option of configurations(); track option) {
               <option [value]="option" [selected]="option === form().configuration">
                 {{ option }}
@@ -151,7 +151,7 @@
             (change)="update('adapter', $any($event.target).value)"
           >
             <option value="" [selected]="!form().adapter">
-              {{ form().configuration ? 'Kies een adapter' : 'Kies eerst een configuratie' }}
+              {{ form().configuration ? 'Choose an adapter' : 'Choose a configuration first' }}
             </option>
             @for (option of adapterChoices(); track option.name) {
               <option [value]="option.name" [selected]="option.name === form().adapter">
@@ -163,7 +163,7 @@
             }
           </select>
           <p [class]="shown().adapter ? 'field-error' : 'hint'" id="job-adapter-hint">
-            {{ shown().adapter || 'Alleen adapters met een JavaListener.' }}
+            {{ shown().adapter || 'Only adapters with a JavaListener.' }}
           </p>
         </div>
         <div class="field">
@@ -176,7 +176,7 @@
             (change)="update('listener', $any($event.target).value)"
           >
             <option value="" [selected]="!form().listener">
-              {{ form().adapter ? 'Kies een listener' : 'Kies eerst een adapter' }}
+              {{ form().adapter ? 'Choose a listener' : 'Choose an adapter first' }}
             </option>
             @for (option of listenerChoices(); track option) {
               <option [value]="option" [selected]="option === form().listener">{{ option }}</option>
@@ -190,10 +190,10 @@
     </fieldset>
 
     <fieldset class="form-section">
-      <legend>Schema</legend>
+      <legend>Schedule</legend>
       <div class="settings-grid">
         <div class="field">
-          <label for="job-cron">Cronexpressie</label>
+          <label for="job-cron">Cron expression</label>
           <input
             id="job-cron"
             type="text"
@@ -207,7 +207,7 @@
           />
           <p [class]="shown().cron ? 'field-error' : 'hint'" id="job-cron-hint">
             {{
-              shown().cron || 'Quartz-syntaxis. Frank voert cron uit in servertijd ' + zone() + '.'
+              shown().cron || 'Quartz syntax. Frank runs cron in server time ' + zone() + '.'
             }}
           </p>
         </div>
@@ -225,17 +225,17 @@
             (input)="update('interval', $any($event.target).value)"
           />
           <p [class]="shown().interval ? 'field-error' : 'hint'" id="job-interval-hint">
-            {{ shown().interval || intervalText() || 'Alternatief voor cron, in milliseconden.' }}
+            {{ shown().interval || intervalText() || 'Alternative to cron, in milliseconds.' }}
           </p>
         </div>
       </div>
     </fieldset>
 
     <fieldset class="form-section">
-      <legend>Bericht en locker</legend>
+      <legend>Message and locker</legend>
       <div class="settings-grid">
         <div class="field field--wide">
-          <label for="job-message">Bericht</label>
+          <label for="job-message">Message</label>
           <textarea
             id="job-message"
             spellcheck="false"
@@ -244,7 +244,7 @@
             (input)="update('message', $any($event.target).value)"
           ></textarea>
           <p class="hint" id="job-message-hint">
-            Frank stuurt deze tekst bij elke uitvoering naar de listener.
+            Frank sends this text to the listener on every run.
           </p>
         </div>
         <div class="field">
@@ -253,9 +253,9 @@
               type="checkbox"
               [checked]="form().locker"
               (change)="update('locker', $any($event.target).checked)"
-            />Locker gebruiken
+            />Use locker
           </label>
-          <p class="hint">Voorkomt dat de job op meerdere instanties tegelijk draait.</p>
+          <p class="hint">Prevents the job from running on multiple instances at the same time.</p>
         </div>
         @if (form().locker) {
           <div class="field">
@@ -264,7 +264,7 @@
               id="job-lockkey"
               type="text"
               autocomplete="off"
-              [placeholder]="'lock4[' + (form().name || 'naam') + ']'"
+              [placeholder]="'lock4[' + (form().name || 'name') + ']'"
               [value]="form().lockkey"
               (input)="update('lockkey', $any($event.target).value)"
             />
@@ -274,9 +274,9 @@
     </fieldset>
 
     <div class="form-actions">
-      <a class="btn" routerLink="/scheduler">Annuleren</a>
+      <a class="btn" routerLink="/scheduler">Cancel</a>
       <button type="submit" class="btn btn--primary" [disabled]="busy()">
-        {{ edit() ? 'Wijzigen' : 'Toevoegen' }}
+        {{ edit() ? 'Save' : 'Add' }}
       </button>
     </div>
   </form>

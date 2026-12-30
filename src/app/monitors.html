@@ -1,16 +1,16 @@
 <header class="page-header">
   <div>
     <h1>Monitors</h1>
-    <p>Alarmen en triggers per configuratie. Tijden staan in servertijd ({{ zoneText() }}).</p>
+    <p>Alarms and triggers per configuration. Times are in server time ({{ zoneText() }}).</p>
   </div>
   <div class="header-actions">
     <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Vernieuwen
+      <wf-icon name="refresh" [size]="16" />Refresh
     </button>
     @if (configuration()) {
       <a class="btn" target="_blank" rel="noopener" [href]="xmlUrl()">
-        <wf-icon name="external" [size]="16" />XML exporteren<span class="visually-hidden">
-          (opent in nieuw tabblad)</span
+        <wf-icon name="external" [size]="16" />Export XML<span class="visually-hidden">
+          (opens in new tab)</span
         >
       </a>
     }
@@ -20,20 +20,20 @@
         routerLink="/monitors/new"
         [queryParams]="{ configuration: configuration() }"
       >
-        <wf-icon name="plus" [size]="16" />Monitor toevoegen
+        <wf-icon name="plus" [size]="16" />Add Monitor
       </a>
     }
   </div>
 </header>
 
-<nav class="related" aria-label="Verwant">
-  <span class="muted">Ook:</span>
+<nav class="related" aria-label="Related">
+  <span class="muted">Also:</span>
   @if (can('getSchedules')) {
     <a routerLink="/scheduler">Scheduler</a>
   }
   @if (can('getAdapters') && configuration()) {
     <a routerLink="/status" [queryParams]="{ configuration: configuration() }"
-      >Status van {{ configuration() }}</a
+      >Adapter Status of {{ configuration() }}</a
     >
   }
 </nav>
@@ -52,7 +52,7 @@
 </div>
 
 <div class="log-toolbar" role="search">
-  <label class="visually-hidden" for="monitor-configuration">Configuratie</label>
+  <label class="visually-hidden" for="monitor-configuration">Configuration</label>
   <select
     id="monitor-configuration"
     class="log-toolbar__select"
@@ -68,11 +68,11 @@
   </select>
   <div class="log-toolbar__field">
     <wf-icon name="search" [size]="16" />
-    <label class="visually-hidden" for="monitor-search">Zoek monitor of event</label>
+    <label class="visually-hidden" for="monitor-search">Search monitor or event</label>
     <input
       id="monitor-search"
       type="search"
-      placeholder="Zoek monitor of event…"
+      placeholder="Search monitor or event…"
       autocomplete="off"
       [value]="query()"
       (input)="set('q', $any($event.target).value)"
@@ -82,7 +82,7 @@
 
 @if (data(); as current) {
   <p class="log-caption" aria-live="polite">
-    {{ visible().length }} van {{ current.monitors.length }} monitors in
+    {{ visible().length }} of @if (current.monitors.length === 1) {1 monitor} @else { {{ current.monitors.length }} monitors} in
     <strong>{{ configuration() }}</strong>
     @if (raised()) {
       <wf-status-chip tone="error">{{ raised() }} in alarm</wf-status-chip>
@@ -92,12 +92,12 @@
   @if (!visible().length) {
     <section class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="monitors" /></span>
-      <h2>{{ current.monitors.length ? 'Geen monitor gevonden' : 'Geen monitors' }}</h2>
+      <h2>{{ current.monitors.length ? 'No monitor found' : 'No monitors' }}</h2>
       <p>
         {{
           current.monitors.length
-            ? 'Niets komt overeen met de zoekterm.'
-            : 'Deze configuratie heeft geen monitors.'
+            ? 'Nothing matches the search term.'
+            : 'This configuration has no monitors.'
         }}
       </p>
     </section>
@@ -112,13 +112,13 @@
                   {{ monitor.name }}
                   @if (monitor.raised) {
                     <wf-status-chip tone="error"
-                      >Alarm · {{ monitor.alarm?.severity ?? 'onbekend' }}</wf-status-chip
+                      >Alarm · {{ monitor.alarm?.severity ?? 'unknown' }}</wf-status-chip
                     >
                   } @else {
-                    <wf-status-chip tone="good">Geen alarm</wf-status-chip>
+                    <wf-status-chip tone="good">No alarm</wf-status-chip>
                   }
                 </h2>
-                <p>Type {{ monitor.type }} · {{ monitor.triggers.length }} trigger(s)</p>
+                <p>Type {{ monitor.type }} · @if (monitor.triggers.length === 1) {1 trigger} @else { {{ monitor.triggers.length }} triggers}</p>
               </div>
               <div class="monitor-actions">
                 @if (monitor.raised) {
@@ -127,11 +127,11 @@
                     class="btn"
                     [disabled]="busy() || !can('updateMonitor')"
                     [attr.title]="
-                      can('updateMonitor') ? null : 'Jouw rol mag monitors niet wijzigen.'
+                      can('updateMonitor') ? null : 'Your role may not change monitors.'
                     "
                     (click)="ask('clear', monitor)"
                   >
-                    <wf-icon name="check" [size]="16" />Alarm wissen
+                    <wf-icon name="check" [size]="16" />Clear alarm
                   </button>
                 } @else {
                   <button
@@ -139,11 +139,11 @@
                     class="btn"
                     [disabled]="busy() || !can('updateMonitor')"
                     [attr.title]="
-                      can('updateMonitor') ? null : 'Jouw rol mag monitors niet wijzigen.'
+                      can('updateMonitor') ? null : 'Your role may not change monitors.'
                     "
                     (click)="ask('raise', monitor)"
                   >
-                    <wf-icon name="warn" [size]="16" />Alarm activeren
+                    <wf-icon name="warn" [size]="16" />Raise alarm
                   </button>
                 }
                 <button
@@ -151,7 +151,7 @@
                   class="btn"
                   [disabled]="!can('updateMonitor')"
                   [attr.title]="
-                    can('updateMonitor') ? null : 'Jouw rol mag monitors niet wijzigen.'
+                    can('updateMonitor') ? null : 'Your role may not change monitors.'
                   "
                   [attr.aria-expanded]="draft()?.monitor === monitor.name"
                   [attr.aria-controls]="'monitor-edit-' + $index"
@@ -159,7 +159,7 @@
                     draft()?.monitor === monitor.name ? draft.set(null) : startEdit(monitor, $index)
                   "
                 >
-                  <wf-icon name="edit" [size]="16" />Wijzigen
+                  <wf-icon name="edit" [size]="16" />Edit
                 </button>
                 <button
                   type="button"
@@ -167,38 +167,38 @@
                   [disabled]="busy() || !can('deleteMonitor') || monitor.raised"
                   [attr.title]="
                     !can('deleteMonitor')
-                      ? 'Jouw rol mag monitors niet verwijderen.'
+                      ? 'Your role may not delete monitors.'
                       : monitor.raised
-                        ? 'Wis eerst het alarm.'
+                        ? 'Clear the alarm first.'
                         : null
                   "
                   (click)="ask('delete', monitor)"
                 >
-                  <wf-icon name="trash" [size]="16" />Verwijderen
+                  <wf-icon name="trash" [size]="16" />Delete
                 </button>
               </div>
             </div>
 
             <dl class="facts">
               <div>
-                <dt>Laatste melding</dt>
+                <dt>Last hit</dt>
                 <dd>{{ time(monitor.lastHit) || '—' }}</dd>
               </div>
               <div>
-                <dt>Status gewijzigd</dt>
+                <dt>Status changed</dt>
                 <dd>{{ time(monitor.changed) || '—' }}</dd>
               </div>
               <div>
-                <dt>Extra meldingen</dt>
+                <dt>Extra hits</dt>
                 <dd>{{ monitor.hits }}</dd>
               </div>
               <div>
-                <dt>Bestemmingen</dt>
+                <dt>Destinations</dt>
                 <dd>{{ destinations(monitor) }}</dd>
               </div>
               @if (monitor.raised && monitor.alarm?.source) {
                 <div>
-                  <dt>Veroorzaakt door</dt>
+                  <dt>Caused by</dt>
                   <dd>{{ monitor.alarm?.source }}</dd>
                 </div>
               }
@@ -224,7 +224,7 @@
                   }
                   <div class="settings-grid">
                     <div class="field">
-                      <label [for]="'monitor-name-' + $index">Naam</label>
+                      <label [for]="'monitor-name-' + $index">Name</label>
                       <input
                         type="text"
                         autocomplete="off"
@@ -247,7 +247,7 @@
                       </select>
                     </div>
                     <fieldset class="field field--wide form-section">
-                      <legend class="field__label">Bestemmingen</legend>
+                      <legend class="field__label">Destinations</legend>
                       @if (current.destinations.length) {
                         <ul class="choice-list">
                           @for (destination of current.destinations; track destination) {
@@ -265,14 +265,14 @@
                           }
                         </ul>
                       } @else {
-                        <p class="hint">Deze configuratie definieert geen bestemmingen.</p>
+                        <p class="hint">This configuration defines no destinations.</p>
                       }
                     </fieldset>
                   </div>
                   <div class="form-actions">
-                    <button type="button" class="btn" (click)="draft.set(null)">Annuleren</button>
+                    <button type="button" class="btn" (click)="draft.set(null)">Cancel</button>
                     <button type="submit" class="btn btn--primary" [disabled]="busy()">
-                      Wijzigen
+                      Save
                     </button>
                   </div>
                 </form>
@@ -286,9 +286,9 @@
                   class="btn btn--small"
                   [routerLink]="['/monitors', monitor.name, 'triggers', 'new']"
                   [queryParams]="{ configuration: configuration() }"
-                  [attr.aria-label]="'Trigger toevoegen aan ' + monitor.name"
+                  [attr.aria-label]="'Add trigger to ' + monitor.name"
                 >
-                  <wf-icon name="plus" [size]="14" />Trigger toevoegen
+                  <wf-icon name="plus" [size]="14" />Add Trigger
                 </a>
               }
             </div>
@@ -296,7 +296,7 @@
               <div class="table-scroll">
                 <table class="table trigger-table">
                   <caption class="visually-hidden">
-                    Triggers van
+                    Triggers of
                     {{
                       monitor.name
                     }}
@@ -305,10 +305,10 @@
                     <tr>
                       <th scope="col">Type</th>
                       <th scope="col">Events</th>
-                      <th scope="col">Ernst</th>
-                      <th scope="col" class="col-optional">Drempel</th>
+                      <th scope="col">Severity</th>
+                      <th scope="col" class="col-optional">Threshold</th>
                       <th scope="col" class="col-optional">Filter</th>
-                      <th scope="col"><span class="visually-hidden">Acties</span></th>
+                      <th scope="col"><span class="visually-hidden">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -321,7 +321,7 @@
                           {{
                             trigger.threshold > 0
                               ? trigger.threshold + '× in ' + trigger.period + ' s'
-                              : 'Elke melding'
+                              : 'Every event'
                           }}
                         </td>
                         <td class="col-optional">{{ filterSummary(trigger) }}</td>
@@ -331,8 +331,8 @@
                               class="btn btn--small"
                               [routerLink]="['/monitors', monitor.name, 'triggers', trigger.id]"
                               [queryParams]="{ configuration: configuration() }"
-                              [attr.aria-label]="'Trigger ' + summary(trigger) + ' wijzigen'"
-                              >Wijzigen</a
+                              [attr.aria-label]="'Edit trigger ' + summary(trigger)"
+                              >Edit</a
                             >
                           }
                           <button
@@ -342,9 +342,9 @@
                             [attr.title]="
                               can('deleteTrigger')
                                 ? null
-                                : 'Jouw rol mag triggers niet verwijderen.'
+                                : 'Your role may not delete triggers.'
                             "
-                            [attr.aria-label]="'Trigger ' + summary(trigger) + ' verwijderen'"
+                            [attr.aria-label]="'Delete trigger ' + summary(trigger)"
                             (click)="askDeleteTrigger(monitor, trigger)"
                           >
                             <wf-icon name="trash" [size]="14" />
@@ -356,12 +356,12 @@
                 </table>
               </div>
             } @else {
-              <p class="hint">Deze monitor heeft geen triggers.</p>
+              <p class="hint">This monitor has no triggers.</p>
             }
             <p class="hint">
               <a target="_blank" rel="noopener" [href]="xmlUrl(monitor.name)"
-                >XML van {{ monitor.name
-                }}<span class="visually-hidden"> (opent in nieuw tabblad)</span></a
+                >XML of {{ monitor.name
+                }}<span class="visually-hidden"> (opens in new tab)</span></a
               >
             </p>
           </section>
@@ -370,7 +370,7 @@
     </ul>
   }
 } @else if (loading()) {
-  <div class="skeleton" style="height: 14rem" role="status" aria-label="Monitors laden"></div>
+  <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading monitors"></div>
 }
 
 <app-confirm-dialog

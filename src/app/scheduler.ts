@@ -76,7 +76,7 @@ export class Scheduler implements OnInit {
   readonly zoneText = computed(() =>
     this.zone()
       ? zoneLabel(this.zone())
-      : `onbekend; tijden in browsertijd ${zoneLabel(browserZone())}`,
+      : `unknown; times in browser time ${zoneLabel(browserZone())}`,
   );
   readonly differs = computed(() => zonesDiffer(this.zone()));
   readonly browserText = zoneLabel(browserZone());
@@ -92,68 +92,68 @@ export class Scheduler implements OnInit {
       const scheduler = this.data()?.scheduler;
       const target = [
         { label: 'Scheduler', value: scheduler?.name ?? 'Scheduler' },
-        { label: 'Huidige status', value: SCHEDULER_STATE_LABELS[scheduler?.state ?? 'unknown'] },
-        { label: 'Tijdzone', value: zone },
+        { label: 'Current status', value: SCHEDULER_STATE_LABELS[scheduler?.state ?? 'unknown'] },
+        { label: 'Time zone', value: zone },
       ];
       return pending.action === 'pause'
         ? {
-            title: 'Scheduler pauzeren',
+            title: 'Pause scheduler',
             consequence:
-              'Frank zet de scheduler in standby. Geen enkele geplande job start zolang de scheduler gepauzeerd is, in alle configuraties.',
+              'Frank puts the scheduler in standby. No scheduled job starts while the scheduler is paused, in any configuration.',
             target,
-            warning: 'Uitvoeringen die tijdens de pauze vallen worden niet automatisch ingehaald.',
-            confirmLabel: 'Pauzeren',
+            warning: 'Runs that fall during the pause are not caught up automatically.',
+            confirmLabel: 'Pause',
             danger: true,
           }
         : {
-            title: 'Scheduler starten',
-            consequence: 'Frank start de scheduler. Geplande jobs draaien weer volgens hun schema.',
+            title: 'Start scheduler',
+            consequence: 'Frank starts the scheduler. Scheduled jobs run again according to their schedule.',
             target,
-            confirmLabel: 'Starten',
+            confirmLabel: 'Start',
           };
     }
     const job = pending.job;
     const next = formatInZone(job.triggers[0]?.nextFireTime, this.zone());
     const target = [
       { label: 'Job', value: job.name },
-      { label: 'Groep', value: job.group },
-      { label: 'Schema', value: scheduleOf(job) || '—' },
-      { label: 'Volgende uitvoering', value: next ? `${next} · ${zone}` : '—' },
+      { label: 'Group', value: job.group },
+      { label: 'Schedule', value: scheduleOf(job) || '—' },
+      { label: 'Next run', value: next ? `${next} · ${zone}` : '—' },
     ];
     switch (pending.action) {
       case 'trigger':
         return {
-          title: 'Job nu uitvoeren',
+          title: 'Run job now',
           consequence:
-            'Frank voert deze job direct één keer uit, los van het schema. Het schema zelf verandert niet.',
+            'Frank runs this job once right away, apart from the schedule. The schedule itself does not change.',
           target,
           warning:
             this.data()?.scheduler.state !== 'started'
-              ? 'De scheduler is niet gestart; de uitvoering wacht tot de scheduler weer draait.'
+              ? 'The scheduler is not started; the run waits until the scheduler runs again.'
               : undefined,
-          confirmLabel: 'Nu uitvoeren',
+          confirmLabel: 'Run now',
         };
       case 'pause':
         return {
-          title: 'Job pauzeren',
-          consequence: 'Frank slaat geplande uitvoeringen van deze job over tot je hem hervat.',
+          title: 'Pause job',
+          consequence: 'Frank skips scheduled runs of this job until you resume it.',
           target,
-          confirmLabel: 'Pauzeren',
+          confirmLabel: 'Pause',
         };
       case 'resume':
         return {
-          title: 'Job hervatten',
-          consequence: 'Frank plant de job opnieuw in volgens zijn schema en hervat de uitvoering.',
+          title: 'Resume job',
+          consequence: 'Frank reschedules the job according to its schedule and resumes running it.',
           target,
-          confirmLabel: 'Hervatten',
+          confirmLabel: 'Resume',
         };
       case 'delete':
         return {
-          title: 'Job verwijderen',
+          title: 'Delete job',
           consequence:
-            'Frank verwijdert deze databasejob uit de scheduler en uit de tabel IBISSCHEDULES. Dit is niet ongedaan te maken.',
+            'Frank deletes this database job from the scheduler and from the IBISSCHEDULES table. This cannot be undone.',
           target,
-          confirmLabel: 'Verwijderen',
+          confirmLabel: 'Delete',
           danger: true,
         };
     }
@@ -190,7 +190,7 @@ export class Scheduler implements OnInit {
           this.error.set('');
         },
         error: (error: HttpErrorResponse) =>
-          this.error.set(failureText(error, 'Scheduler ophalen')),
+          this.error.set(failureText(error, 'Fetching the scheduler')),
       });
   }
 
@@ -199,35 +199,35 @@ export class Scheduler implements OnInit {
   }
 
   rowActions(job: JobRow): MenuItem[] {
-    const actionReason = this.can('trigger') ? undefined : 'Jouw rol mag jobs niet bedienen.';
+    const actionReason = this.can('trigger') ? undefined : 'Your role may not operate jobs.';
     const database = job.type === 'DATABASE';
     const items: MenuItem[] = [
-      { id: 'trigger', label: 'Nu uitvoeren', icon: 'play', disabledReason: actionReason },
+      { id: 'trigger', label: 'Run now', icon: 'play', disabledReason: actionReason },
       job.state === 'PAUSED'
-        ? { id: 'resume', label: 'Hervatten', icon: 'play', disabledReason: actionReason }
-        : { id: 'pause', label: 'Pauzeren', icon: 'pause', disabledReason: actionReason },
+        ? { id: 'resume', label: 'Resume', icon: 'play', disabledReason: actionReason }
+        : { id: 'pause', label: 'Pause', icon: 'pause', disabledReason: actionReason },
     ];
     // Zoals de bestaande console: wijzigen en verwijderen alleen voor databasejobs.
     items.push({
       id: 'edit',
-      label: 'Wijzigen',
+      label: 'Edit',
       icon: 'edit',
       disabledReason: !database
-        ? 'Alleen databasejobs zijn te wijzigen; deze job staat in de configuratie.'
+        ? 'Only database jobs can be edited; this job is defined in the configuration.'
         : this.can('updateSchedule')
           ? undefined
-          : 'Jouw rol mag jobs niet wijzigen.',
+          : 'Your role may not edit jobs.',
     });
     items.push({
       id: 'delete',
-      label: 'Verwijderen',
+      label: 'Delete',
       icon: 'trash',
       danger: true,
       disabledReason: !database
-        ? 'Alleen databasejobs zijn te verwijderen; deze job staat in de configuratie.'
+        ? 'Only database jobs can be deleted; this job is defined in the configuration.'
         : this.can('deleteSchedules')
           ? undefined
-          : 'Jouw rol mag jobs niet verwijderen.',
+          : 'Your role may not delete jobs.',
     });
     return items;
   }
@@ -261,13 +261,13 @@ export class Scheduler implements OnInit {
       this.error.set(failureText(error, what));
     };
     if (pending.kind === 'scheduler') {
-      const verb = pending.action === 'pause' ? 'gepauzeerd' : 'gestart';
+      const verb = pending.action === 'pause' ? 'paused' : 'started';
       this.scheduling
         .schedulerAction(pending.action)
         .pipe(takeUntilDestroyed(this.destroy))
         .subscribe({
           next: done(`Scheduler ${verb}.`),
-          error: failed(pending.action === 'pause' ? 'Scheduler pauzeren' : 'Scheduler starten'),
+          error: failed(pending.action === 'pause' ? 'Pausing the scheduler' : 'Starting the scheduler'),
         });
       return;
     }
@@ -278,10 +278,10 @@ export class Scheduler implements OnInit {
         ? this.scheduling.deleteJob(job.group, job.name)
         : this.scheduling.jobAction(job.group, job.name, action);
     const messages = {
-      trigger: [`Job ${label} is gestart.`, 'Job uitvoeren'],
-      pause: [`Job ${label} is gepauzeerd.`, 'Job pauzeren'],
-      resume: [`Job ${label} is hervat.`, 'Job hervatten'],
-      delete: [`Job ${label} is verwijderd.`, 'Job verwijderen'],
+      trigger: [`Job ${label} started.`, 'Running the job'],
+      pause: [`Job ${label} paused.`, 'Pausing the job'],
+      resume: [`Job ${label} resumed.`, 'Resuming the job'],
+      delete: [`Job ${label} deleted.`, 'Deleting the job'],
     }[action];
     request
       .pipe(takeUntilDestroyed(this.destroy))
