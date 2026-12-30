@@ -145,9 +145,7 @@ export class Monitors implements OnInit {
             'Frank changes the monitor in the running configuration. On reload or restart the configuration XML applies again.',
           target: [
             ...target,
-            ...(pending.name !== monitor.name
-              ? [{ label: 'New name', value: pending.name }]
-              : []),
+            ...(pending.name !== monitor.name ? [{ label: 'New name', value: pending.name }] : []),
             { label: 'Type', value: pending.type },
             { label: 'Destinations', value: pending.destinations.join(', ') || 'none' },
           ],
@@ -271,10 +269,9 @@ export class Monitors implements OnInit {
   }
 
   private focusName(index: number): void {
-    afterNextRender(
-      () => document.getElementById(`monitor-name-${index}`)?.focus(),
-      { injector: this.injector },
-    );
+    afterNextRender(() => document.getElementById(`monitor-name-${index}`)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   patchDraft(patch: Partial<Draft>): void {
@@ -325,9 +322,7 @@ export class Monitors implements OnInit {
       case 'clear':
         request = this.scheduling.updateMonitor(configuration, name, { action: pending.kind });
         done =
-          pending.kind === 'raise'
-            ? `Alarm of “${name}” raised.`
-            : `Alarm of “${name}” cleared.`;
+          pending.kind === 'raise' ? `Alarm of “${name}” raised.` : `Alarm of “${name}” cleared.`;
         what = pending.kind === 'raise' ? 'Raising the alarm' : 'Clearing the alarm';
         break;
       case 'delete':

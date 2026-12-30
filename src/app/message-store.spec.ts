@@ -27,9 +27,7 @@ describe('message store helpers', () => {
     expect(describeStore({ source: 'receivers', processState: 'Error' }).kind).toBe('error');
     expect(describeStore({ source: 'receivers', processState: 'Done' }).title).toBe('Message Log');
     expect(describeStore({ source: 'receivers', processState: 'Available' }).kind).toBe('queue');
-    expect(describeStore({ source: 'pipes', processState: 'Done' }).title).toBe(
-      'Pipe message log',
-    );
+    expect(describeStore({ source: 'pipes', processState: 'Done' }).title).toBe('Pipe message log');
   });
 
   it('keeps the existing hash path and encodes segments', () => {

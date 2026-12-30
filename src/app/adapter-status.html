@@ -3,6 +3,9 @@
     <h1>{{ statisticsMode() ? 'Adapter Statistics' : 'Adapter Status' }}</h1>
     <p>
       {{ configuration() || 'All configurations' }}
+      @if (aggregated()) {
+        · All instances
+      }
       @if (selected()) {
         · <code>{{ selected() }}</code>
       }
@@ -49,14 +52,27 @@
 @if (loadedAt(); as timestamp) {
   <p class="timestamp">
     Last fetched at <time>{{ timestamp | date: 'HH:mm:ss' }}</time>
+    @if (aggregated()) {
+      · {{ responding().length }} of {{ snapshots().length }} instances answered
+    }
   </p>
+}
+@if (aggregated() && missingInstances()) {
+  <div class="banner banner--warn" role="status" data-testid="partial-banner">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <strong class="banner__title">Partial data</strong>
+    <span
+      >{{ missingInstances() }} did not answer. Lists and totals only include the instances that
+      answered.</span
+    >
+  </div>
 }
 
 <ng-template #tasks let-adapter>
   <div class="tasks" role="group" [attr.aria-label]="'Tasks for ' + adapter.name">
     @if (adapter.errorStoreMessageCount && canBrowse()) {
       @if (errorStore(adapter); as link) {
-        <a [routerLink]="link" class="btn task task--error"
+        <a [routerLink]="link" [queryParams]="memberQuery(adapter)" class="btn task task--error"
           ><wf-icon name="warn" [size]="16" />Error store
           <span class="badge">{{ adapter.errorStoreMessageCount }}</span><span
             class="visually-hidden"
@@ -74,24 +90,24 @@
       >
     }
     @if (permissions().has('testPipeLine')) {
-      <a
-        routerLink="/test-pipeline"
-        [queryParams]="{ configuration: adapter.configuration, adapter: adapter.name }"
-        class="btn btn--ghost task"
+      <a routerLink="/test-pipeline" [queryParams]="testQuery(adapter)" class="btn btn--ghost task"
         ><wf-icon name="testing" [size]="16" />Test<span class="visually-hidden">
           {{ adapter.name }}</span
         ></a
       >
     }
     @if (permissions().has('getLogDirectory')) {
-      <a routerLink="/logging" class="btn btn--ghost task"
+      <a routerLink="/logging" [queryParams]="memberQuery(adapter)" class="btn btn--ghost task"
         ><wf-icon name="logging" [size]="16" />Logs<span class="visually-hidden">
           for {{ adapter.name }}</span
         ></a
       >
     }
     @if (permissions().has('getServiceListeners')) {
-      <a routerLink="/testing/ladybug" class="btn btn--ghost task"
+      <a
+        routerLink="/testing/ladybug"
+        [queryParams]="memberQuery(adapter)"
+        class="btn btn--ghost task"
         ><wf-icon name="search" [size]="16" />Ladybug<span class="visually-hidden">
           for {{ adapter.name }}</span
         ></a
@@ -112,7 +128,8 @@
           ' started · ' +
           totals().stopped +
           ' stopped' +
-          (totals().error ? ' · ' + totals().error + ' in error' : '')
+          (totals().error ? ' · ' + totals().error + ' in error' : '') +
+          (aggregated() ? ' · across ' + responding().length + ' instances' : '')
         "
         [tone]="totals().error ? 'error' : totals().stopped ? 'warn' : 'ok'"
       />
@@ -153,15 +170,16 @@
         <h3 class="overview-heading">Needs attention</h3>
         @if (needsAttention().length) {
           <ul class="attention-list">
-            @for (adapter of needsAttention(); track adapter.configuration + '/' + adapter.name) {
+            @for (adapter of needsAttention(); track rowKey(adapter)) {
               <li>
                 <div class="attention-name">
-                  <a
-                    routerLink="/status"
-                    [queryParams]="{ configuration: adapter.configuration, adapter: adapter.name }"
-                    >{{ adapter.name }}</a
-                  >
+                  <a routerLink="/status" [queryParams]="attentionQuery(adapter)">{{
+                    adapter.name
+                  }}</a>
                   <span class="muted">{{ adapter.configuration }}</span>
+                  @if (adapter.instance) {
+                    <span class="instance-tag">on {{ adapter.instance.memberLabel }}</span>
+                  }
                   <wf-status-chip [tone]="stateTone(adapter.state)">{{
                     stateLabel(adapter.state)
                   }}</wf-status-chip>
@@ -172,9 +190,13 @@
           </ul>
           @if (attentionCount() > needsAttention().length) {
             <p class="more-link">
-              <a routerLink="/status" [queryParams]="{ state: 'attention' }"
-                >@if (attentionCount() === 1) {The 1 adapter that needs attention} @else {All {{ attentionCount() }} adapters that need attention}</a
-              >
+              <a routerLink="/status" [queryParams]="{ state: 'attention' }">
+                @if (attentionCount() === 1) {
+                  The 1 adapter that needs attention
+                } @else {
+                  All {{ attentionCount() }} adapters that need attention
+                }
+              </a>
             </p>
           }
         } @else {
@@ -186,6 +208,70 @@
         }
       </div>
     </div>
+    @if (aggregated()) {
+      <div class="overview-grid overview-grid--stack">
+        <div class="panel overview-panel">
+          <wf-stacked-bar
+            caption="Adapter states per instance"
+            note="Choose a segment to filter on that instance."
+            noun="adapters"
+            rowHeader="Instance"
+            [rows]="instanceRows()"
+          />
+        </div>
+        <div class="panel overview-panel">
+          <h3 class="overview-heading">Per instance</h3>
+          <div class="table-scroll">
+            <table class="table" data-testid="instance-breakdown">
+              <thead>
+                <tr>
+                  <th scope="col">Instance</th>
+                  <th scope="col">Data</th>
+                  <th scope="col" class="num">Adapters</th>
+                  <th scope="col" class="num">Processed</th>
+                  <th scope="col" class="num">In error</th>
+                  <th scope="col" class="num">Error store</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of perInstance(); track row.key) {
+                  <tr>
+                    <th scope="row">
+                      <a routerLink="/status" [queryParams]="{ member: row.key }">{{
+                        row.label
+                      }}</a>
+                    </th>
+                    <td>
+                      <wf-status-chip [tone]="reachTone(row.reach)">{{
+                        reachText(row.reach)
+                      }}</wf-status-chip>
+                      <span class="muted fetched">
+                        @if (row.fetchedAt) {
+                          {{ row.fetchedAt | date: 'HH:mm:ss' }}
+                        } @else {
+                          never fetched
+                        }
+                      </span>
+                    </td>
+                    @if (row.totals; as t) {
+                      <td class="num">{{ t.started }}/{{ t.adapters }}</td>
+                      <td class="num">{{ compact(t.processed) }}</td>
+                      <td class="num">{{ compact(t.inError) }}</td>
+                      <td class="num">{{ compact(t.errorStore) }}</td>
+                    } @else {
+                      <td class="num">–</td>
+                      <td class="num">–</td>
+                      <td class="num">–</td>
+                      <td class="num">–</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
     <nav class="shortcuts" aria-label="Shortcuts to tools">
       @for (shortcut of shortcuts(); track shortcut.path) {
         <a class="btn" [routerLink]="shortcut.path"
@@ -216,6 +302,23 @@
         }
       </select>
     </div>
+    @if (aggregated()) {
+      <div class="filter">
+        <label for="adapter-instance">Instance</label>
+        <select
+          id="adapter-instance"
+          [value]="instanceFilter()"
+          (change)="chooseInstance($any($event.target).value)"
+        >
+          <option value="">All instances</option>
+          @for (row of perInstance(); track row.key) {
+            <option [value]="row.key" [selected]="row.key === instanceFilter()">
+              {{ row.label }}
+            </option>
+          }
+        </select>
+      </div>
+    }
     <div class="filter">
       <label for="adapter-search">Search adapter or receiver</label>
       <input
@@ -238,269 +341,366 @@
         <option value="stopped">Stopped</option>
       </select>
     </div>
+    @if (aggregated()) {
+      <div class="filter">
+        <span class="filter-label" id="view-label">Replicas</span>
+        <div class="segmented" role="group" aria-labelledby="view-label">
+          <button type="button" [attr.aria-pressed]="grouped()" (click)="chooseView(false)">
+            Grouped
+          </button>
+          <button type="button" [attr.aria-pressed]="!grouped()" (click)="chooseView(true)">
+            Per instance
+          </button>
+        </div>
+      </div>
+    }
   </section>
 }
 
 @if (loaded()) {
   @if (!statisticsMode()) {
-    <p class="count" role="status">@if (filteredAdapters().length === 1) {1 adapter found} @else { {{ filteredAdapters().length }} adapters found}</p>
+    <p class="count" role="status">
+      @if (filteredAdapters().length === 1) {
+        1 adapter found
+      } @else {
+        {{ filteredAdapters().length }} adapters found
+      }
+      @if (groupedView()) {
+        in {{ groups().length }} groups
+      }
+    </p>
   }
   @if (!visibleAdapters().length) {
     <div class="empty-state">
       <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
       <p>
-        {{
-          statisticsMode() ? 'Adapter not found.' : 'No adapters found for this selection.'
-        }}
+        {{ statisticsMode() ? 'Adapter not found.' : 'No adapters found for this selection.' }}
       </p>
     </div>
   }
-  <section class="results" aria-label="Adapters">
-    @for (adapter of visibleAdapters(); track adapter.configuration + '/' + adapter.name) {
-      <article class="panel adapter-card" [class.open]="isOpen(adapter)">
-        <div class="adapter-row">
-          <div>
-            <h2>{{ adapter.name }}</h2>
-            <p class="subtitle">{{ adapter.configuration }}</p>
-          </div>
-          <div class="state">
-            <wf-status-chip [tone]="stateTone(adapter.state)">{{
-              stateLabel(adapter.state)
-            }}</wf-status-chip>
-            @if (attention(adapter)) {
-              <wf-status-chip tone="warn">Needs attention</wf-status-chip>
+  <ng-template #card let-adapter>
+    <article
+      class="panel adapter-card"
+      [class.open]="isOpen(adapter)"
+      [attr.aria-label]="
+        adapter.name + (adapter.instance ? ' on ' + adapter.instance.memberLabel : '')
+      "
+    >
+      <div class="adapter-row">
+        <div>
+          <h2>{{ adapter.name }}</h2>
+          <p class="subtitle">
+            {{ adapter.configuration }}
+            @if (adapter.instance) {
+              <span class="instance-tag" data-testid="row-instance">{{
+                adapter.instance.memberLabel
+              }}</span>
             }
-          </div>
-          <p class="counts">
-            @if ((adapter.receivers?.length ?? 0) === 1) {1 receiver} @else { {{ adapter.receivers?.length ?? 0 }} receivers} · Error messages:
-            {{ adapter.messagesInError ?? 'unknown' }}
           </p>
-          @if (!statisticsMode()) {
+        </div>
+        <div class="state">
+          <wf-status-chip [tone]="stateTone(adapter.state)">{{
+            stateLabel(adapter.state)
+          }}</wf-status-chip>
+          @if (attention(adapter)) {
+            <wf-status-chip tone="warn">Needs attention</wf-status-chip>
+          }
+        </div>
+        <p class="counts">
+          @if ((adapter.receivers?.length ?? 0) === 1) {
+            1 receiver
+          } @else {
+            {{ adapter.receivers?.length ?? 0 }} receivers
+          }
+          · Error messages:
+          {{ adapter.messagesInError ?? 'unknown' }}
+        </p>
+        @if (!statisticsMode()) {
+          <div class="actions">
+            <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter }" />
+            <button
+              type="button"
+              class="btn toggle"
+              (click)="toggleDetails(adapter)"
+              [attr.aria-expanded]="isOpen(adapter)"
+            >
+              {{ isOpen(adapter) ? 'Close details' : 'Details and warnings' }}
+              <wf-icon class="chevron" name="chevronDown" [size]="16" />
+            </button>
+          </div>
+        }
+      </div>
+      @if (isOpen(adapter)) {
+        <section class="details" aria-label="Adapter details">
+          @if (adapter.description) {
+            <p>{{ adapter.description }}</p>
+          }
+          <p class="muted">
+            Processed: {{ adapter.messagesProcessed ?? 'Unknown' }} · Configured:
+            {{ adapter.configured ? 'Yes' : 'No' }}
+          </p>
+          @if (
+            permissions().has('updateAdapter') &&
+            (adapter.state === 'started' || adapter.state === 'stopped')
+          ) {
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="!!activeAction() || refreshing() || stale()"
+              (click)="control(adapter, adapter.started ? 'stop' : 'start')"
+            >
+              {{ adapter.started ? 'Stop adapter' : 'Start adapter' }}
+            </button>
+          }
+          <h3>Receivers</h3>
+          @if (adapter.receivers?.length) {
+            <div class="table-scroll">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Receiver</th>
+                    <th scope="col">State</th>
+                    <th scope="col" class="num">Received</th>
+                    <th scope="col" class="num">Rejected</th>
+                    <th scope="col">Message storage</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (receiver of adapter.receivers ?? []; track receiver.name) {
+                    <tr>
+                      <th scope="row" class="mono">{{ receiver.name }}</th>
+                      <td>
+                        <wf-status-chip [tone]="stateTone(receiver.state)">{{
+                          stateLabel(receiver.state)
+                        }}</wf-status-chip>
+                      </td>
+                      <td class="num">{{ receiver.messages?.received ?? 0 }}</td>
+                      <td class="num">{{ receiver.messages?.rejected ?? 0 }}</td>
+                      <td>
+                        <div class="stores">
+                          @for (store of stores(receiver); track store.name) {
+                            @if (
+                              permissions().has('browseMessages') &&
+                              permissions().has('browseMessage')
+                            ) {
+                              <a
+                                class="store-link"
+                                [class.store-link--error]="
+                                  store.name === 'Error' && store.numberOfMessages > 0
+                                "
+                                [routerLink]="
+                                  storeLink(adapter, 'receivers', receiver.name, store.name)
+                                "
+                                [queryParams]="memberQuery(adapter)"
+                                [attr.aria-label]="
+                                  storeLabel(store.name) +
+                                  ' of ' +
+                                  receiver.name +
+                                  ', ' +
+                                  store.numberOfMessages +
+                                  ' messages'
+                                "
+                                >{{ storeLabel(store.name) }} ({{ store.numberOfMessages }})</a
+                              >
+                            } @else {
+                              <span class="store-link store-link--plain"
+                                >{{ storeLabel(store.name) }} ({{ store.numberOfMessages }})</span
+                              >
+                            }
+                          } @empty {
+                            <span class="muted">—</span>
+                          }
+                        </div>
+                      </td>
+                      <td>
+                        @if (permissions().has('updateReceiver') && adapter.started) {
+                          <div class="actions">
+                            @if (receiver.state === 'stopped' || receiver.state === 'started') {
+                              <button
+                                type="button"
+                                [disabled]="!!activeAction() || refreshing() || stale()"
+                                (click)="
+                                  control(
+                                    adapter,
+                                    receiver.state === 'started' ? 'stop' : 'start',
+                                    receiver
+                                  )
+                                "
+                              >
+                                {{
+                                  receiver.state === 'started' ? 'Stop receiver' : 'Start receiver'
+                                }}
+                              </button>
+                            }
+                            @if (
+                              receiver.state === 'started' &&
+                              receiver.threadCountControllable &&
+                              receiver.threadCount !== undefined
+                            ) {
+                              <span
+                                >Threads {{ receiver.threadCount }} /
+                                {{ receiver.maxThreadCount ?? '—' }}</span
+                              >
+                              <button
+                                type="button"
+                                [disabled]="
+                                  !!activeAction() ||
+                                  refreshing() ||
+                                  stale() ||
+                                  (receiver.threadCount ?? 0) <= 1
+                                "
+                                (click)="control(adapter, 'decthread', receiver)"
+                              >
+                                Fewer threads
+                              </button>
+                              <button
+                                type="button"
+                                [disabled]="
+                                  !!activeAction() ||
+                                  refreshing() ||
+                                  stale() ||
+                                  (receiver.maxThreadCount !== undefined &&
+                                    receiver.threadCount >= receiver.maxThreadCount)
+                                "
+                                (click)="control(adapter, 'incthread', receiver)"
+                              >
+                                More threads
+                              </button>
+                            }
+                          </div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="muted">No receivers.</p>
+          }
+          @if (loggedPipes(adapter).length) {
+            <h3>Pipe message logs</h3>
+            <ul class="pipe-logs">
+              @for (pipe of loggedPipes(adapter); track pipe.name) {
+                <li>
+                  @if (permissions().has('browseMessages') && permissions().has('browseMessage')) {
+                    <a
+                      class="store-link"
+                      [routerLink]="storeLink(adapter, 'pipes', pipe.name, 'Done')"
+                      [queryParams]="memberQuery(adapter)"
+                      >{{ pipe.name }} ({{ pipe.messageLogCount ?? 0 }})</a
+                    >
+                  } @else {
+                    <span class="store-link store-link--plain"
+                      >{{ pipe.name }} ({{ pipe.messageLogCount ?? 0 }})</span
+                    >
+                  }
+                  <span class="muted">{{
+                    pipe.isSenderTransactionalStorage ? 'outgoing queue' : 'auditlog'
+                  }}</span>
+                </li>
+              }
+            </ul>
+          }
+          <h3>Warnings</h3>
+          @if (warnings(adapter).length) {
+            <div class="table-scroll">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Level</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">Message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (message of warnings(adapter); track $index) {
+                    <tr>
+                      <td>
+                        <span class="code-chip">{{ message.level }}</span>
+                      </td>
+                      <td class="mono">
+                        <time>{{ message.date | date: 'd MMM, HH:mm:ss' }}</time>
+                      </td>
+                      <td>{{ message.message }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="muted">No warnings.</p>
+          }
+        </section>
+      }
+    </article>
+  </ng-template>
+  @if (groupedView()) {
+    <section class="results" aria-label="Adapters">
+      @for (group of visibleGroups(); track group.id) {
+        <article
+          class="panel group-card"
+          [attr.aria-label]="group.name + ' in ' + group.configuration"
+          data-testid="replica-group"
+        >
+          <div class="adapter-row">
+            <div>
+              <h2>{{ group.name }}</h2>
+              <p class="subtitle">{{ group.configuration }}</p>
+            </div>
+            <div class="state">
+              <wf-status-chip [tone]="groupTone(group)">{{ groupLabel(group) }}</wf-status-chip>
+              @if (groupAttention(group)) {
+                <wf-status-chip tone="warn">Needs attention</wf-status-chip>
+              }
+            </div>
+            <p class="counts">
+              Processed: {{ compact(group.processed) }} · Error messages: {{ group.inError }}
+              @if (group.errorStore) {
+                · Error store: {{ group.errorStore }}
+              }
+              @if (group.missing.length) {
+                · Not on {{ group.missing.join(', ') }}
+              }
+              @if (group.unknown.length) {
+                · No data from {{ group.unknown.join(', ') }}
+              }
+            </p>
             <div class="actions">
-              <ng-container *ngTemplateOutlet="tasks; context: { $implicit: adapter }" />
               <button
                 type="button"
                 class="btn toggle"
-                (click)="toggleDetails(adapter)"
-                [attr.aria-expanded]="isOpen(adapter)"
+                (click)="toggleGroup(group)"
+                [attr.aria-expanded]="isExpanded(group)"
               >
-                {{ isOpen(adapter) ? 'Close details' : 'Details and warnings' }}
+                {{ isExpanded(group) ? 'Hide instances' : 'Show per instance' }}
                 <wf-icon class="chevron" name="chevronDown" [size]="16" />
               </button>
             </div>
+          </div>
+          @if (isExpanded(group)) {
+            <div class="group-rows">
+              @for (adapter of group.rows; track rowKey(adapter)) {
+                <ng-container *ngTemplateOutlet="card; context: { $implicit: adapter }" />
+              }
+            </div>
           }
-        </div>
-        @if (isOpen(adapter)) {
-          <section class="details" aria-label="Adapter details">
-            @if (adapter.description) {
-              <p>{{ adapter.description }}</p>
-            }
-            <p class="muted">
-              Processed: {{ adapter.messagesProcessed ?? 'Unknown' }} · Configured:
-              {{ adapter.configured ? 'Yes' : 'No' }}
-            </p>
-            @if (
-              permissions().has('updateAdapter') &&
-              (adapter.state === 'started' || adapter.state === 'stopped')
-            ) {
-              <button
-                type="button"
-                class="btn btn--primary"
-                [disabled]="!!activeAction() || refreshing() || stale()"
-                (click)="control(adapter, adapter.started ? 'stop' : 'start')"
-              >
-                {{ adapter.started ? 'Stop adapter' : 'Start adapter' }}
-              </button>
-            }
-            <h3>Receivers</h3>
-            @if (adapter.receivers?.length) {
-              <div class="table-scroll">
-                <table class="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Receiver</th>
-                      <th scope="col">State</th>
-                      <th scope="col" class="num">Received</th>
-                      <th scope="col" class="num">Rejected</th>
-                      <th scope="col">Message storage</th>
-                      <th scope="col"><span class="visually-hidden">Actions</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (receiver of adapter.receivers ?? []; track receiver.name) {
-                      <tr>
-                        <th scope="row" class="mono">{{ receiver.name }}</th>
-                        <td>
-                          <wf-status-chip [tone]="stateTone(receiver.state)">{{
-                            stateLabel(receiver.state)
-                          }}</wf-status-chip>
-                        </td>
-                        <td class="num">{{ receiver.messages?.received ?? 0 }}</td>
-                        <td class="num">{{ receiver.messages?.rejected ?? 0 }}</td>
-                        <td>
-                          <div class="stores">
-                            @for (store of stores(receiver); track store.name) {
-                              @if (
-                                permissions().has('browseMessages') &&
-                                permissions().has('browseMessage')
-                              ) {
-                                <a
-                                  class="store-link"
-                                  [class.store-link--error]="
-                                    store.name === 'Error' && store.numberOfMessages > 0
-                                  "
-                                  [routerLink]="
-                                    storeLink(adapter, 'receivers', receiver.name, store.name)
-                                  "
-                                  [attr.aria-label]="
-                                    storeLabel(store.name) +
-                                    ' of ' +
-                                    receiver.name +
-                                    ', ' +
-                                    store.numberOfMessages +
-                                    ' messages'
-                                  "
-                                  >{{ storeLabel(store.name) }} ({{ store.numberOfMessages }})</a
-                                >
-                              } @else {
-                                <span class="store-link store-link--plain"
-                                  >{{ storeLabel(store.name) }} ({{ store.numberOfMessages }})</span
-                                >
-                              }
-                            } @empty {
-                              <span class="muted">—</span>
-                            }
-                          </div>
-                        </td>
-                        <td>
-                          @if (permissions().has('updateReceiver') && adapter.started) {
-                            <div class="actions">
-                              @if (receiver.state === 'stopped' || receiver.state === 'started') {
-                                <button
-                                  type="button"
-                                  [disabled]="!!activeAction() || refreshing() || stale()"
-                                  (click)="
-                                    control(
-                                      adapter,
-                                      receiver.state === 'started' ? 'stop' : 'start',
-                                      receiver
-                                    )
-                                  "
-                                >
-                                  {{
-                                    receiver.state === 'started'
-                                      ? 'Stop receiver'
-                                      : 'Start receiver'
-                                  }}
-                                </button>
-                              }
-                              @if (
-                                receiver.state === 'started' &&
-                                receiver.threadCountControllable &&
-                                receiver.threadCount !== undefined
-                              ) {
-                                <span
-                                  >Threads {{ receiver.threadCount }} /
-                                  {{ receiver.maxThreadCount ?? '—' }}</span
-                                >
-                                <button
-                                  type="button"
-                                  [disabled]="
-                                    !!activeAction() ||
-                                    refreshing() ||
-                                    stale() ||
-                                    (receiver.threadCount ?? 0) <= 1
-                                  "
-                                  (click)="control(adapter, 'decthread', receiver)"
-                                >
-                                  Fewer threads
-                                </button>
-                                <button
-                                  type="button"
-                                  [disabled]="
-                                    !!activeAction() ||
-                                    refreshing() ||
-                                    stale() ||
-                                    (receiver.maxThreadCount !== undefined &&
-                                      receiver.threadCount >= receiver.maxThreadCount)
-                                  "
-                                  (click)="control(adapter, 'incthread', receiver)"
-                                >
-                                  More threads
-                                </button>
-                              }
-                            </div>
-                          }
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="muted">No receivers.</p>
-            }
-            @if (loggedPipes(adapter).length) {
-              <h3>Pipe message logs</h3>
-              <ul class="pipe-logs">
-                @for (pipe of loggedPipes(adapter); track pipe.name) {
-                  <li>
-                    @if (
-                      permissions().has('browseMessages') && permissions().has('browseMessage')
-                    ) {
-                      <a
-                        class="store-link"
-                        [routerLink]="storeLink(adapter, 'pipes', pipe.name, 'Done')"
-                        >{{ pipe.name }} ({{ pipe.messageLogCount ?? 0 }})</a
-                      >
-                    } @else {
-                      <span class="store-link store-link--plain"
-                        >{{ pipe.name }} ({{ pipe.messageLogCount ?? 0 }})</span
-                      >
-                    }
-                    <span class="muted">{{
-                      pipe.isSenderTransactionalStorage ? 'outgoing queue' : 'auditlog'
-                    }}</span>
-                  </li>
-                }
-              </ul>
-            }
-            <h3>Warnings</h3>
-            @if (warnings(adapter).length) {
-              <div class="table-scroll">
-                <table class="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Level</th>
-                      <th scope="col">Time</th>
-                      <th scope="col">Message</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (message of warnings(adapter); track $index) {
-                      <tr>
-                        <td>
-                          <span class="code-chip">{{ message.level }}</span>
-                        </td>
-                        <td class="mono">
-                          <time>{{ message.date | date: 'd MMM, HH:mm:ss' }}</time>
-                        </td>
-                        <td>{{ message.message }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="muted">No warnings.</p>
-            }
-          </section>
-        }
-      </article>
+        </article>
+      }
+    </section>
+    @if (visibleGroups().length < groups().length) {
+      <button class="btn more" type="button" (click)="showMore()">Show more</button>
     }
-  </section>
-  @if (visibleAdapters().length < filteredAdapters().length) {
-    <button class="btn more" type="button" (click)="showMore()">Show more</button>
+  } @else {
+    <section class="results" aria-label="Adapters">
+      @for (adapter of visibleAdapters(); track rowKey(adapter)) {
+        <ng-container *ngTemplateOutlet="card; context: { $implicit: adapter }" />
+      }
+    </section>
+    @if (visibleAdapters().length < filteredAdapters().length) {
+      <button class="btn more" type="button" (click)="showMore()">Show more</button>
+    }
   }
 }
 
@@ -512,6 +712,53 @@
     } @else if (statisticsError()) {
       <p role="alert">{{ statisticsError() }}</p>
     } @else if (statistics(); as data) {
+      @if (aggregated() && statisticsSources().length) {
+        <div class="panel sources" data-testid="statistics-sources">
+          <p class="muted">
+            Combined over the instances that answered. Counts are summed; averages are weighted by
+            the number of measurements per instance, minimum and maximum span all instances.
+          </p>
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Instance</th>
+                  <th scope="col">Data</th>
+                  <th scope="col" class="num">Measurements</th>
+                  <th scope="col" class="num">Average duration</th>
+                  <th scope="col" class="num">In error</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (source of statisticsSources(); track source.key) {
+                  <tr>
+                    <th scope="row">{{ source.label }}</th>
+                    <td>
+                      <wf-status-chip
+                        [tone]="
+                          source.status === 'ok'
+                            ? 'good'
+                            : source.status === 'missing'
+                              ? 'neutral'
+                              : 'warn'
+                        "
+                        >{{ sourceText(source.status) }}</wf-status-chip
+                      >
+                    </td>
+                    <td class="num">{{ source.status === 'ok' ? compact(source.count) : '–' }}</td>
+                    <td class="num">
+                      {{ source.status === 'ok' ? format(source.avg, 'ms') : '–' }}
+                    </td>
+                    <td class="num">
+                      {{ source.status === 'ok' ? compact(source.inError) : '–' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
       <div class="kpis">
         <wf-stat
           label="Measurements"
@@ -531,9 +778,7 @@
         <wf-stat
           label="In error"
           [value]="compact(data.pipeline?.inError ?? 0)"
-          [hint]="
-            (data.pipeline?.inError ?? 0) ? 'messages since start' : 'no errors since start'
-          "
+          [hint]="(data.pipeline?.inError ?? 0) ? 'messages since start' : 'no errors since start'"
           [tone]="(data.pipeline?.inError ?? 0) ? 'error' : 'ok'"
         />
         <wf-stat
@@ -544,8 +789,7 @@
       </div>
       @if (!data.totalMessageProccessingTime?.count) {
         <p class="panel empty-note">
-          No messages processed yet. The charts fill as soon as this adapter processes
-          messages.
+          No messages processed yet. The charts fill as soon as this adapter processes messages.
         </p>
       }
       <div class="chart-grid">
@@ -624,7 +868,7 @@
               labelHeader="Pipe"
               valueHeader="Average"
               [data]="waitBars()"
-            [zeroIsData]="true"
+              [zeroIsData]="true"
               empty="No wait times measured."
             />
           </div>

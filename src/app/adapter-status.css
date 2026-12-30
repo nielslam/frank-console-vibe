@@ -304,3 +304,40 @@
     transform: none;
   }
 }
+
+/* All instances (A7): herkomst per rij en replicagroepen. */
+.instance-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  font: 600 0.6875rem/18px var(--font-mono);
+}
+.filter-label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  margin-bottom: 4px;
+}
+.group-rows {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--color-border);
+}
+.group-rows .adapter-card {
+  box-shadow: none;
+}
+.fetched {
+  display: block;
+  font-size: 0.75rem;
+}
+.sources {
+  margin-bottom: 12px;
+}
+.overview-grid--stack {
+  grid-template-columns: minmax(0, 1fr);
+}

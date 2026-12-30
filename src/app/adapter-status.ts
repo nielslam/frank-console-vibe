@@ -1,9 +1,34 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { combineLatest, forkJoin, Subscription, timer } from 'rxjs';
+import { combineLatest, finalize, forkJoin, from, Subscription, timer } from 'rxjs';
+import {
+  AdapterStatistics,
+  AggAdapter,
+  Configuration,
+  Metric,
+  Receiver,
+  Pipe,
+  ReplicaGroup,
+  adapterTotals,
+  groupReplicas,
+  isErrorState,
+  mergeStatistics,
+  metrics,
+} from './aggregate';
+import { Aggregator, MemberResult } from './aggregator';
+import { ALL_MEMBERS, ClusterService, MEMBER_CONTEXT, POLL_INTERVAL, REACH_TEXT } from './cluster';
 import { FrankApi } from './frank-api';
 import { StorageSource, describeStore, storePath } from './message-store';
 import {
@@ -18,69 +43,8 @@ import {
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 
-interface Configuration {
-  name: string;
-  state: string;
-}
-interface Receiver {
-  name: string;
-  state: string;
-  messages?: { received?: number; rejected?: number; retried?: number };
-  threadCount?: number;
-  maxThreadCount?: number;
-  threadCountControllable?: boolean;
-  transactionalStores?: Record<string, { name: string; numberOfMessages: number }>;
-}
-interface Pipe {
-  name: string;
-  hasMessageLog?: boolean;
-  messageLogCount?: string | number;
-  isSenderTransactionalStorage?: boolean;
-}
-interface Adapter {
-  configuration: string;
-  name: string;
-  state: string;
-  configured: boolean;
-  started: boolean;
-  description?: string | null;
-  receivers?: Receiver[];
-  messages?: Array<{ level: string; message: string; date: number }>;
-  messagesProcessed?: number;
-  messagesInError?: number;
-  errorStoreMessageCount?: number;
-  messageLogMessageCount?: number;
-  pipes?: Pipe[];
-}
-interface Metric {
-  name?: string;
-  count: number;
-  avg?: number;
-  min?: number;
-  max?: number;
-}
-interface AdapterStatistics {
-  totalMessageProccessingTime?: Metric;
-  receivers?: Array<{
-    name: string;
-    messagesReceived?: number;
-    messagesRejected?: number;
-    messagesRetried?: number;
-  }>;
-  durationPerPipe?: Metric[] | Record<string, Metric>;
-  sizePerPipe?: Metric[] | Record<string, Metric>;
-  waitTimePerPipe?: Metric[] | Record<string, Metric>;
-  pipeline?: { processed?: number; inError?: number; inProcess?: number };
-  hourly?: Array<{ time: string; count: number }>;
-}
-
-/** Upstream levert per pipe een lijst of (oudere versies) een object; altijd als lijst. */
-export function metrics(
-  value?: Metric[] | Record<string, Metric>,
-): Array<Metric & { name: string }> {
-  if (Array.isArray(value)) return value.map((metric) => ({ ...metric, name: metric.name ?? '' }));
-  return Object.entries(value ?? {}).map(([name, metric]) => ({ ...metric, name }));
-}
+type Adapter = AggAdapter;
+export { metrics };
 
 /** Staafdata per pipe; alleen pipes met metingen, optioneel traagste eerst. */
 export function pipeBars(list: Array<Metric & { name: string }>, slowestFirst = false): BarDatum[] {
@@ -110,6 +74,80 @@ export class AdapterStatus implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  protected readonly cluster = inject(ClusterService);
+  private readonly aggregator = inject(Aggregator);
+  /** 'All instances': adapters van alle members samen (A7). */
+  readonly aggregated = this.cluster.aggregated;
+  readonly instanceFilter = signal('');
+  /** Replica's gegroepeerd ('2/2 running') of plat met een kolom Instance. */
+  readonly grouped = signal(true);
+  /** Instantie van de geopende adapter in 'All instances' (`?on=`). */
+  readonly openOn = signal('');
+  readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
+  readonly snapshots = this.aggregator.snapshots;
+  readonly responding = this.aggregator.responding;
+  readonly missingInstances = computed(() =>
+    this.aggregator
+      .missing()
+      .map((s) => this.cluster.label(s.member))
+      .join(', '),
+  );
+  /** Uitsplitsing per instantie: tellingen, bereikbaarheid en versheid. */
+  readonly perInstance = computed(() =>
+    this.snapshots().map((snapshot) => ({
+      key: this.cluster.key(snapshot.member),
+      label: this.cluster.label(snapshot.member),
+      reach: snapshot.reach,
+      fetchedAt: snapshot.fetchedAt,
+      totals: snapshot.reach === 'ok' ? adapterTotals(snapshot.adapters) : null,
+    })),
+  );
+  readonly instanceRows = computed<StackRow[]>(() =>
+    this.perInstance()
+      .filter((row) => row.totals)
+      .map((row) => {
+        const totals = row.totals!;
+        const query = (state: string) => ({ instance: row.key, state });
+        return {
+          label: row.key,
+          segments: [
+            {
+              key: 'started',
+              label: 'Started',
+              value: totals.started,
+              tone: 'ok',
+              link: { path: '/status', query: query('started') },
+            },
+            {
+              key: 'stopped',
+              label: 'Stopped or in transition',
+              value: totals.stopped,
+              tone: 'neutral',
+              link: { path: '/status', query: query('stopped') },
+            },
+            {
+              key: 'error',
+              label: 'Error',
+              value: totals.error,
+              tone: 'error',
+              link: { path: '/status', query: query('attention') },
+            },
+          ],
+        } satisfies StackRow;
+      }),
+  );
+  /** Statistieken per instantie, met wie wel en niet antwoordde. */
+  readonly statisticsSources = signal<
+    Array<{
+      label: string;
+      key: string;
+      status: string;
+      count: number;
+      avg?: number;
+      inError: number;
+    }>
+  >([]);
+  private poll?: ReturnType<typeof setInterval>;
   private statisticsRequest?: Subscription;
   private statusRequest?: Subscription;
 
@@ -145,6 +183,8 @@ export class AdapterStatus implements OnInit {
     const query = this.search().trim().toLocaleLowerCase();
     return this.adapters().filter((adapter) => {
       if (this.configuration() && adapter.configuration !== this.configuration()) return false;
+      if (this.instanceFilter() && adapter.instance?.memberKey !== this.instanceFilter())
+        return false;
       if (this.statisticsMode() && adapter.name !== this.selected()) return false;
       if (this.filter() === 'attention' && !this.attention(adapter)) return false;
       if (this.filter() === 'started' && adapter.state !== 'started') return false;
@@ -168,8 +208,21 @@ export class AdapterStatus implements OnInit {
   readonly selectedAdapter = computed(() =>
     this.adapters().find(
       (adapter) =>
-        adapter.configuration === this.configuration() && adapter.name === this.selected(),
+        adapter.configuration === this.configuration() &&
+        adapter.name === this.selected() &&
+        (!adapter.instance || !this.openOn() || adapter.instance.memberKey === this.openOn()),
     ),
+  );
+  readonly groups = computed<ReplicaGroup[]>(() =>
+    groupReplicas(
+      this.filteredAdapters(),
+      this.responding(),
+      this.aggregator.missing().map((s) => this.aggregator.ref(s.member)),
+    ),
+  );
+  readonly visibleGroups = computed(() => this.groups().slice(0, this.limit()));
+  readonly groupedView = computed(
+    () => this.aggregated() && this.grouped() && !this.statisticsMode(),
   );
   readonly pipeStats = computed(() => metrics(this.statistics()?.durationPerPipe));
   readonly slowestFirst = signal(false);
@@ -220,26 +273,11 @@ export class AdapterStatus implements OnInit {
   );
 
   // Kop van /status: alleen uit de al geladen adapterlijst, geen extra verzoeken.
-  readonly totals = computed(() => {
-    const adapters = this.adapters();
-    const count = (state: string) => adapters.filter((adapter) => adapter.state === state).length;
-    const errorStates = adapters.filter(
-      (a) => a.state === 'error' || a.state === 'exception',
-    ).length;
-    return {
-      adapters: adapters.length,
-      started: count('started'),
-      stopped: adapters.length - count('started') - errorStates,
-      error: errorStates,
-      processed: adapters.reduce((sum, adapter) => sum + (adapter.messagesProcessed ?? 0), 0),
-      inError: adapters.reduce((sum, adapter) => sum + (adapter.messagesInError ?? 0), 0),
-      errorStore: adapters.reduce((sum, adapter) => sum + (adapter.errorStoreMessageCount ?? 0), 0),
-    };
-  });
+  readonly totals = computed(() => adapterTotals(this.adapters()));
   readonly stateRows = computed<StackRow[]>(() => {
     const adapters = this.adapters();
     const row = (label: string, list: Adapter[], configuration?: string): StackRow => {
-      const errors = list.filter((a) => a.state === 'error' || a.state === 'exception').length;
+      const errors = list.filter((a) => isErrorState(a.state)).length;
       const started = list.filter((a) => a.state === 'started').length;
       const query = (state?: string) => ({
         ...(configuration ? { configuration } : {}),
@@ -302,7 +340,12 @@ export class AdapterStatus implements OnInit {
   );
   /** De kop staat alleen op het onbewerkte overzicht, niet bij een filter of gekozen adapter. */
   readonly overview = computed(
-    () => !this.statisticsMode() && !this.configuration() && !this.search() && !this.filter(),
+    () =>
+      !this.statisticsMode() &&
+      !this.configuration() &&
+      !this.search() &&
+      !this.filter() &&
+      !this.instanceFilter(),
   );
   readonly shortcuts = computed(() =>
     [
@@ -356,6 +399,9 @@ export class AdapterStatus implements OnInit {
         this.configuration.set(configuration ?? query.get('configuration') ?? '');
         this.selected.set(name ?? query.get('adapter') ?? '');
         this.search.set(name ? '' : (query.get('q') ?? ''));
+        this.instanceFilter.set(name ? '' : (query.get('instance') ?? ''));
+        this.grouped.set(query.get('view') !== 'flat');
+        this.openOn.set(query.get('on') ?? '');
         const state = query.get('state');
         this.filter.set(
           name
@@ -369,6 +415,110 @@ export class AdapterStatus implements OnInit {
         }
       });
     this.refresh();
+    this.destroy.onDestroy(() => clearInterval(this.poll));
+  }
+
+  /** Poll alleen in 'All instances'; volgt wisselen via de switcher (zelfde component). */
+  private readonly pollWhileAggregated = effect(() => {
+    const aggregated = this.aggregated();
+    untracked(() => {
+      clearInterval(this.poll);
+      this.poll = aggregated ? setInterval(() => this.refresh(), POLL_INTERVAL) : undefined;
+    });
+  });
+
+  chooseInstance(value: string): void {
+    this.limit.set(50);
+    this.updateQuery({ instance: value || null });
+  }
+
+  chooseView(flat: boolean): void {
+    this.updateQuery({ view: flat ? 'flat' : null });
+  }
+
+  rowKey(adapter: Adapter): string {
+    return (
+      (adapter.instance ? adapter.instance.memberId + '|' : '') +
+      adapter.configuration +
+      '/' +
+      adapter.name
+    );
+  }
+
+  isExpanded(group: ReplicaGroup): boolean {
+    return (
+      this.expandedGroups().has(group.id) ||
+      (!!this.selectedAdapter() && group.rows.includes(this.selectedAdapter()!))
+    );
+  }
+
+  toggleGroup(group: ReplicaGroup): void {
+    const open = this.isExpanded(group);
+    this.expandedGroups.update((all) => {
+      const next = new Set(all);
+      if (open) next.delete(group.id);
+      else next.add(group.id);
+      return next;
+    });
+    if (open && this.selectedAdapter() && group.rows.includes(this.selectedAdapter()!))
+      this.updateQuery({ adapter: null, on: null });
+  }
+
+  groupLabel(group: ReplicaGroup): string {
+    return `${group.running}/${group.total} running`;
+  }
+
+  groupTone(group: ReplicaGroup): 'good' | 'warn' | 'error' | 'neutral' {
+    return group.state === 'started'
+      ? 'good'
+      : group.state === 'error'
+        ? 'error'
+        : group.state === 'partial'
+          ? 'warn'
+          : 'neutral';
+  }
+
+  groupAttention(group: ReplicaGroup): boolean {
+    return (
+      group.rows.some((row) => this.attention(row)) ||
+      group.missing.length > 0 ||
+      group.unknown.length > 0
+    );
+  }
+
+  /** Links vanuit een geaggregeerde rij gaan naar de instantie die de rij leverde. */
+  memberQuery(adapter: Adapter): Record<string, string> | null {
+    return adapter.instance ? { member: adapter.instance.memberKey } : null;
+  }
+
+  testQuery(adapter: Adapter): Record<string, string> {
+    return {
+      configuration: adapter.configuration,
+      adapter: adapter.name,
+      ...(this.memberQuery(adapter) ?? {}),
+    };
+  }
+
+  attentionQuery(adapter: Adapter): Record<string, string> {
+    return {
+      configuration: adapter.configuration,
+      adapter: adapter.name,
+      ...(adapter.instance ? { on: adapter.instance.memberKey } : {}),
+    };
+  }
+
+  reachText(reach: string): string {
+    return REACH_TEXT[reach] ?? reach;
+  }
+
+  reachTone(reach: string): 'good' | 'warn' | 'error' | 'neutral' {
+    return reach === 'ok'
+      ? 'good'
+      : reach === 'loading'
+        ? 'neutral'
+        : reach === 'timeout'
+          ? 'warn'
+          : 'error';
   }
 
   showMore(): void {
@@ -404,24 +554,21 @@ export class AdapterStatus implements OnInit {
 
   isOpen(adapter: Adapter): boolean {
     if (this.statisticsMode()) return false;
-    return (
-      this.selectedAdapter() === adapter ||
-      this.autoOpen().has(adapter.configuration + '/' + adapter.name)
-    );
+    return this.selectedAdapter() === adapter || this.autoOpen().has(this.rowKey(adapter));
   }
 
   toggleDetails(adapter: Adapter): void {
-    const key = adapter.configuration + '/' + adapter.name;
+    const key = this.rowKey(adapter);
     if (this.autoOpen().has(key) && this.selectedAdapter() !== adapter) {
       this.autoOpen.update((keys) => new Set([...keys].filter((item) => item !== key)));
       return;
     }
     const current = this.selectedAdapter();
-    const closing =
-      current?.configuration === adapter.configuration && current.name === adapter.name;
+    const closing = current === adapter;
     this.updateQuery({
       configuration: adapter.configuration,
       adapter: closing ? null : adapter.name,
+      on: closing ? null : (adapter.instance?.memberKey ?? null),
     });
   }
 
@@ -506,6 +653,10 @@ export class AdapterStatus implements OnInit {
   }
 
   refresh(): void {
+    if (this.aggregated()) {
+      void this.refreshAggregated();
+      return;
+    }
     this.statusRequest?.unsubscribe();
     this.refreshing.set(true);
     this.statusRequest = forkJoin({
@@ -524,8 +675,8 @@ export class AdapterStatus implements OnInit {
             this.autoOpen.set(
               new Set(
                 this.adapters()
-                  .filter((adapter) => adapter.state === 'error' || adapter.state === 'exception')
-                  .map((adapter) => adapter.configuration + '/' + adapter.name),
+                  .filter((adapter) => isErrorState(adapter.state))
+                  .map((adapter) => this.rowKey(adapter)),
               ),
             );
           this.loaded.set(true);
@@ -541,6 +692,28 @@ export class AdapterStatus implements OnInit {
       });
   }
 
+  /** Alle instanties: gedeelde, serieel opgehaalde data uit de aggregator (geen eigen calls). */
+  private async refreshAggregated(maxAge = 0): Promise<void> {
+    this.refreshing.set(true);
+    await this.aggregator.refresh(maxAge || (this.loaded() ? 0 : POLL_INTERVAL / 2));
+    this.configurations.set(this.aggregator.configurations());
+    this.adapters.set(this.aggregator.adapters());
+    this.loadedAt.set(this.aggregator.completedAt() ?? Date.now());
+    if (!this.loaded())
+      this.autoOpen.set(
+        new Set(
+          this.adapters()
+            .filter((adapter) => isErrorState(adapter.state))
+            .map((adapter) => this.rowKey(adapter)),
+        ),
+      );
+    this.loaded.set(true);
+    this.refreshing.set(false);
+    this.error.set(
+      this.responding().length ? '' : 'No instance answered. Adapter status could not be loaded.',
+    );
+  }
+
   control(adapter: Adapter, action: Lifecycle, receiver?: Receiver): void {
     const permission = receiver ? 'updateReceiver' : 'updateAdapter';
     if (!this.permissions().has(permission) || this.activeAction() || this.stale()) return;
@@ -553,40 +726,56 @@ export class AdapterStatus implements OnInit {
       incthread: 'Increase the number of threads of',
       decthread: 'Decrease the number of threads of',
     };
-    if (!window.confirm(`${label[action]} ${target} in configuration “${adapter.configuration}”?`))
+    const where = adapter.instance ? ` on instance “${adapter.instance.memberLabel}”` : '';
+    if (
+      !window.confirm(
+        `${label[action]} ${target} in configuration “${adapter.configuration}”${where}?`,
+      )
+    )
       return;
     this.activeAction.set(target);
     this.notice.set('');
     const path =
       this.adapterPath(adapter.configuration, adapter.name) +
       (receiver ? '/receivers/' + encodeURIComponent(receiver.name) : '');
-    this.http
-      .put(path, { action }, { observe: 'response' })
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => {
-          this.notice.set(
-            'Frank accepted the command. The status below comes from the next server check.',
-          );
-          this.refresh();
-          // One delayed refresh covers asynchronous transitions without continuous polling.
-          timer(900)
-            .pipe(takeUntilDestroyed(this.destroy))
-            .subscribe(() => {
-              this.activeAction.set('');
-              this.refresh();
-            });
-        },
-        error: (error: HttpErrorResponse) => {
-          this.activeAction.set('');
-          this.notice.set(
-            error.status === 403
-              ? 'Frank refused this action.'
-              : 'The command could not be executed.',
-          );
-          this.refresh();
-        },
-      });
+    // In 'All instances' gaat de actie naar het member van de rij, niet naar het sessiedoel.
+    const instance = adapter.instance;
+    const request = instance
+      ? from(
+          this.cluster.forMember(instance.memberId, () =>
+            this.http.put(path, { action }, { observe: 'response', context: MEMBER_CONTEXT }),
+          ),
+        ).pipe(
+          finalize(() => {
+            this.aggregator.invalidate(instance.memberId);
+            void this.cluster.restore();
+          }),
+        )
+      : this.http.put(path, { action }, { observe: 'response' });
+    request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: () => {
+        this.notice.set(
+          'Frank accepted the command. The status below comes from the next server check.',
+        );
+        this.refresh();
+        // One delayed refresh covers asynchronous transitions without continuous polling.
+        timer(900)
+          .pipe(takeUntilDestroyed(this.destroy))
+          .subscribe(() => {
+            this.activeAction.set('');
+            this.refresh();
+          });
+      },
+      error: (error: HttpErrorResponse) => {
+        this.activeAction.set('');
+        this.notice.set(
+          error.status === 403
+            ? 'Frank refused this action.'
+            : 'The command could not be executed.',
+        );
+        this.refresh();
+      },
+    });
   }
 
   private loadStatistics(configuration: string, name: string): void {
@@ -595,6 +784,10 @@ export class AdapterStatus implements OnInit {
     this.statistics.set(null);
     this.statisticsError.set('');
     this.statisticsLoading.set(true);
+    if (this.aggregated()) {
+      void this.loadAggregatedStatistics(configuration, name);
+      return;
+    }
     this.statisticsRequest = this.http
       .get<AdapterStatistics>(this.adapterPath(configuration, name) + '/statistics')
       .pipe(takeUntilDestroyed(this.destroy))
@@ -611,6 +804,61 @@ export class AdapterStatus implements OnInit {
         },
       });
   }
+
+  /** Dezelfde adapter op elke instantie; gemiddelden gewogen naar aantal metingen. */
+  private async loadAggregatedStatistics(configuration: string, name: string): Promise<void> {
+    const path = this.adapterPath(configuration, name) + '/statistics';
+    // 'Niet gedeployed' volgt uit de snapshot: de cluster-gateway geeft 500 i.p.v. 404.
+    const absent = new Set(
+      this.snapshots()
+        .filter(
+          (s) =>
+            s.reach === 'ok' &&
+            !s.adapters.some((a) => a.configuration === configuration && a.name === name),
+        )
+        .map((s) => s.member.id),
+    );
+    const asked = this.cluster.members().filter((m) => !absent.has(m.id));
+    const fetched = await this.aggregator.each(
+      () => this.http.get<AdapterStatistics>(path, { context: MEMBER_CONTEXT }),
+      asked,
+    );
+    const results = this.cluster
+      .members()
+      .map(
+        (member) =>
+          fetched.find((r) => r.member === member) ??
+          ({ member, reach: 'error', status: 404 } as MemberResult<AdapterStatistics>),
+      );
+    if (this.selected() !== name || this.configuration() !== configuration) return;
+    const answered = results.filter((r) => r.reach === 'ok' && r.value);
+    this.statisticsSources.set(
+      results.map((r) => ({
+        label: this.cluster.label(r.member),
+        key: this.cluster.key(r.member),
+        status: r.reach === 'ok' ? 'ok' : r.status === 404 ? 'missing' : r.reach,
+        count: r.value?.totalMessageProccessingTime?.count ?? 0,
+        avg: r.value?.totalMessageProccessingTime?.avg,
+        inError: r.value?.pipeline?.inError ?? 0,
+      })),
+    );
+    this.statisticsLoading.set(false);
+    if (!answered.length) {
+      this.statisticsError.set('No instance returned statistics for this adapter.');
+      return;
+    }
+    this.statistics.set(mergeStatistics(answered.map((r) => r.value!)));
+  }
+
+  sourceText(status: string): string {
+    return status === 'ok'
+      ? 'Included'
+      : status === 'missing'
+        ? 'Not deployed'
+        : this.reachText(status);
+  }
+
+  readonly allKey = ALL_MEMBERS;
 
   private updateQuery(queryParams: Record<string, string | null>): void {
     void this.router.navigate([], {

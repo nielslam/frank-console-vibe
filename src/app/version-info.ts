@@ -62,7 +62,7 @@ const RELEASES = 'https://github.com/frankframework/frankframework/releases';
       <h2 id="version-updates" class="section-title">New versions</h2>
       <p>
         The console does not check for updates automatically and sends no instance data outside.
-          Compare the version above with the releases page.
+        Compare the version above with the releases page.
       </p>
       <a class="btn" [href]="releases" target="_blank" rel="noopener noreferrer"
         ><wf-icon name="external" [size]="16" />Frank!Framework releases<span

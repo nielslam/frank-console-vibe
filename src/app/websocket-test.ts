@@ -20,9 +20,7 @@ type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
       <div>
         <p class="eyebrow">Advanced · Diagnostics</p>
         <h1>WebSocket Test</h1>
-        <p>
-          Check whether live updates work: Frank sends a test message back via the WebSocket.
-        </p>
+        <p>Check whether live updates work: Frank sends a test message back via the WebSocket.</p>
       </div>
       <div class="header-actions">
         <wf-status-chip [tone]="tones[state()]">{{ labels[state()] }}</wf-status-chip>

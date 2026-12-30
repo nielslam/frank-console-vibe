@@ -1,7 +1,11 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { adapterTotals, errorRate, groupReplicas } from './aggregate';
+import { Aggregator } from './aggregator';
+import { ClusterService, REACH_TEXT } from './cluster';
 import { FrankApi } from './frank-api';
 import { BarChart, BarDatum, Stat, compact, formatValue, share } from './wearefrank/chart';
 import { Icon } from './wearefrank/icon';
@@ -13,6 +17,8 @@ interface AdapterRow {
   messagesProcessed?: number;
   messagesInError?: number;
   errorStoreMessageCount?: number;
+  /** All instances: op hoeveel instanties deze adapter staat, met tellingen per instantie. */
+  instances?: string;
 }
 
 export type SortKey = 'name' | 'processed' | 'inError' | 'errorStore';
@@ -58,13 +64,18 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
  */
 @Component({
   selector: 'app-statistics-overview',
-  imports: [BarChart, Icon, RouterLink, Stat],
+  imports: [BarChart, DatePipe, Icon, RouterLink, Stat],
   template: `
     <header class="page-header status-header">
       <div>
         <p class="eyebrow">Overview</p>
         <h1>Statistics</h1>
-        <p>Messages and errors per adapter since each adapter started.</p>
+        <p>
+          Messages and errors per adapter since each adapter started.
+          @if (aggregated()) {
+            Summed over all instances.
+          }
+        </p>
       </div>
       <button type="button" class="btn" (click)="load()" [disabled]="loading()">
         <wf-icon name="refresh" [size]="16" />Refresh
@@ -76,6 +87,19 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
         <span class="banner__icon" aria-hidden="true">▲</span>
         <strong class="banner__title">{{ error() }}</strong>
       </div>
+    }
+    @if (aggregated() && !loading()) {
+      <p class="muted" data-testid="answered">
+        Based on {{ answered().length }} of {{ breakdown().length }} instances:
+        {{ answered().join(', ') || 'none' }}.
+      </p>
+      @if (missing()) {
+        <div class="banner banner--warn" role="status">
+          <span class="banner__icon" aria-hidden="true">▲</span>
+          <strong class="banner__title">Partial data</strong>
+          <span>{{ missing() }} did not answer and is not included in the totals.</span>
+        </div>
+      }
     }
     @if (loading() && !rows().length) {
       <p role="status">Loading statistics…</p>
@@ -113,6 +137,76 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
           empty="No messages in error. Everything was processed without errors."
         />
       </div>
+
+      @if (aggregated()) {
+        <section class="panel chart-panel" aria-labelledby="per-instance-title">
+          <h2 id="per-instance-title">Per instance</h2>
+          <p class="muted">
+            One row per instance on the same scale. The error rate is errors divided by messages
+            processed on that instance; the total row divides the summed counts.
+          </p>
+          <div class="table-scroll">
+            <table class="table" data-testid="statistics-per-instance">
+              <thead>
+                <tr>
+                  <th scope="col">Instance</th>
+                  <th scope="col">Data</th>
+                  <th scope="col" class="num">Processed</th>
+                  <th scope="col" class="num">In error</th>
+                  <th scope="col" class="num">Error rate</th>
+                  <th scope="col" class="num">Error store</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of breakdown(); track row.key) {
+                  <tr>
+                    <th scope="row">{{ row.label }}</th>
+                    <td>
+                      {{ reachText(row.reach) }}
+                      @if (row.fetchedAt) {
+                        <span class="sub">{{ row.fetchedAt | date: 'HH:mm:ss' }}</span>
+                      }
+                    </td>
+                    @if (row.totals; as t) {
+                      <td class="num">
+                        <span class="mini">
+                          <span class="mini__track" aria-hidden="true"
+                            ><span
+                              class="mini__bar"
+                              [style.width.%]="share(t.processed, maxInstanceProcessed())"
+                            ></span
+                          ></span>
+                          {{ format(t.processed) }}
+                        </span>
+                      </td>
+                      <td class="num" [class.bad]="t.inError > 0">{{ format(t.inError) }}</td>
+                      <td class="num">{{ rate(t.processed, t.inError) }}</td>
+                      <td class="num">{{ format(t.errorStore) }}</td>
+                    } @else {
+                      <td class="num">–</td>
+                      <td class="num">–</td>
+                      <td class="num">–</td>
+                      <td class="num">–</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">All instances that answered</th>
+                  <td></td>
+                  <td class="num">{{ format(sum('messagesProcessed')) }}</td>
+                  <td class="num">{{ format(sum('messagesInError')) }}</td>
+                  <td class="num" data-testid="total-rate">
+                    {{ rate(sum('messagesProcessed'), sum('messagesInError')) }}
+                  </td>
+                  <td class="num">{{ format(sum('errorStoreMessageCount')) }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      }
 
       <section class="panel" aria-labelledby="stats-table-title">
         <div class="table-head">
@@ -168,6 +262,9 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
                       {{ row.name }}
                     }
                     <span class="sub">{{ row.configuration }}</span>
+                    @if (row.instances) {
+                      <span class="sub">{{ row.instances }}</span>
+                    }
                   </th>
                   <td class="num">
                     <span class="mini">
@@ -296,6 +393,32 @@ export class StatisticsOverview implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly cluster = inject(ClusterService);
+  private readonly aggregator = inject(Aggregator);
+  readonly aggregated = this.cluster.aggregated;
+  readonly breakdown = computed(() =>
+    this.aggregator.snapshots().map((snapshot) => ({
+      key: this.cluster.key(snapshot.member),
+      label: this.cluster.label(snapshot.member),
+      reach: snapshot.reach,
+      fetchedAt: snapshot.fetchedAt,
+      totals: snapshot.reach === 'ok' ? adapterTotals(snapshot.adapters) : null,
+    })),
+  );
+  readonly answered = computed(() =>
+    this.breakdown()
+      .filter((row) => row.totals)
+      .map((row) => row.label),
+  );
+  readonly missing = computed(() =>
+    this.aggregator
+      .missing()
+      .map((s) => this.cluster.label(s.member))
+      .join(', '),
+  );
+  readonly maxInstanceProcessed = computed(() =>
+    Math.max(0, ...this.breakdown().map((row) => row.totals?.processed ?? 0)),
+  );
 
   readonly rows = signal<AdapterRow[]>([]);
   readonly loading = signal(false);
@@ -359,7 +482,49 @@ export class StatisticsOverview implements OnInit {
     });
   }
 
+  reachText(reach: string): string {
+    return REACH_TEXT[reach] ?? reach;
+  }
+
+  /** Gewogen: som fouten / som verwerkt. */
+  rate(processed: number, inError: number): string {
+    const value = errorRate(processed, inError);
+    return value == null
+      ? '–'
+      : value.toLocaleString('en-GB', { style: 'percent', maximumFractionDigits: 2 });
+  }
+
+  /** All instances: replica's van dezelfde adapter als één rij, met de tellingen per instantie. */
+  private async loadAggregated(): Promise<void> {
+    this.loading.set(true);
+    await this.aggregator.refresh(this.rows().length ? 0 : 15_000);
+    const groups = groupReplicas(this.aggregator.adapters(), this.aggregator.responding());
+    this.rows.set(
+      groups.map((group) => ({
+        configuration: group.configuration,
+        name: group.name,
+        state: group.state,
+        messagesProcessed: group.processed,
+        messagesInError: group.inError,
+        errorStoreMessageCount: group.errorStore,
+        instances: group.rows
+          .map((row) => `${row.instance?.memberLabel}: ${formatValue(row.messagesProcessed ?? 0)}`)
+          .join(' · '),
+      })),
+    );
+    this.loading.set(false);
+    this.error.set(
+      this.aggregator.responding().length
+        ? ''
+        : 'No instance answered. Statistics could not be loaded.',
+    );
+  }
+
   load(): void {
+    if (this.aggregated()) {
+      void this.loadAggregated();
+      return;
+    }
     this.loading.set(true);
     this.http
       .get<Record<string, AdapterRow>>(this.api.apiRoot + 'adapters', {
@@ -384,9 +549,7 @@ export class StatisticsOverview implements OnInit {
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(
-            `Statistics could not be loaded (${error.status || 'network error'}).`,
-          );
+          this.error.set(`Statistics could not be loaded (${error.status || 'network error'}).`);
         },
       });
   }

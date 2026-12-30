@@ -30,7 +30,7 @@ export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; items: s
   {
     id: 'overzicht',
     label: 'Overview',
-    items: ['/status', '/statistics', '/configurations/manage', '/configurations'],
+    items: ['/instances', '/status', '/statistics', '/configurations/manage', '/configurations'],
   },
   {
     id: 'testen',
@@ -126,6 +126,15 @@ export function permitted(item: Pick<Destination, 'permission'>, permissions: Re
 }
 
 export const NAVIGATION: Destination[] = [
+  // Alleen zichtbaar met clusterleden: de shell kent dan het afgeleide recht CLUSTER_PERMISSION toe.
+  {
+    path: '/instances',
+    title: 'Instances',
+    icon: '▦',
+    group: 'overzicht',
+    permission: 'clusterMembers',
+    synonyms: ['Cluster', 'Members', 'Instanties', 'Nodes', 'Replicas', 'Servers'],
+  },
   {
     path: '/statistics',
     title: 'Statistics',
@@ -263,7 +272,13 @@ export const NAVIGATION: Destination[] = [
     primary: false,
     parent: '/configurations/manage',
     permission: 'uploadConfiguration',
-    synonyms: ['Upload Config', 'Configuratie uploaden', 'Uploaden', 'New version', 'Nieuwe versie'],
+    synonyms: [
+      'Upload Config',
+      'Configuratie uploaden',
+      'Uploaden',
+      'New version',
+      'Nieuwe versie',
+    ],
   },
   {
     path: '/scheduler',
@@ -542,15 +557,7 @@ export const NAVIGATION: Destination[] = [
     icon: '⚿',
     group: 'beheer',
     permission: 'getSecurityItems',
-    synonyms: [
-      'Security',
-      'Beveiliging',
-      'Certificates',
-      'Certificaten',
-      'Rollen',
-      'Roles',
-      'TLS',
-    ],
+    synonyms: ['Security', 'Beveiliging', 'Certificates', 'Certificaten', 'Rollen', 'Roles', 'TLS'],
   },
   // Geen upstream-routeguard; getServiceListeners staat voor "iedere consolerol".
   {
@@ -599,15 +606,25 @@ export interface SearchSource {
     receivers?: string[];
     /** Alleen receivernaam en opslagstatus; nooit tellingen, berichten of payloads. */
     stores?: ReadonlyArray<{ receiver: string; state: string }>;
+    /** All instances: de instantie van deze rij; links openen op dat member. */
+    instance?: { key: string; label: string };
   }>;
   /** Recent geteste adapters (Pipeline testen); alleen configuratie en adapternaam. */
   recent?: ReadonlyArray<{ configuration: string; adapter: string }>;
   /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
   jobs?: ReadonlyArray<{ group: string; name: string }>;
+  /** Clusterleden (A7): sleutel voor `?member=`, naam voor mensen, host, adres en versie. */
+  instances?: ReadonlyArray<{
+    key: string;
+    label: string;
+    host: string;
+    address: string;
+    version?: string;
+  }>;
 }
 
 export type SearchGroup =
-  'Recent' | 'Pages' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
+  'Recent' | 'Pages' | 'Instances' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
 
 export interface SearchEntry {
   id: string;
@@ -628,6 +645,7 @@ export interface SearchResult extends SearchEntry {
 export const GROUPS: SearchGroup[] = [
   'Recent',
   'Pages',
+  'Instances',
   'Configurations',
   'Adapters',
   'Message storage',
@@ -649,6 +667,12 @@ function normalize(value: string): string {
 
 function link(path: string, params: Record<string, string>): string {
   return path + '?' + new URLSearchParams(params).toString();
+}
+
+/** Voegt `member=` toe voor een rij uit 'All instances'. */
+function onMember(url: string, instance?: { key: string }): string {
+  if (!instance) return url;
+  return url + (url.includes('?') ? '&' : '?') + new URLSearchParams({ member: instance.key });
 }
 
 export function buildIndex(source: SearchSource): SearchEntry[] {
@@ -694,6 +718,18 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
         ],
       });
     }
+  // Instanties zijn console-breed zichtbaar; kiezen wisselt alleen het doel, niet de app.
+  for (const instance of source.instances ?? []) {
+    entries.push({
+      id: 'instance:' + instance.key,
+      group: 'Instances',
+      title: instance.label,
+      context: ['Instance', instance.address, instance.version].filter(Boolean).join(' · '),
+      url: link('/status', { member: instance.key }),
+      icon: '▦',
+      terms: [instance.label, instance.key, instance.host, instance.address, 'Instance'],
+    });
+  }
   // Versiebeheer bestaat alleen voor databaseconfiguraties en volgt het eigen leesrecht.
   if (allowed('getConfigurationDetailsByName'))
     for (const configuration of source.configurations ?? []) {
@@ -741,14 +777,23 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
     });
   }
   for (const adapter of source.adapters ?? []) {
+    const at = adapter.instance ? '@' + adapter.instance.key : '';
+    const where = adapter.instance?.label ?? environment;
     entries.push({
-      id: `adapter:${adapter.configuration}/${adapter.name}`,
+      id: `adapter:${adapter.configuration}/${adapter.name}${at}`,
       group: 'Adapters',
       title: adapter.name,
-      context: [adapter.configuration, environment].filter(Boolean).join(' · '),
-      url: link('/status', { configuration: adapter.configuration, adapter: adapter.name }),
+      context: [adapter.configuration, where].filter(Boolean).join(' · '),
+      url: onMember(
+        link('/status', { configuration: adapter.configuration, adapter: adapter.name }),
+        adapter.instance,
+      ),
       icon: '◷',
-      terms: [adapter.name, ...(adapter.receivers ?? [])],
+      terms: [
+        adapter.name,
+        ...(adapter.receivers ?? []),
+        ...(adapter.instance ? [adapter.instance.label, adapter.instance.key] : []),
+      ],
     });
     // Taken per adapter: in één stap naar statistieken, foutopslag of testen.
     const tasks: Array<[string, string, string, string[]]> = [];
@@ -782,11 +827,11 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       ]);
     for (const [task, url, icon, legacy] of tasks)
       entries.push({
-        id: `adapter-${task}:${adapter.configuration}/${adapter.name}`,
+        id: `adapter-${task}:${adapter.configuration}/${adapter.name}${at}`,
         group: 'Adapters',
         title: `${adapter.name} · ${task}`,
-        context: [adapter.configuration, environment].filter(Boolean).join(' · '),
-        url,
+        context: [adapter.configuration, where].filter(Boolean).join(' · '),
+        url: onMember(url, adapter.instance),
         icon,
         terms: [
           `${adapter.name} · ${task}`,
@@ -801,17 +846,22 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
     for (const store of adapter.stores ?? []) {
       const title = `${storeTitle({ source: 'receivers', processState: store.state })} · ${store.receiver}`;
       entries.push({
-        id: `store:${adapter.configuration}/${adapter.name}/${store.receiver}/${store.state}`,
+        id: `store:${adapter.configuration}/${adapter.name}/${store.receiver}/${store.state}${adapter.instance ? '@' + adapter.instance.key : ''}`,
         group: 'Message storage',
         title,
-        context: [adapter.name, adapter.configuration, environment].filter(Boolean).join(' · '),
-        url: storePath({
-          configuration: adapter.configuration,
-          adapter: adapter.name,
-          source: 'receivers',
-          sourceName: store.receiver,
-          processState: store.state,
-        }),
+        context: [adapter.name, adapter.configuration, adapter.instance?.label ?? environment]
+          .filter(Boolean)
+          .join(' · '),
+        url: onMember(
+          storePath({
+            configuration: adapter.configuration,
+            adapter: adapter.name,
+            source: 'receivers',
+            sourceName: store.receiver,
+            processState: store.state,
+          }),
+          adapter.instance,
+        ),
         icon: '▣',
         terms: [
           title,

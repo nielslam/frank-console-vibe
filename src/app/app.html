@@ -3,12 +3,7 @@
   @if (!bare()) {
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="rail">
-        <a
-          class="brand"
-          routerLink="/status"
-          aria-label="Frank!Console home"
-          title="Frank!Console"
-        >
+        <a class="brand" routerLink="/status" aria-label="Frank!Console home" title="Frank!Console">
           <span class="brand-mark" aria-hidden="true">!</span>
           <span class="brand-name visually-hidden">Frank!Console</span>
         </a>
@@ -42,14 +37,16 @@
           <div class="context-header">
             <span class="context-tile" aria-hidden="true">!</span>
             <div class="context-text">
-              <strong class="context-name">{{ server.instance.name }}</strong>
+              <strong class="context-name">{{ instance()?.label ?? server.instance.name }}</strong>
               <span class="context-sub"
                 >Frank!Framework <code>{{ server.framework.version }}</code></span
               >
-              <span class="context-stage"
-                ><span class="visually-hidden">Environment </span
-                ><wf-dtap-chip [stage]="server['dtap.stage']"
-              /></span>
+              @if (environment()?.stage) {
+                <span class="context-stage"
+                  ><span class="visually-hidden">Environment </span
+                  ><wf-dtap-chip [stage]="environment()!.stage"
+                /></span>
+              }
             </div>
           </div>
           <button
@@ -110,6 +107,101 @@
           <span class="breadcrumb-sep" aria-hidden="true">›</span>
           <strong aria-current="page">{{ pageTitle() }}</strong>
         </nav>
+        @if (instance(); as current) {
+          <div
+            class="instance-switch"
+            (keydown.escape)="closeSwitch(true)"
+            (focusout)="onSwitchFocusOut($event)"
+          >
+            <button
+              type="button"
+              class="instance-badge"
+              [class]="'instance-badge instance-badge--' + current.reach"
+              aria-controls="instance-menu"
+              [attr.aria-expanded]="switchOpen()"
+              [attr.aria-label]="
+                'Instance: ' +
+                current.label +
+                ', ' +
+                current.host +
+                ', ' +
+                current.address +
+                '. Switch instance'
+              "
+              data-testid="instance-badge"
+              (click)="switchOpen.set(!switchOpen())"
+            >
+              <span class="instance-dot" aria-hidden="true"></span>
+              <span class="instance-text">
+                <span class="instance-kicker">Instance</span>
+                <strong>{{ current.label }}</strong>
+                <span class="instance-meta"
+                  >{{ current.host }} · {{ current.address }}
+                  @if (current.version) {
+                    · {{ current.version }}
+                  }
+                  @if (current.reach !== 'ok') {
+                    · {{ reachText(current.reach) }}
+                  }
+                </span>
+              </span>
+              <wf-icon name="grid" [size]="14" />
+            </button>
+            @if (switchOpen()) {
+              <ul id="instance-menu" class="instance-menu" aria-label="Instances">
+                @if (cluster.members().length > 1) {
+                  <li>
+                    <button
+                      type="button"
+                      data-testid="switch-all"
+                      [attr.aria-current]="cluster.aggregated() ? 'true' : null"
+                      (click)="switchToAll()"
+                    >
+                      <span class="instance-dot" aria-hidden="true"></span>
+                      <span class="instance-text">
+                        <strong>All instances</strong>
+                        <span class="instance-meta"
+                          >Combined view of {{ cluster.members().length }} instances</span
+                        >
+                      </span>
+                    </button>
+                  </li>
+                }
+                @for (member of cluster.members(); track member.id) {
+                  <li>
+                    <button
+                      type="button"
+                      [attr.aria-current]="member.id === cluster.selectedId() ? 'true' : null"
+                      (click)="switchTo(member)"
+                    >
+                      <span
+                        class="instance-dot instance-dot--{{ reachOf(member) }}"
+                        aria-hidden="true"
+                      ></span>
+                      <span class="instance-text">
+                        <strong>{{ switchLabel(member) }}</strong>
+                        <span class="instance-meta"
+                          >{{ reachText(reachOf(member)) }} · {{ memberHost(member) }} ·
+                          {{ member.address }}
+                          @if (member.attributes?.version) {
+                            · {{ member.attributes?.version }}
+                          }
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                }
+                @if (links().has('clusterMembers')) {
+                  <li>
+                    <a routerLink="/instances" (click)="switchOpen.set(false)"
+                      >Instances overview…</a
+                    >
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
         @if (state() === 'ready') {
           <div class="topbar-tools">
             <app-command-palette [environment]="environment()" />
@@ -119,6 +211,15 @@
       </header>
     }
     <main id="main-content" class="content" tabindex="-1" #main>
+      @if (cluster.unknownKey(); as unknown) {
+        <p class="banner banner--warn" role="status">
+          <span class="banner__icon" aria-hidden="true">▲</span>
+          <span
+            >Instance “{{ unknown }}” is not part of the cluster (anymore). Showing
+            {{ instance()?.label }} instead.</span
+          >
+        </p>
+      }
       @switch (state()) {
         @case ('loading') {
           <p role="status" class="visually-hidden">Loading Frank!Console…</p>
@@ -180,7 +281,9 @@
           </section>
         }
         @case ('ready') {
-          @if (allowed()) {
+          @if (allowed() && needsInstance()) {
+            <app-instance-picker [page]="pageTitle()" />
+          } @else if (allowed()) {
             <router-outlet />
           } @else {
             <section class="empty-state" role="alert">

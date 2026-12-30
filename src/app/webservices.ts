@@ -141,8 +141,7 @@ import { Icon } from './wearefrank/icon';
             @for (service of current.services; track service.name) {
               <li>
                 <a [href]="rest(service.uriPattern ?? service.name)" target="_blank" rel="noopener"
-                  >{{ service.name
-                  }}<span class="visually-hidden"> (opens a new tab)</span></a
+                  >{{ service.name }}<span class="visually-hidden"> (opens a new tab)</span></a
                 >
                 @if (service.method) {
                   <span class="hint"> {{ service.method }}</span>
@@ -155,7 +154,12 @@ import { Icon } from './wearefrank/icon';
         }
       </section>
     } @else if (!error()) {
-      <div class="skeleton" role="status" aria-label="Loading webservices" style="height: 8rem"></div>
+      <div
+        class="skeleton"
+        role="status"
+        aria-label="Loading webservices"
+        style="height: 8rem"
+      ></div>
     }
   `,
   styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],

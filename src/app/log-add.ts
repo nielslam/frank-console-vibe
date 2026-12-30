@@ -22,15 +22,11 @@ export function validLoggerName(name: string): boolean {
       <div>
         <p class="eyebrow">Log Settings</p>
         <h1>Add Logger</h1>
-        <p>
-          Add a log definition for a package or class. Reconfiguring removes it again.
-        </p>
+        <p>Add a log definition for a package or class. Reconfiguring removes it again.</p>
       </div>
     </header>
     <p class="back">
-      <a routerLink="/logging/settings"
-        ><wf-icon name="back" [size]="16" />Back to Log Settings</a
-      >
+      <a routerLink="/logging/settings"><wf-icon name="back" [size]="16" />Back to Log Settings</a>
     </p>
     @if (error()) {
       <div class="banner banner--danger" role="alert">

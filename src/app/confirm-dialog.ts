@@ -1,4 +1,14 @@
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
+import { ClusterService, memberHost } from './cluster';
 import { Icon } from './wearefrank/icon';
 
 export interface Confirmation {
@@ -39,6 +49,10 @@ export interface Confirmation {
         </div>
         <p id="confirm-consequence" class="modal__description">{{ current.consequence }}</p>
         <dl class="confirm-target">
+          @if (instance(); as target) {
+            <dt>Instance</dt>
+            <dd class="mono" data-testid="confirm-instance">{{ target }}</dd>
+          }
           @for (row of current.target; track row.label) {
             <dt>{{ row.label }}</dt>
             <dd class="mono">{{ row.value }}</dd>
@@ -108,6 +122,14 @@ export interface Confirmation {
 })
 export class ConfirmDialog {
   readonly confirmation = input<Confirmation | null>(null);
+  private readonly cluster = inject(ClusterService);
+  /** In een cluster noemt elke bevestiging de instantie waarop de actie uitgevoerd wordt. */
+  readonly instance = computed(() => {
+    const member = this.cluster.selected();
+    return member
+      ? `${this.cluster.label(member)} · ${member.attributes?.name ?? memberHost(member)} · ${member.address}`
+      : '';
+  });
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');

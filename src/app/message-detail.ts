@@ -191,9 +191,7 @@ export class MessageDetail implements OnInit {
           queryParams: this.listQuery(),
           state: {
             notice:
-              pending === 'resend'
-                ? `Message ${ids[0]} resent.`
-                : `Message ${ids[0]} deleted.`,
+              pending === 'resend' ? `Message ${ids[0]} resent.` : `Message ${ids[0]} deleted.`,
           },
         });
       },
