@@ -1,108 +1,91 @@
-<header class="page-header">
-  <div>
-    <h1>Manage Configurations</h1>
-    <p>
-      Overview of all loaded configurations. Versions exist for configurations from the database
-      @if (rows()) {
-        ({{ databaseCount() }} of {{ rows()!.length }}).
-      }
-    </p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-    <wf-action-menu
-      label="More actions"
-      ariaLabel="More configuration actions"
-      [items]="pageActions()"
-      (selected)="onPageAction($event)"
-    />
-    @if (can('uploadConfiguration')) {
-      <a class="btn btn--primary" routerLink="/configurations/upload">
-        <wf-icon name="upload" [size]="16" />Upload Configuration
-      </a>
+<wf-page-header heading="Manage Configurations">
+  <span context>
+    Overview of all loaded configurations. Versions exist for configurations from the database
+    @if (rows()) {
+      ({{ databaseCount() }} of {{ rows()!.length }}).
     }
-  </div>
-</header>
+  </span>
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+  <wf-action-menu
+    secondary
+    label="More actions"
+    ariaLabel="More configuration actions"
+    [items]="pageActions()"
+    (selected)="onPageAction($event)"
+  />
+  @if (can('uploadConfiguration')) {
+    <a primary ff-button routerLink="/configurations/upload">
+      <wf-icon name="upload" [size]="16" />Upload Configuration
+    </a>
+  }
+</wf-page-header>
 
 @if (notice(); as note) {
-  <div
-    class="banner banner--{{ note.tone }}"
-    [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
-  >
-    <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
-    <span>{{ note.text }}</span>
-  </div>
+  <ff-page-banner class="gap" [status]="bannerStatus(note.tone)" [title]="note.text" />
 }
 @if (busy()) {
   <p class="muted" role="status">Reloading {{ busy() }}…</p>
 }
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>{{ error() }}</span>
-  </div>
+  <ff-page-banner class="gap" status="error" [title]="error()" />
 }
 
 @if (rows(); as all) {
   @if (!all.length) {
-    <section class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-      <h2>No configurations yet</h2>
-      <p>This instance has no loaded configuration. Upload a .zip or .jar to get started.</p>
+    <ff-empty-state
+      [level]="2"
+      title="No configurations yet"
+      description="This instance has no loaded configuration. Upload a .zip or .jar to get started."
+    >
       @if (can('uploadConfiguration')) {
-        <div class="actions">
-          <a class="btn btn--primary" routerLink="/configurations/upload">
-            <wf-icon name="upload" [size]="16" />Upload Configuration
-          </a>
-        </div>
+        <a ff-button routerLink="/configurations/upload">
+          <wf-icon name="upload" [size]="16" />Upload Configuration
+        </a>
       }
-    </section>
+    </ff-empty-state>
   } @else {
     <div class="toolbar config-toolbar">
-      <label class="visually-hidden" for="config-search">Search configuration</label>
-      <input
-        id="config-search"
-        type="search"
+      <ff-search
+        class="toolbar__search"
+        aria-label="Search configuration"
         placeholder="Search by name, version, source, file or user"
-        autocomplete="off"
         [value]="query()"
-        (input)="search($any($event.target).value)"
+        (valueChange)="search($event)"
       />
       <span class="muted" aria-live="polite">{{ visible().length }} of {{ all.length }}</span>
     </div>
 
     @if (!visible().length) {
-      <section class="empty-state">
-        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-        <h2>No configuration found</h2>
-        <p>Nothing matches “{{ query() }}”.</p>
-        <div class="actions">
-          <button type="button" class="btn" (click)="search('')">Clear search term</button>
-        </div>
-      </section>
+      <ff-empty-state
+        [level]="2"
+        title="No configuration found"
+        [description]="'Nothing matches “' + query() + '”.'"
+      >
+        <button ff-button variant="secondary" (click)="search('')">Clear search term</button>
+      </ff-empty-state>
     } @else {
-      <div class="table-scroll">
-        <table class="table config-table">
+      <ff-table-container>
+        <table ff-table class="config-table">
           <caption class="visually-hidden">
             Configurations with status, source and version
           </caption>
           <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Status</th>
-              <th scope="col" class="col-optional">Source</th>
-              <th scope="col" class="col-optional">Version</th>
-              <th scope="col" class="col-optional">File</th>
-              <th scope="col" class="col-optional">Uploaded</th>
-              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            <tr ff-header-row>
+              <th ff-header-cell>Name</th>
+              <th ff-header-cell>Status</th>
+              <th ff-header-cell class="col-optional">Source</th>
+              <th ff-header-cell class="col-optional">Version</th>
+              <th ff-header-cell class="col-optional">File</th>
+              <th ff-header-cell class="col-optional">Uploaded</th>
+              <th ff-header-cell><span class="visually-hidden">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             @for (row of visible(); track row.name) {
-              <tr [class.row--error]="row.exception">
+              <tr ff-row [class.row--error]="row.exception">
                 <th scope="row">
                   @if (hasVersions(row) && can('getConfigurationDetailsByName')) {
                     <a [routerLink]="['/configurations/manage', row.name]">{{ row.name }}</a>
@@ -113,20 +96,20 @@
                     <span class="row-exception">{{ truncate(row.exception, 300) }}</span>
                   }
                 </th>
-                <td>
+                <td ff-cell>
                   <wf-status-chip [tone]="stateChip(row).tone">{{
                     stateChip(row).label
                   }}</wf-status-chip>
                 </td>
-                <td class="col-optional">
-                  <span class="code-chip">{{ loaderLabel(row.type) }}</span>
+                <td ff-cell class="col-optional">
+                  <code ff-code>{{ loaderLabel(row.type) }}</code>
                   @if (row.parent) {
                     <span class="muted"> · inherits from {{ row.parent }}</span>
                   }
                 </td>
-                <td class="mono col-optional">{{ row.version || '–' }}</td>
-                <td class="mono col-optional">{{ row.filename || '–' }}</td>
-                <td class="col-optional">
+                <td ff-cell kind="mono" class="col-optional">{{ row.version || '–' }}</td>
+                <td ff-cell kind="mono" class="col-optional">{{ row.filename || '–' }}</td>
+                <td ff-cell class="col-optional">
                   @if (row.created) {
                     <span class="mono">{{ row.created.slice(0, 16) }}</span>
                     @if (row.user) {
@@ -136,7 +119,7 @@
                     –
                   }
                 </td>
-                <td class="cell-actions">
+                <td ff-cell kind="actions">
                   <wf-action-menu
                     [ariaLabel]="'Actions for ' + row.name"
                     [items]="rowActions(row)"
@@ -147,11 +130,13 @@
             }
           </tbody>
         </table>
-      </div>
+      </ff-table-container>
     }
   }
 } @else if (!error()) {
-  <div class="skeleton" style="height: 12rem" aria-label="Loading configurations" role="status"></div>
+  <div role="status" aria-label="Loading configurations" aria-busy="true" class="loading">
+    <ff-skeleton shape="block" />
+  </div>
 }
 
 <app-confirm-dialog

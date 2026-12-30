@@ -4,10 +4,6 @@
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 8px 16px;
   margin: 0 0 16px;
-  padding: 12px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
   font-size: 0.8125rem;
 }
 .version-legend dt {
@@ -15,30 +11,26 @@
 }
 .version-legend dd {
   margin: 0;
-  color: var(--color-muted);
+  color: var(--ff-color-text-secondary);
 }
 .compare-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: end;
   gap: 8px 12px;
   margin: 0 0 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-subtle);
 }
-.compare-bar .muted {
-  margin-right: auto;
+.compare-bar ff-form-field {
+  min-width: 12rem;
 }
 .compare {
   margin-top: 24px;
 }
 .compare-file {
   margin: 0 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  border: 1px solid var(--ff-color-border-default);
+  border-radius: var(--ff-radius-card);
+  background: var(--ff-color-bg-surface);
   overflow: hidden;
 }
 .compare-file > summary {
@@ -48,17 +40,17 @@
   gap: 8px;
   padding: 8px 12px;
   cursor: pointer;
-  font: 0.75rem var(--font-mono);
+  font: 0.75rem var(--ff-font-family-mono);
 }
 .diff {
   margin: 0;
   padding: 4px 0;
   overflow-x: auto;
-  border-top: 1px solid var(--color-border);
-  font: 0.75rem/1.55 var(--font-mono);
+  border-top: 1px solid var(--ff-color-border-default);
+  font: 0.75rem/1.55 var(--ff-font-family-mono);
 }
 .diff:focus-visible {
-  outline: 2px solid var(--color-focus, currentColor);
+  outline: 2px solid var(--ff-color-focus-ring);
   outline-offset: 2px;
 }
 .diff__line {
@@ -69,20 +61,20 @@
 }
 .diff__num {
   padding-right: 8px;
-  color: var(--color-muted);
+  color: var(--ff-color-text-secondary);
   text-align: right;
   user-select: none;
 }
 .diff__line--add {
-  background: var(--color-success-soft);
-  color: var(--color-success-text);
+  background: var(--ff-color-status-success-bg);
+  color: var(--ff-color-status-success-fg);
 }
 .diff__line--del {
-  background: var(--color-danger-tint);
-  color: var(--color-danger-text);
+  background: var(--ff-color-status-error-bg);
+  color: var(--ff-color-status-error-fg);
 }
 .diff__line--gap {
-  color: var(--color-muted);
-  background: var(--color-surface-subtle);
+  color: var(--ff-color-text-secondary);
+  background: var(--ff-color-bg-subtle);
   font-style: italic;
 }

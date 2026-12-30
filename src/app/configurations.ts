@@ -418,3 +418,10 @@ export async function compareArchives(
   }
   return result;
 }
+
+/** Meldingstoon van de configuratieschermen naar de status van `ff-page-banner`. */
+export function bannerStatus(
+  tone: 'success' | 'warn' | 'danger' | 'info',
+): 'success' | 'warning' | 'error' | 'info' {
+  return tone === 'warn' ? 'warning' : tone === 'danger' ? 'error' : tone;
+}

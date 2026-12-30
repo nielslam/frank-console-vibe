@@ -1,17 +1,11 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Configurations</p>
-    <h1>Show Configuration</h1>
-    <p>
-      Read-only. The chosen configuration, adapter and view are kept in the URL and can be shared.
-    </p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="copy()" [disabled]="xml() === null">
-      <wf-icon name="file" [size]="16" />Copy XML
-    </button>
-  </div>
-</header>
+<wf-page-header
+  heading="Show Configuration"
+  context="Read-only. The chosen configuration, adapter and view are kept in the URL and can be shared."
+>
+  <button primary ff-button variant="secondary" (click)="copy()" [disabled]="xml() === null">
+    <wf-icon name="file" [size]="16" />Copy XML
+  </button>
+</wf-page-header>
 
 <p class="back">
   <a routerLink="/configurations/manage"
@@ -20,24 +14,20 @@
 </p>
 
 <div class="xml-controls">
-  <div class="field">
-    <label for="xml-configuration">Configuration</label>
-    <select id="xml-configuration" [value]="name()" (change)="choose($any($event.target).value)">
-      <option value="" [selected]="!name()">All configurations</option>
-      @for (row of names(); track row.name) {
-        <option [value]="row.name" [selected]="row.name === name()">{{ row.name }}</option>
-      }
-    </select>
-  </div>
-  <div class="field">
-    <span class="field__label" id="xml-mode">View</span>
-    <div class="segmented" role="group" aria-labelledby="xml-mode">
-      <button type="button" [attr.aria-pressed]="loaded()" (click)="setLoaded(true)">Loaded</button>
-      <button type="button" [attr.aria-pressed]="!loaded()" (click)="setLoaded(false)">
-        Original
-      </button>
-    </div>
-  </div>
+  <ff-form-field class="xml-field" label="Configuration">
+    <ff-select
+      [options]="configurationOptions()"
+      [value]="name()"
+      (valueChange)="choose($event ?? '')"
+    />
+  </ff-form-field>
+  <ff-form-field label="View">
+    <ff-segmented-control
+      [options]="viewOptions"
+      [value]="loaded() ? 'loaded' : 'original'"
+      (valueChange)="setLoaded($event === 'loaded')"
+    />
+  </ff-form-field>
   @if (adapter()) {
     <p class="muted">
       Adapter <strong>{{ adapter() }}</strong>
@@ -52,29 +42,32 @@
 }
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="error()" />
 } @else if (xml() === null) {
-  <div class="skeleton" style="height: 16rem" aria-label="Loading XML" role="status"></div>
+  <div role="status" aria-label="Loading XML" aria-busy="true" class="loading loading--tall">
+    <ff-skeleton shape="block" />
+  </div>
 } @else if (xml() === '') {
   <p class="muted" role="status">No XML was returned for this configuration.</p>
 } @else {
   @if (viewerFailed()) {
-    <div class="banner banner--danger" role="alert">
-      <span class="banner__icon" aria-hidden="true">▲</span
-      ><span>Could not load the XML viewer; showing plain text.</span>
-    </div>
+    <ff-page-banner
+      class="gap"
+      status="error"
+      title="Could not load the XML viewer; showing plain text."
+    />
     <pre class="xml-fallback" tabindex="0">{{ xml() }}</pre>
   } @else {
     <p class="muted">Tab and Shift+Tab move focus out of the XML viewer.</p>
     @if (!viewerReady()) {
       <div
-        class="skeleton"
-        style="height: 16rem"
-        aria-label="Loading XML viewer"
         role="status"
-      ></div>
+        aria-label="Loading XML viewer"
+        aria-busy="true"
+        class="loading loading--tall"
+      >
+        <ff-skeleton shape="block" />
+      </div>
     }
     <ng-container #viewerHost />
   }

@@ -1,5 +1,6 @@
 import { expect, Page, Request, test } from '@playwright/test';
 import { configurationZip } from './zip';
+import { chooseOption, pick, setChecked } from './ff';
 
 const path = '/iaf/gui/';
 const READ = [
@@ -220,8 +221,8 @@ test('upload: wrong type, conflict and success give concrete feedback; nothing i
   await expect(
     page.getByRole('heading', { name: 'Upload Configuration', level: 1 }),
   ).toBeVisible();
-  await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/main');
-  const file = page.getByLabel('choose a file');
+  await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText('jdbc/main');
+  const file = page.locator('ff-file-drop-area input[type=file]');
 
   await file.setInputFiles({
     name: 'gateway.yaml',
@@ -239,7 +240,7 @@ test('upload: wrong type, conflict and success give concrete feedback; nothing i
   await expect(page.getByRole('alert')).toContainText('not a valid zip archive');
 
   // Bestaande versie zonder startvlag: Frank zou weigeren, dus blokkeren we vooraf.
-  await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
+  await setChecked(page.getByRole('checkbox', { name: /^Active version/ }), false);
   await file.setInputFiles({
     name: 'ParityDB-2.zip',
     mimeType: 'application/zip',
@@ -251,7 +252,7 @@ test('upload: wrong type, conflict and success give concrete feedback; nothing i
   await expect(page.getByRole('dialog')).toBeHidden();
 
   // Met startvlag vervangt Frank de versie: dat staat expliciet in de bevestiging.
-  await page.getByRole('checkbox', { name: /^Active version/ }).check();
+  await setChecked(page.getByRole('checkbox', { name: /^Active version/ }), true);
   await page.getByRole('button', { name: 'Check and upload' }).click();
   const dialog = page.getByRole('dialog', { name: 'Upload configuration?' });
   await expect(dialog).toContainText('already exists and is replaced');
@@ -297,7 +298,7 @@ test('upload: a server-side refusal is shown as insufficient rights', async ({ p
     uploadBody: { error: 'Access Denied', status: 'Internal Server Error' },
   });
   await page.goto(path + '#/configurations/upload');
-  await page.getByLabel('choose a file').setInputFiles({
+  await page.locator('ff-file-drop-area input[type=file]').setInputFiles({
     name: 'New.zip',
     mimeType: 'application/zip',
     buffer: configurationZip('New', '1'),
@@ -383,17 +384,14 @@ test('XML: shareable name, adapter and loaded/original choice', async ({ page })
   );
   expect(new Set(tokenColors).size).toBe(3);
   expect(stylesheets.some((url) => new URL(url).pathname.endsWith('/monaco.css'))).toBe(false);
-  await page.getByRole('button', { name: 'Original' }).click();
+  await pick(page.getByRole('radio', { name: 'Original' }));
   await expect(page).toHaveURL(/loaded=false/);
-  await expect(page.getByRole('button', { name: 'Original' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('radio', { name: 'Original' })).toBeChecked();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[0]).toContain('loadedConfiguration=true');
   expect(requests[1]).not.toContain('loadedConfiguration');
   await expect(value).toBeVisible();
-  await page.getByLabel('Configuration', { exact: true }).selectOption('');
+  await chooseOption(page, 'Configuration', 'All configurations');
   await expect(page).not.toHaveURL(/adapter=/);
 });
 
@@ -427,7 +425,7 @@ test('upload: a brand-new configuration can be loaded right away after confirmat
 }) => {
   const sent = await mockApi(page, { uploadBody: { 'Fresh: 1': 'loaded' } });
   await page.goto(path + '#/configurations/upload');
-  await page.getByLabel('choose a file').setInputFiles({
+  await page.locator('ff-file-drop-area input[type=file]').setInputFiles({
     name: 'Fresh.zip',
     mimeType: 'application/zip',
     buffer: configurationZip('Fresh', '1'),

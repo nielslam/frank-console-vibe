@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { FfButton } from '@frankframework/ui-angular';
+import { FfButton, FfKbd } from '@frankframework/ui-angular';
 import { Observable, Subscription, finalize, forkJoin, from } from 'rxjs';
 import { Aggregator } from './aggregator';
 import { ALL_MEMBERS, ClusterService, MEMBER_CONTEXT, POLL_INTERVAL, memberHost } from './cluster';
@@ -54,7 +54,7 @@ type Objects = Pick<SearchSource, 'configurations'> & {
 
 @Component({
   selector: 'app-command-palette',
-  imports: [ConfirmDialog, FfButton, Icon],
+  imports: [ConfirmDialog, FfButton, FfKbd, Icon],
   templateUrl: './command-palette.html',
   styleUrl: './command-palette.css',
   host: { '(document:keydown)': 'shortcut($event)' },

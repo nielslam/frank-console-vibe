@@ -1,19 +1,4 @@
 /* Configuratiebeheer: overzicht, versies, upload en XML. */
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.eyebrow {
-  margin: 0 0 2px;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-}
-.page-header h1 {
-  overflow-wrap: anywhere;
-}
 .back {
   margin: -12px 0 16px;
 }
@@ -29,43 +14,41 @@
   gap: 8px 16px;
   margin: 0 0 12px;
 }
-.toolbar input[type='search'] {
+.toolbar__search {
   flex: 1 1 18rem;
   max-width: 28rem;
+}
+.gap {
+  margin-bottom: 12px;
+}
+.loading ff-skeleton {
+  height: 12rem;
+}
+.loading--tall ff-skeleton {
+  height: 16rem;
+}
+.empty-message {
+  margin: 0;
+  color: var(--ff-color-status-error-fg);
 }
 .mono {
   font: 0.75rem var(--font-mono);
   overflow-wrap: anywhere;
 }
 .config-table th[scope='row'] {
-  border-top: 1px solid var(--color-border);
-  font-weight: 600;
-  text-align: left;
-  background: none;
-  color: var(--color-ink);
   white-space: normal;
   min-width: 10rem;
 }
-.cell-actions {
-  text-align: right;
-  white-space: nowrap;
-}
 .row--error th[scope='row'] {
-  box-shadow: inset 3px 0 0 var(--color-danger);
+  box-shadow: inset 3px 0 0 var(--ff-color-status-error-solid);
 }
 .row-exception {
   display: block;
   margin-top: 2px;
-  color: var(--color-danger-text);
+  color: var(--ff-color-status-error-fg);
   font-weight: 400;
   font-size: 0.75rem;
 }
-.flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .flags {
   display: inline-flex;
   flex-wrap: wrap;
@@ -79,11 +62,6 @@
 .field > .field__label {
   font-weight: 600;
 }
-.field .hint {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
 @media (max-width: 640px) {
   /* Op een telefoon blijven naam, status en acties zichtbaar zonder horizontaal scrollen. */
   .col-optional {
@@ -94,12 +72,9 @@
   }
   .config-table th,
   .config-table td {
-    padding: 8px;
+    padding-inline: 8px;
   }
-  .header-actions {
-    width: 100%;
-  }
-  .toolbar input[type='search'] {
+  .toolbar__search {
     max-width: none;
   }
 }

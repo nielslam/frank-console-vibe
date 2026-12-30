@@ -123,8 +123,9 @@
   a:hover {
     text-decoration: underline;
   }
-  p a,
-  .text-link {
+  /* Niet op library-knoppen: ff-button ghost heeft zelf de utility-klasse `text-link`. */
+  p a:not([ff-button]),
+  .text-link:not([ff-button]) {
     text-decoration: underline;
   }
   code {
@@ -221,8 +222,24 @@
   }
 
   /* Formuliervelden */
+  /* Alleen eigen velden: inputs binnen library-componenten (ff-search, ff-number-field …) niet. */
   select,
-  input:not([ff-input]):not([type='checkbox']):not([type='radio']),
+  input:not([ff-input]):not([type='checkbox']):not([type='radio']):not(
+      :is(
+          ff-search,
+          ff-combobox,
+          ff-number-field,
+          ff-password-input,
+          ff-multi-select,
+          ff-input-group,
+          ff-date-picker,
+          ff-date-range-picker,
+          ff-date-time-picker,
+          ff-slider,
+          ff-file-drop-area
+        )
+        *
+    ),
   textarea:not([ff-textarea]) {
     min-width: 0;
     min-height: var(--ff-control-height-md);
@@ -554,4 +571,31 @@
     align-items: center;
     gap: 8px;
   }
+}
+
+/*
+ * Aanvullingen op ff-table die de library niet heeft (docs/frankframework-ui.md, knelpunten).
+ * Bewust buiten een laag: de kopcelklasse `text-left` van de library staat in `utilities`.
+ * - rijkoppen (`<th scope="row">`): de library kent alleen `td[ff-cell]`;
+ * - getallen rechts uitlijnen (`.num`), ook in de kop.
+ */
+table[ff-table] tbody th[scope='row'] {
+  height: var(--ff-table-row, 3.25rem);
+  padding: 0 16px;
+  color: var(--ff-color-text-primary);
+  font-weight: 600;
+  text-align: left;
+  vertical-align: middle;
+}
+table[ff-table] :is(th, td).num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/*
+ * Doelgrootte (WCAG 2.5.8): de library vergroot sorteerknoppen in kopcellen en "browse files" met een
+ * pseudo-element, maar het element zelf is 18-20px hoog. Wij maken het element zelf 24px.
+ */
+table[ff-table] th[ff-header-cell] > button,
+ff-file-drop-area button {
+  min-height: 24px;
 }

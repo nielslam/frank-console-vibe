@@ -6,6 +6,7 @@ import { Subscription, timer } from 'rxjs';
 import { ConfigurationsApi } from './configurations-api';
 import {
   ConfigurationInfo,
+  bannerStatus,
   hasVersions,
   loaderLabel,
   matches,
@@ -18,7 +19,22 @@ import { Impact, loadingImpact, reloadImpact, unknownImpact, withStage } from '.
 import { ImpactData } from './impact-data';
 import { failureText, isDenied } from './message-store-api';
 import { ActionMenu, MenuItem } from './wearefrank/action-menu';
+import {
+  FfButton,
+  FfCode,
+  FfEmptyState,
+  FfPageBanner,
+  FfSearch,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Pending = { kind: 'reload'; name: string } | { kind: 'fullreload' };
@@ -28,7 +44,26 @@ export const NOT_ALLOWED = 'Not allowed for your role';
 
 @Component({
   selector: 'app-configurations-manage',
-  imports: [ActionMenu, ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ActionMenu,
+    ConfirmDialog,
+    FfButton,
+    FfCode,
+    FfEmptyState,
+    FfPageBanner,
+    FfSearch,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './configurations-manage.html',
   styleUrl: './configurations.css',
 })
@@ -47,6 +82,7 @@ export class ConfigurationsManage implements OnInit {
   protected readonly stateChip = stateChip;
   protected readonly hasVersions = hasVersions;
   protected readonly truncate = truncate;
+  protected readonly bannerStatus = bannerStatus;
 
   readonly rows = signal<ConfigurationInfo[] | null>(null);
   readonly loading = signal(false);

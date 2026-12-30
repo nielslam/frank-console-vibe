@@ -47,6 +47,40 @@ in stap 1 al is omgezet, het plan per schermgroep en de **knelpunten** die we on
 | `wf-detail-panel`    | eigen paneel; sluitknop = `ff-icon-button`                                                | Library heeft geen paneel naast een lijst dat op smal scherm een lade wordt.                                                                                                                   |
 | `app-confirm-dialog` | `ff-modal layout="confirm"` + `ff-button` + `ff-page-banner`                              | Gevolg = `subtitle` (dus `aria-describedby`), focus start op Cancel, achtergrondklik sluit niet.                                                                                               |
 
+## Stap 2: overzicht- en configuratieschermen
+
+Omgezet: Adapter Status (incl. volglijst, Needs attention, KPI's, filters, All instances, detail),
+adapterstatistiek, Statistics, Instances, Console Settings, het zoekpalet (stijl) en de configuratieschermen
+(Manage, Versions, Show Configuration, Upload).
+
+- **Knoppen**: alle `.btn` in deze schermen → `button/a[ff-button]` (primary/secondary/ghost/
+  danger-outline, `size="sm"` in tabellen en detail). Foutopslag-taak: `danger-outline` + `ff-count-badge`.
+- **Meldingen**: `.banner--*` → `ff-page-banner` (titel = kernzin, inhoud = toelichting/knop).
+- **Vlakken**: `.panel` → `[ff-panel]`; matrix op Instances in `ff-card [flush]`; vergelijken van
+  versies in `section[ff-page-section]`.
+- **Tabellen**: `.table`/`.table-scroll`/eigen volglijsttabel/matrix → `table[ff-table]` met
+  `ff-header-row/-cell`, `ff-row`, `ff-cell` (kind `mono`/`muted`/`actions`) in `ff-table-container`.
+  Statistics sorteert met de sorteerknop van `th[ff-header-cell] [sort]`.
+- **Formulieren**: filters op Adapter Status, Show Configuration, versievergelijking, datasource bij
+  upload en Start page → `ff-form-field` + `ff-select`; zoekvelden → `ff-search`; Replicas, Pipe order,
+  Quick sort en Loaded/Original → `ff-segmented-control`; Theme → `ff-radio-group`; Remember recent →
+  `ff-toggle`; Refresh interval → `input[ff-input]` in `ff-form-field` met `[error]`; uploadopties →
+  `ff-checkbox`; bestand → `ff-file-drop-area`; uploadvoortgang → `ol[ff-stepper]`.
+- **Leeg/laden**: `.empty-state` → `ff-empty-state`; `.skeleton` → `ff-skeleton shape="block"`.
+- **Overig**: `.code-chip` → `code[ff-code]`, sneltoets in de zoekknop → `kbd[ff-kbd]`, eigen
+  `<header class="page-header">` op configuratieschermen → `wf-page-header`.
+- **Kleuren**: hardgecodeerde `#fff`/`#000`/`#555`/`rgba()` in deze schermen (investigate-panel,
+  instances, adapter-status, configuration-upload, zoekpalet) → `--ff-*`-tokens.
+- **Opgelost uit stap 1**: de _Investigate_-uitklapper was in donker dim (fallback `#555` op een
+  niet-bestaand token) → `--ff-color-text-primary`. Dubbel actief menu op /settings: het tweede item
+  “Console Settings” onderaan is weg; Settings staat alleen onder Management.
+
+**Nog van ons in deze schermen** (op tokens): grafieken en `wf-stat`, `wf-data-table` +
+detailpaneel, instantiewisselaar, zoekpalet (structuur; zie knelpunten), replica-`<details>`,
+winkellinks per receiver (`.store-link`), Investigate-blok, diff-weergave van versies, KPI-strook in
+Simple, keuzes mét uitleg per optie in Console Settings (View, Density, Default instance), toast van
+het zoekpalet en van Investigate.
+
 ## Keuze: ui.css in plaats van Tailwind in de build
 
 De library raadt Tailwind 4 aan (`@import 'tailwindcss'` + `tailwind.css`). Dat kan in `@angular/build`
@@ -94,7 +128,7 @@ Alle componenten zijn standalone, prefix `Ff…`, selector `ff-…` of een attri
 
 | Bij ons                                 | Library                                                                     | Status                                                            |
 | --------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `.btn`                                  | `button[ff-button] variant="secondary"`                                     | stap 2+ (154× in 39 bestanden); `.btn` is nu al op library-tokens |
+| `.btn`                                  | `button[ff-button] variant="secondary"`                                     | status en configuraties gedaan; nog 118× in 31 bestanden |
 | `.btn--primary`                         | `ff-button` (standaard `primary`, zwart)                                    | stap 2+                                                           |
 | `.btn--danger`                          | `ff-button variant="danger"`                                                | stap 2+                                                           |
 | `.btn--ghost`                           | `ff-button variant="ghost"`, of `ff-icon-button` bij alleen een icoon       | stap 2+                                                           |
@@ -225,5 +259,55 @@ min-height }` raakt ook knoppen _binnen_ library-componenten (sluitknop van `ff-
     oplossing `viewChild('menuButton', { read: ElementRef })`. Let hierop bij elke omgezette knop.
 19. **Knoppen met alleen een eigen klasse verloren hun basisstijl** (zie 3). Voorbeeld: de zoekknop
     in de bovenbalk werd 22px hoog en faalde de axe-regel *target-size* (≥ 24px); nu `ff-button
-    variant="secondary"`. Nog te controleren: `.log-line__num`, `.investigate__item`, `.sort` in
-    statistiek; die krijgen alleen `cursor: pointer` uit de basislaag.
+    variant="secondary"`. Nog te controleren: `.log-line__num`; `.investigate__item` heeft nu
+    eigen focusstijl, `.sort` in statistiek is vervangen door de sorteerknop van `ff-header-cell`.
+20. **`ff-select` is geen `<select>`.** Combobox + lijst in een overlay: `selectOption` en
+    `toHaveValue` werken niet meer. De toegankelijke naam is "waarde + label" (`aria-labelledby` op
+    beide), dus `getByLabel('Configuration', { exact: true })` vindt hem niet. Testhulp
+    `test/browser/ff.ts` (`chooseOption`) zoekt op een naam die op het label eindigt.
+21. **`ff-page-banner` kiest de rol zelf**: warning/error altijd `role="alert"`. "Outdated status" en
+    "Partial data" waren bewust `status` (beleefd): ze verschijnen tijdens polling en worden nu
+    assertief voorgelezen. Een `politeness`-input zou helpen.
+22. **Geen rijkop in `ff-table`**: alleen `td[ff-cell]`; `<th scope="row">` krijgt geen opmaak, en
+    kopcellen staan vast op `text-left` (laag `utilities`), dus getallen rechts kan niet. Aanvulling
+    zonder laag onderaan `styles.css` (`th[scope=row]`, `.num`).
+23. **Sorteervolgorde van `ff-header-cell` ligt vast** (eerst oplopend). Statistics wil voor getallen
+    eerst aflopend; we negeren de waarde van `sortChange` en zetten `[sort]` zelf terug. Werkt, maar
+    leunt op het overschrijven van een model-input.
+24. **Segmented control = radiogroep.** Tests van `button`/`aria-pressed` naar `radio`/`check()`.
+    Zonder label buiten een form-field alleen `aria-label`; een zichtbaar "Order"-label ernaast is
+    nu `aria-hidden`.
+25. **`ff-empty-state` neemt alleen een rauwe `<svg>` als icoon** (`select="svg"`); `wf-icon` valt
+    erbuiten, dus lege toestanden hebben geen icoon tot we op Lucide overstappen (15).
+26. **`ff-radio-group` kent geen uitleg per keuze.** View, Density en Default instance blijven
+    eigen radio's (met `accent-color` op het token); alleen Theme is `ff-radio-group`.
+27. **`ff-checkbox`/`ff-toggle` hebben geen hulptekst.** Opgelost met `aria-describedby` naar een eigen
+    `<small>`; niet in een `ff-form-field` te zetten.
+28. **`ff-file-drop-area`**: verborgen `<input>` zonder label of `aria-describedby` (onze koppeling naar
+    de bestandsstatus is weg; tests zoeken de input op CSS). `error` vervangt de instructie en wordt via
+    `aria-live` voorgelezen, dubbel met ons `role="alert"`; we geven `error` daarom niet door, het vlak
+    wordt bij een fout dus niet rood. Bestanden die `accept` weigert komen via `(rejected)` en laten
+    we zelf uitleggen. Te controleren: hetzelfde bestand opnieuw kiezen na Delete (input-waarde
+    wordt niet door ons gereset).
+29. **Maten alleen via Tailwind-klassen** (`ff-skeleton`, kaartbreedtes): zonder Tailwind (16) zetten
+    we hoogtes in scoped CSS op het host-element.
+30. **Bundel groeit verder.** Initial JS 1,02 MB (gzip ≈ 230 kB) na stap 2, budgetwaarschuwing
+    (1,10 MB totaal) net overschreden: `ff-select` trekt `@angular/aria` combobox/listbox + CDK-overlay
+    in de hoofdbundel omdat Adapter Status niet lazy is. Opties: Adapter Status lazy laden of het
+    budget verhogen.
+31. **Zoekpalet**: `ff-command-palette` past nog niet (eigen acties met bevestiging, recente items,
+    meldingen); alleen de stijl volgt nu de library (maten, groepskoppen, `action-subtle` voor actief).
+
+32. **Klassenamen botsen met Tailwind-utilities.** `ff-button variant="ghost"` krijgt de utility
+    `text-link`; onze oude globale `.text-link { text-decoration: underline }` onderstreepte daardoor
+    alle ghost-knoppen (taken in Needs attention). Nu `:not([ff-button])`. Eigen klassen die op een
+    Tailwind-naam lijken (`.hidden`, `.border`, `.text-*`) zijn een risico.
+33. **Globale veldregel raakt inputs binnen library-componenten.** `input:not([ff-input])` gaf de
+    binnen-input van `ff-search` een tweede rand. De regel slaat nu inputs binnen `ff-search`,
+    `ff-combobox`, `ff-number-field` e.d. over; elke nieuwe samengestelde control moet op die lijst.
+34. **Doelgrootte via pseudo-element.** Sorteerknoppen in `ff-header-cell` (18px) en "browse files" in
+    `ff-file-drop-area` (20px) halen 24px alleen met een `::after`-uitbreiding; onze WCAG-check
+    (accessibility.spec) meet het element zelf. Aanvulling `min-height: 24px` in `styles.css`.
+    De verborgen bestandsinput van `ff-file-drop-area` krijgt van ons een `aria-label` na render.
+35. **Library-vinkjes en -segmenten zijn `sr-only`.** Playwright `check()` wacht eindeloos op
+    zichtbaarheid; tests klikken het omringende label (`pick` in `test/browser/ff.ts`).

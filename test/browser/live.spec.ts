@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { configurationZip } from './zip';
+import { setChecked } from './ff';
 
 const path = '/iaf/gui/';
 
@@ -336,18 +337,20 @@ test.describe('configuration management', () => {
       await page.goto(path + '#/configurations/manage?q=parity');
       await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
       await page.getByRole('link', { name: 'Upload Configuration' }).click();
-      await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
+      await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText(
+        'jdbc/frankconsoleissue4',
+      );
 
       // Bestand zonder BuildInfo: concreet geweigerd vóór verzenden.
-      await page.getByLabel('choose a file').setInputFiles({
+      await page.locator('ff-file-drop-area input[type=file]').setInputFiles({
         name: 'without-buildinfo.zip',
         mimeType: 'application/zip',
         buffer: configurationZip(DB_CONFIG, 'x').subarray(0, 10),
       });
       await expect(page.getByRole('alert')).toContainText('not a valid zip archive');
 
-      await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
-      await page.getByLabel('choose a file').setInputFiles(file);
+      await setChecked(page.getByRole('checkbox', { name: /^Active version/ }), false);
+      await page.locator('ff-file-drop-area input[type=file]').setInputFiles(file);
       await expect(page.getByText(`${DB_CONFIG} ${version}`)).toBeVisible();
       await page.getByRole('button', { name: 'Check and upload' }).click();
       const dialog = page.getByRole('dialog', { name: 'Upload configuration?' });
@@ -361,8 +364,8 @@ test.describe('configuration management', () => {
 
       // Hetzelfde bestand opnieuw: de bestaande versie wordt als conflict herkend.
       await page.getByRole('button', { name: 'Upload another file' }).click();
-      await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
-      await page.getByLabel('choose a file').setInputFiles(file);
+      await setChecked(page.getByRole('checkbox', { name: /^Active version/ }), false);
+      await page.locator('ff-file-drop-area input[type=file]').setInputFiles(file);
       await expect(page.getByText('Version already exists')).toBeVisible();
       await page.getByRole('button', { name: 'Check and upload' }).click();
       await expect(page.getByRole('alert')).toContainText(

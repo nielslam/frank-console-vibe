@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { InvestigateLink } from './investigate';
+import { FfPanel } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
 
 /**
@@ -11,7 +12,7 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-investigate',
-  imports: [Icon, NgTemplateOutlet, RouterLink],
+  imports: [FfPanel, Icon, NgTemplateOutlet, RouterLink],
   template: `
     @if (links().length) {
       @if (variant() === 'compact') {
@@ -22,7 +23,7 @@ import { Icon } from './wearefrank/icon';
           <ng-container *ngTemplateOutlet="list" />
         </details>
       } @else {
-        <section class="panel investigate" aria-labelledby="investigate-title">
+        <section ff-panel class="investigate" aria-labelledby="investigate-title">
           <h2 id="investigate-title">Investigate</h2>
           <ng-container *ngTemplateOutlet="list" />
         </section>
@@ -93,26 +94,32 @@ import { Icon } from './wearefrank/icon';
       color: inherit;
       text-decoration: none;
       cursor: pointer;
-      border-radius: 2px;
+      border-radius: var(--ff-radius-sm);
+    }
+    .investigate__item:focus-visible {
+      outline: 2px solid var(--ff-color-focus-ring);
+      outline-offset: 1px;
     }
     .investigate__item:hover,
     .investigate__item:focus-visible {
-      background: var(--wf-surface-hover, rgba(0, 0, 0, 0.05));
+      background: var(--ff-color-bg-hover);
     }
     .investigate__item span {
       display: flex;
       flex-direction: column;
     }
     .investigate__item small {
-      color: var(--wf-text-muted, #666);
+      color: var(--ff-color-text-secondary);
     }
     .investigate--compact summary {
       cursor: pointer;
       display: inline-flex;
       gap: 0.35rem;
       align-items: center;
+      min-height: 24px;
       font-size: 0.875rem;
-      color: var(--wf-text-muted, #555);
+      font-weight: 600;
+      color: var(--ff-color-text-primary);
     }
     .investigate--compact[open] .investigate__list {
       margin-top: 0.35rem;
@@ -122,8 +129,10 @@ import { Icon } from './wearefrank/icon';
       bottom: 1.5rem;
       left: 50%;
       transform: translateX(-50%);
-      background: #000;
-      color: #fff;
+      background: var(--ff-color-text-primary);
+      color: var(--ff-color-text-inverse);
+      border-radius: var(--ff-radius-md);
+      box-shadow: var(--ff-shadow-overlay);
       padding: 0.6rem 1rem;
       z-index: 50;
       margin: 0;

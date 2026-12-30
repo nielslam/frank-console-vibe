@@ -22,13 +22,7 @@
       }
     }
   </span>
-  <button
-    primary
-    type="button"
-    class="btn btn--primary"
-    (click)="refreshAll()"
-    [disabled]="refreshing()"
-  >
+  <button primary ff-button (click)="refreshAll()" [disabled]="refreshing()">
     <wf-icon name="refresh" [size]="16" />Refresh
   </button>
 </wf-page-header>
@@ -49,54 +43,55 @@
   </p>
 }
 @if (error()) {
-  <div class="banner banner--warn" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <strong class="banner__title">{{ error() }}</strong>
+  <ff-page-banner class="banner-gap" status="warning" [title]="error()">
     @if (stale()) {
-      <span>Showing the last known data, which may be outdated.</span>
+      Showing the last known data, which may be outdated.
     }
-  </div>
+  </ff-page-banner>
 }
 @if (stale() && !error()) {
-  <div class="banner banner--warn" role="status">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <strong class="banner__title">Outdated status</strong>
-    <span>The status is more than two minutes old. Refresh before you take an action.</span>
-  </div>
+  <ff-page-banner class="banner-gap" status="warning" title="Outdated status">
+    The status is more than two minutes old. Refresh before you take an action.
+  </ff-page-banner>
 }
 @if (notice()) {
-  <p class="banner banner--info" role="status">
-    <span class="banner__icon" aria-hidden="true">i</span><span>{{ notice() }}</span>
-  </p>
+  <ff-page-banner class="banner-gap" status="info" [title]="notice()" />
 }
 @if (aggregated() && missingInstances()) {
-  <div class="banner banner--warn" role="status" data-testid="partial-banner">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <strong class="banner__title">Partial data</strong>
-    <span
-      >{{ missingInstances() }} did not answer. Lists and totals only include the instances that
-      answered.</span
-    >
-  </div>
+  <ff-page-banner
+    class="banner-gap"
+    status="warning"
+    title="Partial data"
+    data-testid="partial-banner"
+  >
+    {{ missingInstances() }} did not answer. Lists and totals only include the instances that
+    answered.
+  </ff-page-banner>
 }
 
 <ng-template #tasks let-adapter let-all="all">
   <div class="tasks" role="group" [attr.aria-label]="'Tasks for ' + adapter.name">
     @if (adapter.errorStoreMessageCount && canBrowse()) {
       @if (errorStore(adapter); as link) {
-        <a [routerLink]="link" [queryParams]="memberQuery(adapter)" class="btn task task--error"
+        <a
+          ff-button
+          variant="danger-outline"
+          size="sm"
+          [routerLink]="link"
+          [queryParams]="memberQuery(adapter)"
+          class="task"
           ><wf-icon name="warn" [size]="16" />Error store
-          <span class="badge">{{ adapter.errorStoreMessageCount }}</span><span
-            class="visually-hidden"
-          >
-            of {{ adapter.name }}</span
-          ></a
+          <ff-count-badge
+            tone="error"
+            [count]="adapter.errorStoreMessageCount"
+            [label]="'' + adapter.errorStoreMessageCount"
+          /><span class="visually-hidden"> of {{ adapter.name }}</span></a
         >
       }
     }
     @if (all) {
       @if (permissions().has('getAdapterStatistics')) {
-        <a [routerLink]="statisticsLink(adapter)" class="btn btn--ghost task"
+        <a [routerLink]="statisticsLink(adapter)" ff-button variant="ghost" size="sm" class="task"
           ><wf-icon name="stats" [size]="16" />Statistics<span class="visually-hidden">
             of {{ adapter.name }}</span
           ></a
@@ -106,14 +101,23 @@
         <a
           routerLink="/test-pipeline"
           [queryParams]="testQuery(adapter)"
-          class="btn btn--ghost task"
+          ff-button
+          variant="ghost"
+          size="sm"
+          class="task"
           ><wf-icon name="testing" [size]="16" />Test<span class="visually-hidden">
             {{ adapter.name }}</span
           ></a
         >
       }
       @if (permissions().has('getLogDirectory')) {
-        <a routerLink="/logging" [queryParams]="memberQuery(adapter)" class="btn btn--ghost task"
+        <a
+          routerLink="/logging"
+          [queryParams]="memberQuery(adapter)"
+          ff-button
+          variant="ghost"
+          size="sm"
+          class="task"
           ><wf-icon name="logging" [size]="16" />Logs<span class="visually-hidden">
             for {{ adapter.name }}</span
           ></a
@@ -123,7 +127,10 @@
         <a
           routerLink="/testing/ladybug"
           [queryParams]="memberQuery(adapter)"
-          class="btn btn--ghost task"
+          ff-button
+          variant="ghost"
+          size="sm"
+          class="task"
           ><wf-icon name="search" [size]="16" />Ladybug<span class="visually-hidden">
             for {{ adapter.name }}</span
           ></a
@@ -135,8 +142,10 @@
 
 <ng-template #pinButton let-pin>
   <button
-    type="button"
-    class="btn btn--ghost pin"
+    ff-button
+    variant="ghost"
+    size="sm"
+    class="pin"
     data-testid="pin"
     [attr.aria-pressed]="isPinned(pin)"
     [attr.aria-label]="(isPinned(pin) ? 'Unpin ' : 'Pin ') + pin.adapter"
@@ -149,30 +158,30 @@
 </ng-template>
 
 @if (!statisticsMode() && watching().length) {
-  <section class="panel watching" aria-labelledby="watching-title" data-testid="watching">
+  <section ff-panel class="watching" aria-labelledby="watching-title" data-testid="watching">
     <header class="watching__head">
       <h2 id="watching-title">Watching</h2>
       <span class="muted watching__note"
         >Throughput since this page opened, sampled every {{ pollSeconds() }} s</span
       >
     </header>
-    <table class="watching__table">
+    <table ff-table class="watching__table">
       <caption class="visually-hidden">
         Pinned adapters
       </caption>
       <thead>
-        <tr>
-          <th scope="col">Adapter</th>
-          <th scope="col">State</th>
-          <th scope="col" class="end">Processed</th>
-          <th scope="col" class="end">Errors</th>
-          <th scope="col">Throughput per minute</th>
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        <tr ff-header-row>
+          <th ff-header-cell scope="col">Adapter</th>
+          <th ff-header-cell scope="col">State</th>
+          <th ff-header-cell scope="col" class="num">Processed</th>
+          <th ff-header-cell scope="col" class="num">Errors</th>
+          <th ff-header-cell scope="col">Throughput per minute</th>
+          <th ff-header-cell scope="col"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         @for (row of watching(); track row.id) {
-          <tr data-testid="watch-row" [attr.data-adapter]="row.pin.adapter">
+          <tr ff-row data-testid="watch-row" [attr.data-adapter]="row.pin.adapter">
             <th scope="row">
               <a
                 routerLink="/status"
@@ -187,27 +196,27 @@
               </span>
             </th>
             @if (row.elsewhere; as other) {
-              <td colspan="4" class="muted">
+              <td ff-cell kind="muted" colspan="4">
                 Pinned on {{ other.label }} ·
                 <a routerLink="/status" [queryParams]="{ member: other.key }"
                   >Open {{ other.label }}</a
                 >
               </td>
             } @else if (!row.found.length) {
-              <td colspan="4" class="muted" data-testid="watch-missing">
+              <td ff-cell kind="muted" colspan="4" data-testid="watch-missing">
                 Not found on {{ row.where }}
               </td>
             } @else {
-              <td>
+              <td ff-cell>
                 <wf-status-chip [tone]="stateTone(row.state ?? '')">{{
                   stateLabel(row.state ?? '')
                 }}</wf-status-chip>
               </td>
-              <td class="end">{{ compact(row.processed) }}</td>
-              <td class="end">{{ row.errors }}</td>
-              <td><wf-sparkline [points]="row.points" [detail]="row.detail" /></td>
+              <td ff-cell class="num">{{ compact(row.processed) }}</td>
+              <td ff-cell class="num">{{ row.errors }}</td>
+              <td ff-cell><wf-sparkline [points]="row.points" [detail]="row.detail" /></td>
             }
-            <td class="end">
+            <td ff-cell kind="actions">
               <ng-container *ngTemplateOutlet="pinButton; context: { $implicit: row.pin }" />
             </td>
           </tr>
@@ -299,7 +308,7 @@
       />
     </div>
     <div class="overview-grid" [class.overview-grid--single]="view.simple()">
-      <div *wfAdvancedOnly class="panel overview-panel">
+      <div *wfAdvancedOnly ff-panel class="overview-panel">
         <wf-stacked-bar
           caption="Adapter states"
           [note]="
@@ -313,7 +322,7 @@
         />
       </div>
       @if (view.advanced() || needsAttention().length) {
-        <div class="panel overview-panel">
+        <div ff-panel class="overview-panel">
           <h3 class="overview-heading">Needs attention</h3>
           @if (needsAttention().length) {
             <ul class="attention-list">
@@ -365,7 +374,7 @@
     </div>
     @if (aggregated() && view.advanced()) {
       <div class="overview-grid overview-grid--stack">
-        <div class="panel overview-panel">
+        <div ff-panel class="overview-panel">
           <wf-stacked-bar
             caption="Adapter states per instance"
             note="Choose a segment to filter on that instance."
@@ -374,29 +383,29 @@
             [rows]="instanceRows()"
           />
         </div>
-        <div class="panel overview-panel">
+        <div ff-panel class="overview-panel">
           <h3 class="overview-heading">Per instance</h3>
-          <div class="table-scroll">
-            <table class="table" data-testid="instance-breakdown">
+          <ff-table-container>
+            <table ff-table data-testid="instance-breakdown">
               <thead>
-                <tr>
-                  <th scope="col">Instance</th>
-                  <th scope="col">Data</th>
-                  <th scope="col" class="num">Adapters</th>
-                  <th scope="col" class="num">Processed</th>
-                  <th scope="col" class="num">In error</th>
-                  <th scope="col" class="num">Error store</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Instance</th>
+                  <th ff-header-cell scope="col">Data</th>
+                  <th ff-header-cell scope="col" class="num">Adapters</th>
+                  <th ff-header-cell scope="col" class="num">Processed</th>
+                  <th ff-header-cell scope="col" class="num">In error</th>
+                  <th ff-header-cell scope="col" class="num">Error store</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of perInstance(); track row.key) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row">
                       <a routerLink="/status" [queryParams]="{ member: row.key }">{{
                         row.label
                       }}</a>
                     </th>
-                    <td>
+                    <td ff-cell>
                       <wf-status-chip [tone]="reachTone(row.reach)">{{
                         reachText(row.reach)
                       }}</wf-status-chip>
@@ -409,21 +418,21 @@
                       </span>
                     </td>
                     @if (row.totals; as t) {
-                      <td class="num">{{ t.started }}/{{ t.adapters }}</td>
-                      <td class="num">{{ compact(t.processed) }}</td>
-                      <td class="num">{{ compact(t.inError) }}</td>
-                      <td class="num">{{ compact(t.errorStore) }}</td>
+                      <td ff-cell class="num">{{ t.started }}/{{ t.adapters }}</td>
+                      <td ff-cell class="num">{{ compact(t.processed) }}</td>
+                      <td ff-cell class="num">{{ compact(t.inError) }}</td>
+                      <td ff-cell class="num">{{ compact(t.errorStore) }}</td>
                     } @else {
-                      <td class="num">–</td>
-                      <td class="num">–</td>
-                      <td class="num">–</td>
-                      <td class="num">–</td>
+                      <td ff-cell class="num">–</td>
+                      <td ff-cell class="num">–</td>
+                      <td ff-cell class="num">–</td>
+                      <td ff-cell class="num">–</td>
                     }
                   </tr>
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
         </div>
       </div>
     }
@@ -431,76 +440,44 @@
 }
 
 @if (!statisticsMode()) {
-  <section class="panel filters" aria-label="Adapter filters">
-    <div class="filter">
-      <label for="adapter-configuration">Configuration</label>
-      <select
-        id="adapter-configuration"
+  <section ff-panel class="filters" aria-label="Adapter filters">
+    <ff-form-field label="Configuration">
+      <ff-select
+        data-testid="filter-configuration"
+        [options]="configurationOptions()"
         [value]="configuration()"
-        (change)="chooseConfiguration($any($event.target).value)"
-      >
-        <option value="">All configurations</option>
-        @if (configuration() && !knownConfiguration()) {
-          <option [value]="configuration()" selected>{{ configuration() }}</option>
-        }
-        @for (config of configurations(); track config.name) {
-          <option [value]="config.name" [selected]="config.name === configuration()">
-            {{ config.name }}
-          </option>
-        }
-      </select>
-    </div>
-    @if (aggregated()) {
-      <div class="filter">
-        <label for="adapter-instance">Instance</label>
-        <select
-          id="adapter-instance"
-          [value]="instanceFilter()"
-          (change)="chooseInstance($any($event.target).value)"
-        >
-          <option value="">All instances</option>
-          @for (row of perInstance(); track row.key) {
-            <option [value]="row.key" [selected]="row.key === instanceFilter()">
-              {{ row.label }}
-            </option>
-          }
-        </select>
-      </div>
-    }
-    <div class="filter">
-      <label for="adapter-search">Search adapter or receiver</label>
-      <input
-        id="adapter-search"
-        type="search"
-        [value]="search()"
-        (input)="changeSearch($any($event.target).value)"
+        (valueChange)="chooseConfiguration($event ?? '')"
       />
-    </div>
-    <div class="filter">
-      <label for="adapter-state">State</label>
-      <select
-        id="adapter-state"
-        [value]="filter()"
-        (change)="changeFilter($any($event.target).value)"
-      >
-        <option value="">All states</option>
-        <option value="attention">Needs attention</option>
-        <option value="started">Started</option>
-        <option value="stopped">Stopped</option>
-      </select>
-    </div>
+    </ff-form-field>
     @if (aggregated()) {
-      <div class="filter">
-        <span class="filter-label" id="view-label">Replicas</span>
-        <div class="segmented" role="group" aria-labelledby="view-label">
-          <button type="button" [attr.aria-pressed]="grouped()" (click)="chooseView(false)">
-            Grouped
-          </button>
-          <button type="button" [attr.aria-pressed]="!grouped()" (click)="chooseView(true)">
-            Per instance
-          </button>
-        </div>
-      </div>
+      <ff-form-field label="Instance">
+        <ff-select
+          data-testid="filter-instance"
+          [options]="instanceOptions()"
+          [value]="instanceFilter()"
+          (valueChange)="chooseInstance($event ?? '')"
+        />
+      </ff-form-field>
+    }
+    <ff-form-field label="Search adapter or receiver">
+      <ff-search [value]="search()" (valueChange)="changeSearch($event)" />
+    </ff-form-field>
+    <ff-form-field label="State">
+      <ff-select
+        data-testid="filter-state"
+        [options]="stateOptions"
+        [value]="filter()"
+        (valueChange)="changeFilter($event ?? '')"
+      />
+    </ff-form-field>
+    @if (aggregated()) {
+      <ff-form-field label="Replicas">
+        <ff-segmented-control
+          [options]="replicaOptions"
+          [value]="grouped() ? 'grouped' : 'flat'"
+          (valueChange)="chooseView($event === 'flat')"
+        />
+      </ff-form-field>
     }
   </section>
 }
@@ -519,12 +496,10 @@
     </p>
   }
   @if (!visibleAdapters().length) {
-    <div class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-      <p>
-        {{ statisticsMode() ? 'Adapter not found.' : 'No adapters found for this selection.' }}
-      </p>
-    </div>
+    <ff-empty-state
+      [level]="2"
+      [title]="statisticsMode() ? 'Adapter not found.' : 'No adapters found for this selection.'"
+    />
   } @else if (!statisticsMode()) {
     <wf-data-table
       class="results"
@@ -652,7 +627,7 @@
         ? visibleGroups().length < groups().length
         : visibleAdapters().length < filteredAdapters().length
     ) {
-      <button class="btn more" type="button" (click)="showMore()">Show more</button>
+      <button ff-button variant="secondary" class="more" (click)="showMore()">Show more</button>
     }
   }
 }
@@ -665,8 +640,9 @@
       (adapter.state === 'started' || adapter.state === 'stopped')
     ) {
       <button
-        type="button"
-        class="btn"
+        ff-button
+        variant="secondary"
+        size="sm"
         [disabled]="!!activeAction() || refreshing() || stale()"
         (click)="control(adapter, adapter.started ? 'stop' : 'start')"
       >
@@ -734,7 +710,9 @@
               <div class="actions">
                 @if (receiver.state === 'stopped' || receiver.state === 'started') {
                   <button
-                    type="button"
+                    ff-button
+                    variant="secondary"
+                    size="sm"
                     [disabled]="!!activeAction() || refreshing() || stale()"
                     (click)="
                       control(adapter, receiver.state === 'started' ? 'stop' : 'start', receiver)
@@ -752,7 +730,9 @@
                     >Threads {{ receiver.threadCount }} / {{ receiver.maxThreadCount ?? '—' }}</span
                   >
                   <button
-                    type="button"
+                    ff-button
+                    variant="secondary"
+                    size="sm"
                     [disabled]="
                       !!activeAction() ||
                       refreshing() ||
@@ -764,7 +744,9 @@
                     Fewer threads
                   </button>
                   <button
-                    type="button"
+                    ff-button
+                    variant="secondary"
+                    size="sm"
                     [disabled]="
                       !!activeAction() ||
                       refreshing() ||
@@ -814,7 +796,7 @@
       <ul class="warnings">
         @for (message of warnings(adapter); track $index) {
           <li>
-            <span class="code-chip">{{ message.level }}</span>
+            <code ff-code>{{ message.level }}</code>
             <time class="mono muted">{{ message.date | date: 'd MMM, HH:mm:ss' }}</time>
             <span>{{ message.message }}</span>
           </li>
@@ -835,27 +817,27 @@
       <p role="alert">{{ statisticsError() }}</p>
     } @else if (statistics(); as data) {
       @if (aggregated() && statisticsSources().length) {
-        <div class="panel sources" data-testid="statistics-sources">
+        <div ff-panel class="sources" data-testid="statistics-sources">
           <p class="muted">
             Combined over the instances that answered. Counts are summed; averages are weighted by
             the number of measurements per instance, minimum and maximum span all instances.
           </p>
-          <div class="table-scroll">
-            <table class="table">
+          <ff-table-container>
+            <table ff-table>
               <thead>
-                <tr>
-                  <th scope="col">Instance</th>
-                  <th scope="col">Data</th>
-                  <th scope="col" class="num">Measurements</th>
-                  <th scope="col" class="num">Average duration</th>
-                  <th scope="col" class="num">In error</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Instance</th>
+                  <th ff-header-cell scope="col">Data</th>
+                  <th ff-header-cell scope="col" class="num">Measurements</th>
+                  <th ff-header-cell scope="col" class="num">Average duration</th>
+                  <th ff-header-cell scope="col" class="num">In error</th>
                 </tr>
               </thead>
               <tbody>
                 @for (source of statisticsSources(); track source.key) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row">{{ source.label }}</th>
-                    <td>
+                    <td ff-cell>
                       <wf-status-chip
                         [tone]="
                           source.status === 'ok'
@@ -867,18 +849,20 @@
                         >{{ sourceText(source.status) }}</wf-status-chip
                       >
                     </td>
-                    <td class="num">{{ source.status === 'ok' ? compact(source.count) : '–' }}</td>
-                    <td class="num">
+                    <td ff-cell class="num">
+                      {{ source.status === 'ok' ? compact(source.count) : '–' }}
+                    </td>
+                    <td ff-cell class="num">
                       {{ source.status === 'ok' ? format(source.avg, 'ms') : '–' }}
                     </td>
-                    <td class="num">
+                    <td ff-cell class="num">
                       {{ source.status === 'ok' ? compact(source.inError) : '–' }}
                     </td>
                   </tr>
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
         </div>
       }
       <div class="kpis">
@@ -910,13 +894,13 @@
         />
       </div>
       @if (!data.totalMessageProccessingTime?.count) {
-        <p class="panel empty-note">
+        <p ff-panel class="empty-note">
           No messages processed yet. The charts fill as soon as this adapter processes messages.
         </p>
       }
       <div class="chart-grid">
         @if (outcome().length && (data.pipeline?.processed ?? 0) > 0) {
-          <div class="panel chart-panel">
+          <div ff-panel class="chart-panel">
             <wf-stacked-bar
               caption="Processed: without error and in error"
               note="Since adapter start"
@@ -926,7 +910,7 @@
             />
           </div>
         }
-        <div class="panel chart-panel chart-panel--wide">
+        <div ff-panel class="chart-panel chart-panel--wide">
           <wf-bar-chart
             caption="Received per hour of the day"
             note="Per hour of the day since start (UTC), all days combined"
@@ -938,25 +922,15 @@
             empty="No messages processed yet."
           />
         </div>
-        <div class="panel chart-panel chart-panel--wide">
+        <div ff-panel class="chart-panel chart-panel--wide">
           <div class="chart-tools">
-            <span class="muted">Order</span>
-            <div class="segmented" role="group" aria-label="Pipe order">
-              <button
-                type="button"
-                [attr.aria-pressed]="!slowestFirst()"
-                (click)="slowestFirst.set(false)"
-              >
-                Pipeline
-              </button>
-              <button
-                type="button"
-                [attr.aria-pressed]="slowestFirst()"
-                (click)="slowestFirst.set(true)"
-              >
-                Slowest first
-              </button>
-            </div>
+            <span class="muted" aria-hidden="true">Order</span>
+            <ff-segmented-control
+              aria-label="Pipe order"
+              [options]="orderOptions"
+              [value]="slowestFirst() ? 'slowest' : 'pipeline'"
+              (valueChange)="slowestFirst.set($event === 'slowest')"
+            />
           </div>
           <wf-bar-chart
             caption="Duration per pipe (avg., ms)"
@@ -969,7 +943,7 @@
             empty="No messages processed yet."
           />
         </div>
-        <div class="panel chart-panel">
+        <div ff-panel class="chart-panel">
           <wf-bar-chart
             caption="Size per pipe (bytes)"
             note="Average message size"
@@ -982,7 +956,7 @@
           />
         </div>
         @if (waitBars().length) {
-          <div class="panel chart-panel">
+          <div ff-panel class="chart-panel">
             <wf-bar-chart
               caption="Wait time per pipe (ms)"
               note="Average wait time; line from minimum to maximum"
@@ -999,7 +973,7 @@
       <h3 class="section-heading">Per receiver</h3>
       <div class="chart-grid">
         @for (receiver of receiverBars(); track receiver.name) {
-          <div class="panel chart-panel">
+          <div ff-panel class="chart-panel">
             <wf-bar-chart
               [caption]="receiver.name"
               note="Messages since start"

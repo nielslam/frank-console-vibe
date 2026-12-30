@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pick } from './ff';
 
 // Live tegen de lokale clusteropzet (compose.cluster.yml): losse console op 18090 met twee
 // Frank!Framework-replica's. Alleen met FRANK_CLUSTER=1; zie README.
@@ -55,7 +56,7 @@ test('All instances is the default and lists adapters from both replicas', async
   });
   const table = page.getByTestId('adapter-table');
   await expect(table.getByRole('row', { name: /InvoiceProcessor/ })).toContainText('2/2 running');
-  await page.getByRole('button', { name: 'Per instance', exact: true }).click();
+  await pick(page.getByRole('radio', { name: 'Per instance', exact: true }));
   for (const host of ['frank-cluster-frank-1', 'frank-cluster-frank-2'])
     await expect(
       table.getByRole('row', { name: new RegExp(`InvoiceProcessor.*${host}`) }),

@@ -14,6 +14,17 @@ import {
   memberHost,
   runningSince,
 } from './cluster';
+import {
+  FfButton,
+  FfCard,
+  FfEmptyState,
+  FfPageBanner,
+  FfTable,
+  FfTableCell,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
 import { CellTemplate, DataTable, DetailTemplate, TableColumn } from './wearefrank/data-table';
@@ -39,6 +50,15 @@ const CELL_TEXT: Record<CellState, string> = {
     DatePipe,
     DecimalPipe,
     DetailTemplate,
+    FfButton,
+    FfCard,
+    FfEmptyState,
+    FfPageBanner,
+    FfTable,
+    FfTableCell,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
     Icon,
     PageHeader,
     RouterLink,
@@ -53,26 +73,26 @@ const CELL_TEXT: Record<CellState, string> = {
           : 'Single instance'
       "
     >
-      <button primary type="button" class="btn" (click)="refresh()" [disabled]="busy()">
+      <button primary ff-button variant="secondary" (click)="refresh()" [disabled]="busy()">
         <wf-icon name="refresh" [size]="16" />Refresh
       </button>
     </wf-page-header>
 
     @if (!cluster.active()) {
-      <section class="empty-state">
-        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-        <h2>Single instance</h2>
-        <p>This console shows one Frank!Framework instance; there is no cluster to compare.</p>
-      </section>
+      <ff-empty-state
+        [level]="2"
+        title="Single instance"
+        description="This console shows one Frank!Framework instance; there is no cluster to compare."
+      />
     } @else {
       @if (partial()) {
-        <p class="banner banner--warn" role="status">
-          <span class="banner__icon" aria-hidden="true">▲</span>
-          <span
-            >Partial data: {{ partial() }} did not answer. Totals only include instances that
-            answered.</span
-          >
-        </p>
+        <ff-page-banner
+          class="partial"
+          status="warning"
+          [title]="'Partial data: ' + partial() + ' did not answer.'"
+        >
+          Totals only include instances that answered.
+        </ff-page-banner>
       }
       <section aria-labelledby="instances-title" class="instances">
         <h2 id="instances-title" class="visually-hidden">Instances</h2>
@@ -117,29 +137,31 @@ const CELL_TEXT: Record<CellState, string> = {
             </dl>
             <div class="actions">
               <a
-                class="btn btn--primary"
+                ff-button
+                size="sm"
                 routerLink="/status"
                 [queryParams]="{ member: cluster.key(snapshot.member) }"
                 >Open Adapter Status</a
               >
               @if (snapshot.reach === 'timeout' || snapshot.reach === 'error') {
-                <button type="button" class="btn" (click)="refresh()">Try again</button>
+                <button ff-button variant="secondary" size="sm" (click)="refresh()">
+                  Try again
+                </button>
               }
             </div>
           </ng-template>
         </wf-data-table>
       </section>
 
-      <section aria-labelledby="matrix-title" class="panel matrix-card">
-        <h2 id="matrix-title">Configurations per instance</h2>
+      <ff-card title="Configurations per instance" [level]="2" [flush]="!!rows().length">
         @if (rows().length) {
           <div class="matrix-scroll">
-            <table class="matrix">
+            <table ff-table class="matrix">
               <thead>
-                <tr>
-                  <th scope="col">Configuration</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Configuration</th>
                   @for (snapshot of snapshots(); track snapshot.member.id) {
-                    <th scope="col">
+                    <th ff-header-cell scope="col">
                       {{ cluster.label(snapshot.member) }}
                       <span *wfAdvancedOnly class="matrix-sub">{{ host(snapshot.member) }}</span>
                     </th>
@@ -148,10 +170,10 @@ const CELL_TEXT: Record<CellState, string> = {
               </thead>
               <tbody>
                 @for (row of rows(); track row.configuration) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row">{{ row.configuration }}</th>
                     @for (cell of row.cells; track cell.memberId; let i = $index) {
-                      <td [class]="'cell cell--' + cell.state">
+                      <td ff-cell class="cell" [attr.data-state]="cell.state">
                         @if (cell.state === 'unknown' || cell.state === 'missing') {
                           <span class="cell-state">{{ cellText(cell.state) }}</span>
                         } @else {
@@ -190,12 +212,12 @@ const CELL_TEXT: Record<CellState, string> = {
         } @else {
           <p>No instance returned configurations.</p>
         }
-      </section>
+      </ff-card>
     }
   `,
   styles: `
     .instances {
-      margin-bottom: var(--space-section, 24px);
+      margin-bottom: var(--ff-gap-section);
     }
     .facts {
       display: grid;
@@ -204,7 +226,7 @@ const CELL_TEXT: Record<CellState, string> = {
       font-size: 0.8125rem;
     }
     .facts dt {
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
     }
     .facts dd {
       margin: 0;
@@ -218,21 +240,16 @@ const CELL_TEXT: Record<CellState, string> = {
       overflow-x: auto;
     }
     .matrix {
-      border-collapse: collapse;
-      width: 100%;
       font-size: 0.8125rem;
     }
-    .matrix th,
-    .matrix td {
-      text-align: left;
+    .matrix .cell {
+      padding-block: 8px;
       vertical-align: top;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--color-border);
     }
     .matrix-sub,
     .cell-meta {
       display: block;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
       font-weight: 400;
       font-size: 0.75rem;
     }
@@ -246,21 +263,30 @@ const CELL_TEXT: Record<CellState, string> = {
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--color-muted);
+      background: var(--ff-color-text-muted);
     }
-    .cell--ok .dot {
-      background: var(--color-success, #2e7d32);
+    [data-state='ok'] .dot {
+      background: var(--ff-color-status-success-solid);
     }
-    .cell--warn .dot {
-      background: var(--color-warning, #b26a00);
+    [data-state='warn'] .dot {
+      background: var(--ff-color-status-warning-solid);
     }
-    .cell--error .dot,
-    .cell--stopped .dot {
-      background: var(--color-danger, #c62828);
+    [data-state='error'] .dot,
+    [data-state='stopped'] .dot {
+      background: var(--ff-color-status-error-solid);
     }
-    .cell--unknown,
-    .cell--missing {
-      color: var(--color-muted);
+    [data-state='unknown'],
+    [data-state='missing'] {
+      color: var(--ff-color-text-secondary);
+    }
+    .partial {
+      margin-bottom: 12px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
     }
   `,
 })

@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  afterEveryRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -20,7 +29,20 @@ import {
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi } from './frank-api';
 import { failureText, isDenied } from './message-store-api';
+import {
+  FfButton,
+  FfCheckbox,
+  FfCode,
+  FfFileDropArea,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfStepper,
+} from '@frankframework/ui-angular';
+import type { SelectOption, Step } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 interface Detected {
@@ -45,7 +67,22 @@ const INSPECT_LIMIT = 100 * 1024 * 1024;
 
 @Component({
   selector: 'app-configuration-upload',
-  imports: [ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfCheckbox,
+    FfCode,
+    FfFileDropArea,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfStepper,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './configuration-upload.html',
   styleUrls: ['./configurations.css', './configuration-upload.css'],
 })
@@ -65,7 +102,6 @@ export class ConfigurationUpload implements OnInit {
   readonly multiple = signal(false);
   readonly activate = signal(true);
   readonly autoReload = signal(false);
-  readonly over = signal(false);
   readonly attempted = signal(false);
   readonly phase = signal<Phase>('form');
   readonly outcomes = signal<UploadOutcome[]>([]);
@@ -73,6 +109,32 @@ export class ConfigurationUpload implements OnInit {
   readonly confirming = signal<'upload' | { reload: string; load?: boolean } | null>(null);
   readonly reloadNotice = signal<{ tone: 'success' | 'danger'; text: string } | null>(null);
   readonly can = (permission: string) => this.permissions().has(permission);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // ff-file-drop-area heeft een verborgen <input type=file> zonder naam (knelpunt 28); geef hem die.
+    afterEveryRender(() => {
+      const input = this.host.nativeElement.querySelector('ff-file-drop-area input[type=file]');
+      if (input && !input.hasAttribute('aria-label'))
+        input.setAttribute('aria-label', 'Configuration file');
+    });
+  }
+  readonly datasourceOptions = computed<SelectOption[]>(() =>
+    this.datasources().map((name) => ({ value: name, label: name })),
+  );
+  readonly steps = computed<Step[]>(() => [
+    { id: 'checked', label: 'Checked' },
+    {
+      id: 'saved',
+      label: this.phase() === 'failed' ? 'Refused' : 'Saved',
+      error: this.phase() === 'failed',
+    },
+    { id: 'loaded', label: 'Loaded' },
+  ]);
+  /** Stap waar de upload nu is; null als alles klaar is (ook geladen). */
+  readonly currentStep = computed(() =>
+    this.phase() === 'done' ? (this.reloadNotice()?.tone === 'success' ? null : 'loaded') : 'saved',
+  );
 
   /** Conflict: zelfde naam en versie bestaan al en zonder startvlag weigert Frank dat. */
   readonly conflicts = computed(() =>
@@ -174,19 +236,13 @@ export class ConfigurationUpload implements OnInit {
       .subscribe({ next: (rows) => this.known.set(rows), error: () => this.known.set([]) });
   }
 
-  onFiles(files: FileList | null | undefined): void {
+  /** Gekozen of gesleept (ook wat `accept` weigert: `inspect` legt uit waarom het niet kan). */
+  onFiles(files: readonly File[] | FileList | null | undefined): void {
     const file = files?.[0];
     if (file) void this.inspect(file);
   }
 
-  onDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.over.set(false);
-    this.onFiles(event.dataTransfer?.files);
-  }
-
-  removeFile(input: HTMLInputElement): void {
-    input.value = '';
+  removeFile(): void {
     this.inspection.set(null);
     this.attempted.set(false);
   }
@@ -204,8 +260,7 @@ export class ConfigurationUpload implements OnInit {
     else if (confirming) this.reload(confirming.reload, !!confirming.load);
   }
 
-  restart(input?: HTMLInputElement): void {
-    if (input) input.value = '';
+  restart(): void {
     this.inspection.set(null);
     this.outcomes.set([]);
     this.failure.set('');
