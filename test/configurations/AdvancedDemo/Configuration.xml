@@ -1,0 +1,12 @@
+<Configuration>
+  <!-- Synthetische servicecontracten voor issue #12 (Webservices onder Geavanceerd). Verzonnen testdata. -->
+  <Adapter name="AdvancedPing" description="Geeft een synthetisch pong-antwoord via een ApiListener">
+    <Receiver name="AdvancedPingApi">
+      <ApiListener name="AdvancedPingListener" uriPattern="advanced/ping" method="GET" produces="JSON"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <FixedResultPipe name="Pong" returnString="{&quot;pong&quot;:true}"/>
+    </Pipeline>
+  </Adapter>
+</Configuration>

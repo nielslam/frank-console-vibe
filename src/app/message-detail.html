@@ -1,0 +1,190 @@
+@if (location(); as loc) {
+  <header class="page-header store-header">
+    <div>
+      <p class="eyebrow">
+        {{ loc.configuration }} · {{ loc.adapter }} · {{ description()!.title }}
+        <code>{{ loc.sourceName }}</code>
+      </p>
+      <h1>
+        Bericht <span class="mono">{{ messageId() }}</span>
+      </h1>
+    </div>
+  </header>
+
+  <p class="back">
+    <a [routerLink]="listLink()" [queryParams]="listQuery()">
+      <wf-icon name="back" [size]="16" />Terug naar {{ description()!.title.toLowerCase() }}
+    </a>
+  </p>
+
+  <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Soort opslag">
+    <wf-status-chip [tone]="description()!.tone">
+      {{ description()!.title }} · {{ loc.processState }}
+    </wf-status-chip>
+    <p>{{ description()!.explanation }}</p>
+  </section>
+
+  @if (notice(); as note) {
+    <p
+      class="banner banner--{{ note.tone }}"
+      [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
+    >
+      <span class="banner__icon" aria-hidden="true">▲</span><span>{{ note.text }}</span>
+    </p>
+  }
+
+  @if (loading()) {
+    <p class="muted" role="status">Bericht laden…</p>
+  } @else if (denied()) {
+    <section class="empty-state">
+      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
+      <h2>Geen toegang tot dit bericht</h2>
+      <p>{{ error() }}</p>
+    </section>
+  } @else if (error()) {
+    <div class="banner banner--warn" role="alert">
+      <span class="banner__icon" aria-hidden="true">▲</span>
+      <strong class="banner__title">{{ error() }}</strong>
+      <span>Het bericht is mogelijk al verwerkt, verplaatst of verwijderd.</span>
+    </div>
+  } @else if (message(); as msg) {
+    <div class="actions detail-actions">
+      @if (can('downloadMessage')) {
+        <button type="button" class="btn" (click)="download()" [disabled]="busy()">
+          Downloaden
+        </button>
+      }
+      @if (errorStore() && can('resendReceiverMessage')) {
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="pending.set('resend')"
+          [disabled]="busy()"
+        >
+          Opnieuw verwerken
+        </button>
+      }
+      @if (errorStore() && can('deleteReceiverMessage')) {
+        <button
+          type="button"
+          class="btn btn--danger-outline"
+          (click)="pending.set('delete')"
+          [disabled]="busy()"
+        >
+          Verwijderen
+        </button>
+      }
+    </div>
+
+    <section class="panel metadata" aria-labelledby="metadata-title">
+      <h2 id="metadata-title">Gegevens</h2>
+      <dl>
+        <dt>Opslag-ID</dt>
+        <dd class="mono">{{ msg.id }}</dd>
+        @if (msg.originalId) {
+          <dt>Origineel bericht-ID</dt>
+          <dd class="mono">{{ msg.originalId }}</dd>
+        }
+        @if (msg.correlationId) {
+          <dt>Correlatie-ID</dt>
+          <dd class="mono">{{ msg.correlationId }}</dd>
+        }
+        @if (msg.insertDate) {
+          <dt>Tijdstip</dt>
+          <dd>
+            <time>{{ msg.insertDate | date: 'dd-MM-yyyy HH:mm:ss' }}</time>
+          </dd>
+        }
+        @if (msg.expiryDate) {
+          <dt>Verloopt</dt>
+          <dd>
+            <time>{{ msg.expiryDate | date: 'dd-MM-yyyy HH:mm:ss' }}</time>
+          </dd>
+        }
+        @if (msg.type) {
+          <dt>Type</dt>
+          <dd class="mono">{{ msg.type }}</dd>
+        }
+        @if (msg.host) {
+          <dt>Host</dt>
+          <dd class="mono">{{ msg.host }}</dd>
+        }
+        @if (msg.label) {
+          <dt>Label</dt>
+          <dd>{{ msg.label }}</dd>
+        }
+        @if (msg.comment) {
+          <dt>Opmerking</dt>
+          <dd class="comment-full">{{ truncate(msg.comment, 400) }}</dd>
+        }
+      </dl>
+    </section>
+
+    <section class="panel payload" aria-labelledby="payload-title">
+      <div class="payload__head">
+        <h2 id="payload-title">Inhoud</h2>
+        <wf-status-chip [tone]="payload().format.startsWith('invalid') ? 'warn' : 'neutral'">{{
+          payload().formatLabel
+        }}</wf-status-chip>
+        <span class="muted">{{ size(payload().length) }} tekens</span>
+        <label class="inline wrap-toggle">
+          <input
+            type="checkbox"
+            [checked]="wrap()"
+            (change)="wrap.set($any($event.target).checked)"
+          />
+          Regels afbreken
+        </label>
+      </div>
+      @if (payload().format.startsWith('invalid')) {
+        <p class="banner banner--warn" role="note">
+          <span class="banner__icon" aria-hidden="true">▲</span>
+          <span
+            >De inhoud is geen geldige {{ payload().format === 'invalid-xml' ? 'XML' : 'JSON' }}.
+            Hieronder staat de ruwe tekst.</span
+          >
+        </p>
+      }
+      @if (payload().controlCharacters) {
+        <p class="banner banner--warn" role="note">
+          <span class="banner__icon" aria-hidden="true">▲</span>
+          <span
+            >{{ payload().controlCharacters }} niet-afdrukbare tekens zijn als � weergegeven.
+            Download voor de exacte inhoud.</span
+          >
+        </p>
+      }
+      <pre class="payload__body" [class.nowrap]="!wrap()" tabindex="0" aria-label="Berichtinhoud">{{
+        payload().shown
+      }}</pre>
+      @if (payload().truncated) {
+        <p class="banner banner--info" role="status">
+          <span class="banner__icon" aria-hidden="true">i</span>
+          <span>
+            Eerste {{ size(payload().shown.length) }} van {{ size(payload().length) }} tekens
+            getoond.
+            @if (can('downloadMessage')) {
+              Download het bericht voor de volledige inhoud.
+            }
+          </span>
+        </p>
+        <div class="actions">
+          @if (limit() < 200000) {
+            <button type="button" class="btn" (click)="showMore()">Meer tonen</button>
+          }
+          @if (can('downloadMessage')) {
+            <button type="button" class="btn" (click)="download()" [disabled]="busy()">
+              Volledig bericht downloaden
+            </button>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <app-message-action-dialog
+    [action]="dialog()"
+    (confirmed)="confirm()"
+    (cancelled)="pending.set(null)"
+  />
+}

@@ -1,0 +1,10 @@
+2026-12-10 08:00:00,001 INFO  [main] configuration [PaymentsDemo] loaded
+2026-12-10 08:00:00,120 INFO  [main] adapter [PaymentEcho] has state [STARTED]
+2026-12-10 08:00:01,000 DEBUG [main] synthetic debug detail for parity tests
+2026-12-10 08:00:02,500 WARN  [worker-1] adapter [OrderProcessor] retry 1 of 3 (synthetic)
+2026-12-10 08:00:03,000 ERROR [worker-1] adapter [OrderProcessor] synthetic failure for parity tests
+org.frankframework.core.PipeRunException: synthetic failure
+	at org.frankframework.parity.Synthetic.run(Synthetic.java:42)
+	at org.frankframework.parity.Synthetic.main(Synthetic.java:7)
+2026-12-10 08:00:04,000 INFO  [worker-2] adapter [InvoiceProcessor] processed synthetic message
+2026-12-10 08:00:05,000 INFO  [main] configuration [MessagesDemo] loaded

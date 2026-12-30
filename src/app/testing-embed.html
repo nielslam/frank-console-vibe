@@ -1,0 +1,95 @@
+<header class="page-header page-header--compact">
+  <div>
+    <p class="eyebrow">Testen · ingebedde tool</p>
+    <h1>{{ tool.title }}</h1>
+    <p>{{ tool.summary }}</p>
+  </div>
+  <div class="header-actions">
+    <wf-status-chip [tone]="tone(state())">{{ text[state()] }}</wf-status-chip>
+    <button type="button" class="btn" (click)="check()" [disabled]="state() === 'checking'">
+      <wf-icon name="refresh" [size]="16" />Opnieuw controleren
+    </button>
+    <a class="btn" [href]="url()" target="_blank" rel="noopener"
+      ><wf-icon name="external" [size]="16" />Openen in nieuw tabblad<span class="visually-hidden">
+        (opent een nieuw tabblad)</span
+      ></a
+    >
+  </div>
+</header>
+<p class="back">
+  <a routerLink="/testing"><wf-icon name="back" [size]="16" />Naar Testen</a>
+</p>
+
+<p class="context-strip">
+  @if (instance()) {
+    <span
+      >Instantie <strong>{{ instance() }}</strong></span
+    >
+  }
+  @if (stage()) {
+    <span
+      >Omgeving <strong>{{ stage() }}</strong></span
+    >
+  }
+  <span
+    >Servlet <strong class="mono">/iaf/{{ tool.servlet }}</strong></span
+  >
+  @if (tool.id === 'ladybug' && debugger() !== undefined) {
+    <span
+      >Debugger <strong>{{ debugger() ? 'aan' : 'uit' }}</strong></span
+    >
+  }
+</p>
+
+@switch (state()) {
+  @case ('checking') {
+    <div class="skeleton embed-frame" role="status" [attr.aria-label]="tool.title + ' laden'"></div>
+  }
+  @case ('available') {
+    @if (tool.id === 'ladybug' && debugger() === false) {
+      <div class="banner banner--info" role="status">
+        <span class="banner__icon" aria-hidden="true">i</span>
+        <span
+          >De debugger staat uit (<code>testtool.enabled</code>): Ladybug maakt nu geen nieuwe
+          rapporten. Bestaande rapporten blijven te bekijken.</span
+        >
+      </div>
+    }
+    <a class="skip-frame" href="#embed-after" (click)="skipFrame($event, after)"
+      >Sla {{ tool.title }} over</a
+    >
+    <iframe
+      #frame
+      class="embed-frame"
+      [title]="tool.title + ' (ingebedde tool van Frank!Framework)'"
+    ></iframe>
+    <p id="embed-after" class="hint" tabindex="-1" #after>
+      {{ tool.title }} draait in zijn eigen servlet met eigen rechten. Opties en rapporten werken
+      daar zoals in de bestaande console; gebruik de pop-out voor een volledig venster.
+    </p>
+  }
+  @default {
+    <section class="empty-state" role="status">
+      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
+      <h2>{{ text[state()] }}</h2>
+      <p>
+        @switch (state()) {
+          @case ('disabled') {
+            {{ tool.title }} staat uit op deze instantie (<code>{{ tool.flag }}</code> is niet
+            <code>true</code>).
+          }
+          @case ('denied') {
+            De servlet <code>/iaf/{{ tool.servlet }}</code> weigert jouw account. De servlet bepaalt
+            zelf welke rol nodig is{{ tool.id === 'larva' ? ' (standaard IbisTester)' : '' }}.
+          }
+          @case ('missing') {
+            De servlet <code>/iaf/{{ tool.servlet }}</code> bestaat niet op deze instantie.
+          }
+          @default {
+            De servlet reageert niet. Probeer het opnieuw of open de tool in een nieuw tabblad.
+          }
+        }
+      </p>
+    </section>
+  }
+}

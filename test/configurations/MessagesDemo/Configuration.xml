@@ -1,0 +1,76 @@
+<Configuration>
+  <!-- Synthetische berichtopslag voor issue #7. Alle berichten zijn verzonnen testdata. -->
+  <Adapter name="OrderSeeder" description="Zet synthetische orders klaar in de wachtrij">
+    <Receiver name="SeedOrders">
+      <JavaListener name="MessagesDemoSeedOrders"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <SenderPipe name="QueueOrder">
+        <MessageStoreSender slotId="orders"/>
+      </SenderPipe>
+    </Pipeline>
+  </Adapter>
+
+  <Adapter name="InvoiceSeeder" description="Zet synthetische facturen klaar die bewust mislukken">
+    <Receiver name="SeedInvoices">
+      <JavaListener name="MessagesDemoSeedInvoices"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <SenderPipe name="QueueInvoice">
+        <MessageStoreSender slotId="invoices"/>
+      </SenderPipe>
+    </Pipeline>
+  </Adapter>
+
+  <Adapter name="LargeInvoiceSeeder" description="Zet een grote synthetische factuur klaar">
+    <Receiver name="SeedLarge">
+      <JavaListener name="MessagesDemoSeedLarge"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <FixedResultPipe name="LargePayload" filename="large-invoice.xml"/>
+      <SenderPipe name="QueueLarge">
+        <MessageStoreSender slotId="invoices"/>
+      </SenderPipe>
+    </Pipeline>
+  </Adapter>
+
+  <Adapter name="OrderProcessor" description="Verwerkt synthetische orders met auditlog">
+    <Receiver name="OrderQueue" maxRetries="0" pollInterval="1">
+      <MessageStoreListener slotId="orders"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <SenderPipe name="ForwardOrder">
+        <JdbcMessageLog slotId="orders-forwarded"/>
+        <EchoSender/>
+      </SenderPipe>
+    </Pipeline>
+  </Adapter>
+
+  <Adapter name="InvoiceProcessor" description="Verwerkt synthetische facturen en faalt altijd">
+    <Receiver name="InvoiceQueue" maxRetries="0" pollInterval="1">
+      <MessageStoreListener slotId="invoices"/>
+    </Receiver>
+    <Pipeline>
+      <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>
+      <ExceptionPipe name="RejectInvoice"/>
+    </Pipeline>
+  </Adapter>
+
+  <Scheduler>
+    <SendMessageJob name="SeedOrder1001" javaListener="MessagesDemoSeedOrders" interval="0"
+      message="&lt;order id=&quot;1001&quot;&gt;&lt;customer&gt;Synthetisch BV&lt;/customer&gt;&lt;amount&gt;12.50&lt;/amount&gt;&lt;/order&gt;"/>
+    <SendMessageJob name="SeedOrder1002" javaListener="MessagesDemoSeedOrders" interval="0"
+      message="{&quot;order&quot;:1002,&quot;customer&quot;:&quot;Voorbeeld NV&quot;,&quot;amount&quot;:99}"/>
+    <SendMessageJob name="SeedInvoiceA" javaListener="MessagesDemoSeedInvoices" interval="0"
+      message="&lt;invoice id=&quot;INV-A&quot;&gt;&lt;total&gt;10&lt;/total&gt;&lt;/invoice&gt;"/>
+    <SendMessageJob name="SeedInvoiceB" javaListener="MessagesDemoSeedInvoices" interval="0"
+      message="&lt;invoice id=&quot;INV-B&quot;&gt;&lt;total&gt;20&lt;/total&gt;&lt;/invoice&gt;"/>
+    <SendMessageJob name="SeedInvoiceBroken" javaListener="MessagesDemoSeedInvoices" interval="0"
+      message="ongeldig &lt;invoice id=INV-C &amp;&amp; geen xml"/>
+    <SendMessageJob name="SeedInvoiceLarge" javaListener="MessagesDemoSeedLarge" interval="0" message="large"/>
+  </Scheduler>
+</Configuration>

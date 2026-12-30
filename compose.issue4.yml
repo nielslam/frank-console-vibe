@@ -1,0 +1,39 @@
+services:
+  frank:
+    image: frankframework/frankframework:10.3.0@sha256:b08344567323547ea31d539a1d1fcaa3d4c52c8df355d9619b52cc9273eefc6f
+    ports:
+      - "127.0.0.1:${FRANK_BACKEND_PORT:-18084}:8080"
+    volumes:
+      - ./test/fixtures:/opt/frank/resources:ro
+      - ./test/configurations:/opt/frank/configurations:ro
+      - ./test/logs:/usr/local/tomcat/logs/parity:ro
+      - ./test/larva:/opt/frank/larva:ro
+    environment:
+      instance.name: FrankConsoleIssue4
+      dtap.stage: LOC
+      configurations.directory.autoLoad: "true"
+      configurations.database.autoLoad: "true"
+      application.security.http.authentication: "true"
+      application.security.console.authentication.type: YML
+      application.security.console.authentication.file: parity-users.yml
+      jdbc.migrator.active: "true"
+      # Synthetisch: grens voor de logmaplijst en maskering van een nep-geheim (#9).
+      log.viewer.maxitems: "25"
+      properties.hide: parity.secret.password
+      # Synthetisch (#10): databasejobs aanmaken, wijzigen en verwijderen via de console.
+      loadDatabaseSchedules.active: "true"
+      # Synthetisch (#11): Larva-scenario's voor de Testing-sectie.
+      scenariosroot1.directory: /opt/frank/larva/
+      scenariosroot1.description: Synthetisch
+      scenariosroot.default: Synthetisch
+      # Synthetisch (#11): Larva-servlet met dezelfde YML-testgebruikers; de servlet vraagt IbisTester.
+      application.security.http.authenticators: parityYml
+      application.security.http.authenticators.parityYml.type: YML
+      application.security.http.authenticators.parityYml.file: parity-users.yml
+      servlet.LarvaServlet.authenticator: parityYml
+      # Synthetisch (#12): één interne en één externe Custom View voor Geavanceerd.
+      customViews.names: FrankDoc,Handleiding
+      customViews.FrankDoc.name: Frank!Doc
+      customViews.FrankDoc.url: iaf/frankdoc/
+      customViews.Handleiding.name: Handleiding
+      customViews.Handleiding.url: https://frank-manual.readthedocs.io/

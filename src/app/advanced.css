@@ -1,0 +1,47 @@
+/* Geavanceerd (#12): aanvullend op logging.css, scheduling.css en testing.css, volgens ZWART. */
+.advanced-group {
+  margin: 0 0 8px;
+}
+.tool-card--off {
+  background: var(--color-surface-subtle);
+}
+.tool-card--off a {
+  color: var(--color-muted);
+}
+.result-table th {
+  white-space: nowrap;
+}
+.result-table td {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 28rem;
+  min-width: 8rem;
+  vertical-align: top;
+}
+.query-input {
+  min-height: 8rem;
+  font: 0.8125rem/1.5 var(--font-mono);
+}
+.summary-dates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.socket-log {
+  min-height: 10rem;
+}
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

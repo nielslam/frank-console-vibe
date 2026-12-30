@@ -1,0 +1,97 @@
+# Frank!Console
+
+Lokale Angular-appshell voor Frank!Framework 10.3.0. De navigatie, typografie, kleuren en focusstijl volgen het [WeAreFrank-ontwerpsysteem](docs/design-system.md). Herbruikbare componenten staan in `src/app/wearefrank/`. De [functionele baseline](docs/console-parity.md) beschrijft de bestaande operatortrajecten; het [pariteitsrapport](docs/pariteitsrapport.md) toont per matrixregel het bewijs en de open afwijkingen, en het [omschakelplan](docs/omschakelplan.md) beschrijft omschakelen, terugvallen en de bouw- en licentievereisten (zie ook `NOTICE`).
+
+## Lokaal starten
+
+Gebruik Node 24.21.0 (zie `.nvmrc`), npm, Docker Compose en voor de browsertests Google Chrome. Gebruik `CHROME_CHANNEL` voor een andere geïnstalleerde Playwright-browservariant.
+
+```sh
+npm ci
+docker compose -p frank-console-issue4 -f compose.issue4.yml up -d
+npm run build
+npm start
+```
+
+Open <http://127.0.0.1:4201/iaf/gui/#/status>. Frank vraagt zelf om HTTP Basic-aanmelding. Kies `parity-observer` met testwachtwoord `local-observer-only`, `parity-admin` met `local-admin-only`, of `parity-tester` met `local-tester-only` voor de testtools. Deze gegevens horen uitsluitend bij de synthetische, lokaal gebonden H2-testfixture. De Frank-container luistert op `127.0.0.1:18084`; de appshell en haar API-proxy luisteren op `127.0.0.1:4201`.
+
+```sh
+docker compose -p frank-console-issue4 -f compose.issue4.yml down
+```
+
+## Upstream-console ernaast en terugvallen
+
+`npm start` levert de upstream-console van Frank ook op <http://127.0.0.1:4201/iaf/gui-upstream/>. `FRANK_CONSOLE=upstream npm start` laat `/iaf/gui/` weer de upstream-console leveren (terugval). Zie [omschakelplan](docs/omschakelplan.md).
+
+## Controleren
+
+```sh
+npm run check
+npm run test:live
+```
+
+`check` draait ESLint, de productiebuild met strikte TypeScript- en templatecontrole, Angular-componenttests en Chrome-tests met nagebootste API-responses. `test:live` gebruikt de actieve Frank-container en de gebouwde bestanden. De tests gebruiken lokale poorten 4200 en 4201 en beëindigen hun tijdelijke webserver na afloop.
+
+Voor lokale iteratie is er ook `npm run dev` op poort 4200 met de Angular API-proxy. Gebruik `npm start` voor het browser-aanmeldproces van Frank. De lokale Node-server geeft de bestaande Frank-aanmeldchallenge door. De appshell haalt rollen en toegestane links apart uit de Frank API, bewaart alleen een interne terugkeerroute bij sessieverloop en laat authenticatie en de uiteindelijke autorisatie bij Frank. De document- en API-paden blijven gescheiden, zodat de appshell ook onder een deploymentcontext te bundelen is met de relatieve base href.
+
+## Adapterstatus
+
+Open **Status** en kies een configuratie, of gebruik een directe link zoals
+`/iaf/gui/#/status?configuration=PaymentsDemo&adapter=PaymentEcho`.
+**Aandacht nodig** vindt onder meer gestopte receivers, foutberichten en waarschuwingen.
+Details tonen de actuele receivers en waarschuwingen. **Statistieken** opent de bestaande
+hashroute voor de geselecteerde adapter. Statusgegevens worden als verouderd gemarkeerd
+na een mislukte herlaadactie of na twee minuten zonder geslaagde herlaadactie.
+
+De lokale Compose-configuratie laadt de synthetische adapter `PaymentEcho` met receiver
+`PaymentReceiver` en de lege configuratie `EmptyDemo`. Observer kan alleen lezen.
+Administrator kan de synthetische receiver stoppen en starten na bevestiging van het doel.
+Een geaccepteerde opdracht wordt pas als nieuwe toestand getoond nadat Frank deze terugmeldt.
+De live test herstelt de receiver naar gestopt en controleert het verschil tussen de rollen.
+
+## Berichtopslag
+
+Open bij een adapter op **Status** de details en kies bij een receiver *Foutopslag*, *Wachtrij* of *Auditlog*, of een berichtlog van een pipe. De hashpaden van de bestaande console blijven werken, bijvoorbeeld
+`/iaf/gui/#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error`.
+Filters, pagina en sortering staan in de URL. Opnieuw verwerken, verwijderen en verplaatsen vragen altijd eerst een bevestiging met bron, berichten en gevolgen. De configuratie `MessagesDemo` zet bij het opstarten synthetische orders en facturen klaar (waaronder een grote en een ongeldige factuur); gebruik `parity-dataadmin` / `local-dataadmin-only` om ze als DataAdmin te bekijken. Een herstart van de container vult de in-memory opslag opnieuw.
+
+## Configuraties
+
+**Configuraties** in de zijbalk toont alle geladen configuraties met status, bron en versie; zoeken staat in de URL (`?q=`). Elke rij heeft een actiemenu met *Versies beheren*, *XML bekijken*, *Adapters bekijken* en *Herladen*; *Meer acties* bevat het downloaden van actieve configuraties, de configuratie-XML en *Alle configuraties herladen*. Acties die de rol niet mag, blijven zichtbaar met de reden. Databaseconfiguraties openen `#/configurations/manage/<naam>` met startversie, draaiende versie, Auto Reload en een vergelijking tussen twee versies (`?compare=a,b`). **Configuratie uploaden** controleert type, zip-inhoud, `BuildInfo.properties` en een bestaande versie vóór verzenden. Elke mutatie vraagt eerst een bevestiging met doel en gevolg. De oude paden `#/configurations?name=…&adapter=…&loaded=false`, `#/configurations/manage` en `#/configurations/upload` blijven werken.
+
+De Compose-fixture zet `configurations.database.autoLoad=true`; de live test uploadt zo nodig de synthetische databaseconfiguratie `ParityUpload` en laadt alleen die. Zie de [bevindingen bij de baseline](docs/console-parity.md#bevindingen-configuratiebeheer-8-live-1030).
+
+## Zoeken
+
+Druk op **Ctrl+K** (macOS: **Cmd+K**) of kies **Zoeken** in de kopbalk. Het commandopalet vindt
+pagina's, configuraties en adapters, ook onder namen uit de bestaande console zoals
+*Adapter Status*, *Show Configurations*, *Manage Configurations*, *Upload Config*, *Log Files*, *Log Settings*, *Environment Variables*, *Connection Overview*, *Schedules* of *Monitoring*. Resultaten zijn gegroepeerd en tonen
+configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat dezelfde adapternaam
+in meerdere configuraties apart te openen is. Pijltjestoetsen kiezen, Enter opent en Escape sluit
+en zet de focus terug.
+
+Het palet toont alleen wat de rol mag openen en indexeert alleen namen van configuraties,
+adapters en receivers. Berichten, payloads en instellingen worden niet opgevraagd.
+Controleer nieuwe schermen met de [werkwijze voor zoekbaarheid](docs/werkwijze-zoekbaarheid.md).
+
+## Logging en runtime-informatie
+
+**Logging** in de zijbalk toont de logmap met een horizontale werkbalk: zoeken (`?q=`), sorteren (`?sort=`) en, bij een afgebroken lijst boven `log.viewer.maxitems`, zoeken op de server (`?wildcard=`). Een bestand opent op `#/logging/<map>/<bestand>` met niveaufilter (`?level=`), zoekterm, aantal laatste regels (`?tail=`) en een gemarkeerde regel (`?line=`). Adapters en configuraties die in de getoonde regels voorkomen, linken terug naar **Status**. Grote bestanden stoppen zichtbaar bij 10 MiB; een mislukte verversing houdt het vorige resultaat met de melding *Mogelijk verouderd*. Download, pop-out en pad kopiëren werken als in de bestaande console.
+
+**Loginstellingen** (`#/logging/settings`, ook via *Log Settings* in het palet), **Logger toevoegen**, **Omgevingsvariabelen** en **Verbindingen** staan onder *Geavanceerd* en zijn bereikbaar vanaf Logging. Elke wijziging van logniveaus of herconfiguratie vraagt eerst een bevestiging; Observer ziet alles alleen-lezen. De Compose-fixture koppelt `test/logs` als `/usr/local/tomcat/logs/parity`. Zie de [bevindingen](docs/console-parity.md#bevindingen-logging-en-runtime-informatie-9-live-1030).
+
+## Scheduler en monitors
+
+**Scheduler** (`#/scheduler`, palet: *Schedules*) toont schedulerstatus en jobs met schema, volgende en vorige uitvoering en laatste melding. Alle tijden staan in de **servertijdzone** (`serverTimezone` uit `server/info`), met afwijking, en de pagina meldt het als de browser in een andere zone staat. Filters staan in de URL (`?group=`, `?q=`, `?state=`). Pauzeren, hervatten, nu uitvoeren, wijzigen en verwijderen (databasejobs) en de scheduler pauzeren of starten vragen eerst een bevestiging met job, groep, schema en tijdzone. **Job toevoegen** (`#/scheduler/new`) verschijnt bij `loadDatabaseSchedules.active=true`.
+
+**Monitors** (`#/monitors?configuration=…`, palet: *Monitoring*) toont per configuratie alarmstatus, bron, bestemmingen en triggers. Alarm activeren of wissen, monitor wijzigen of verwijderen, monitor en trigger toevoegen, wijzigen en verwijderen tonen vooraf configuratie en monitor. Bij een fout blijven ingevulde waarden staan. De Compose-fixture laadt de synthetische configuratie `SchedulerDemo`. Zie de [bevindingen](docs/console-parity.md#bevindingen-scheduler-monitors-en-triggers-10-live-1030).
+
+## Testen
+
+**Testen** (`#/testing`, palet: *Testing*) bundelt de testtools en toont per tool of hij herontworpen of ingebed is en of hij voor jouw rol beschikbaar is. **Pipeline testen** (`#/test-pipeline?configuration=…&adapter=…`, palet: *Test a PipeLine*) en **ServiceListener testen** (`#/test-service-listener?service=…`) zijn herontworpen: tekst of bestand (ZIP voert elk bestand apart uit), tekenset en sessiesleutels, eerst een bevestiging met omgeving en doel, daarna status en uitvoer met links naar Status en Ladybug. Bericht en resultaat komen nooit in de URL of browseropslag. **Larva**, **Ladybug** en **Ladybug (legacy)** (`#/testing/larva`, `#/testing/ladybug`, `#/testing/ladybug-legacy`) blijven de bestaande servlets in een kader met pop-out; de servlet beslist zelf over toegang.
+
+Frank reserveert testen voor IbisTester: meld je aan als `parity-tester` / `local-tester-only`. De Compose-fixture laadt `TestingDemo` (adapters `GreetingEcho` en `RejectingCheck`) en het Larva-scenario uit `test/larva/`. Zie de [bevindingen](docs/console-parity.md#bevindingen-testing-sectie-11-live-1030).
+
+## Geavanceerd
+
+**Geavanceerd** (`#/advanced`, palet: *Advanced*) is de vaste plek voor specialistische beheertools, gegroepeerd op taak, met de oude hashpaden: **Query uitvoeren** (`#/jdbc/execute-query`, alleen IbisTester; elke query behalve een leesquery na bevestiging), **Tabellen bekijken** (`#/jdbc/browse-tables?datasource=…&table=…`), **Ibisstore-overzicht** (`#/ibisstore-summary?datasource=…`), **Liquibase**, **JMS-queue bekijken** en **JMS-bericht versturen** (na bevestiging), **Inline stores**, **Webservices**, **Security Items**, **WebSocket-test**, **Versie-informatie** (`#/iaf-update`, zonder externe updatecheck) en custom views (`#/customView/<naam>`). Alle tools zijn ook te vinden via Ctrl/Cmd+K op hun oude consolenaam. De Compose-fixture voegt `AdvancedDemo` (een ApiListener) en twee custom views toe; `test/liquibase/` bevat een synthetische changelog. Zie de [bevindingen](docs/console-parity.md#bevindingen-12-geavanceerd).

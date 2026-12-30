@@ -1,0 +1,54 @@
+{
+  "/iaf/api/**": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false,
+    "ws": true
+  },
+  "/iaf/api": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false,
+    "ws": true
+  },
+  "/iaf/larva": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/larva/**": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/ladybug": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/ladybug/**": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/testtool": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/testtool/**": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/frankdoc": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/iaf/frankdoc/**": {
+    "target": "http://127.0.0.1:18084",
+    "secure": false,
+    "changeOrigin": false
+  }
+}

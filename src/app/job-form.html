@@ -1,0 +1,289 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Scheduler</p>
+    <h1>{{ edit() ? 'Job wijzigen' : 'Job toevoegen' }}</h1>
+    <p>
+      {{
+        edit()
+          ? 'Wijzig schema, doel of bericht van deze databasejob.'
+          : 'Plan een databasejob die een bericht naar een JavaListener stuurt.'
+      }}
+    </p>
+  </div>
+</header>
+<p class="back">
+  <a routerLink="/scheduler"><wf-icon name="back" [size]="16" />Terug naar scheduler</a>
+</p>
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
+  </div>
+}
+@if (!allowed()) {
+  <div class="banner banner--warn" role="status">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>Jouw rol mag deze job niet opslaan; Frank weigert de wijziging.</span>
+  </div>
+}
+@if (!edit() && context().databaseSchedules === false) {
+  <div class="banner banner--info" role="status">
+    <span class="banner__icon" aria-hidden="true">i</span>
+    <span
+      >loadDatabaseSchedules.active staat uit: Frank plant de job wel in, maar bewaart hem niet in
+      de database en hij verdwijnt bij een herstart.</span
+    >
+  </div>
+}
+
+@if (loading()) {
+  <div class="skeleton" style="height: 20rem" role="status" aria-label="Job laden"></div>
+} @else if (notEditable()) {
+  <section class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
+    <h2>Niet te wijzigen</h2>
+    <p>{{ notEditable() }}</p>
+    <div class="actions"><a class="btn" routerLink="/scheduler">Terug naar scheduler</a></div>
+  </section>
+} @else {
+  @if (key(); as current) {
+    <p class="context-strip">
+      <span
+        >Job <strong>{{ current.name }}</strong></span
+      >
+      <span
+        >Groep <strong>{{ current.group }}</strong></span
+      >
+      <span
+        >Tijdzone server <strong>{{ zone() }}</strong></span
+      >
+    </p>
+  }
+  <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+    <fieldset class="form-section">
+      <legend>Job</legend>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="job-name">Naam</label>
+          <input
+            id="job-name"
+            type="text"
+            autocomplete="off"
+            [readOnly]="edit()"
+            [attr.aria-invalid]="!!shown().name"
+            [attr.aria-describedby]="
+              edit() ? 'job-name-hint' : shown().name ? 'job-name-error' : null
+            "
+            [value]="form().name"
+            (input)="update('name', $any($event.target).value)"
+          />
+          @if (edit()) {
+            <p class="hint" id="job-name-hint">Frank wijzigt altijd de job onder deze naam.</p>
+          }
+          @if (shown().name; as message) {
+            <p class="field-error" id="job-name-error">{{ message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label for="job-group">Jobgroep</label>
+          <input
+            id="job-group"
+            type="text"
+            autocomplete="off"
+            [readOnly]="edit()"
+            [attr.aria-invalid]="!!shown().group"
+            [attr.aria-describedby]="shown().group ? 'job-group-error' : null"
+            [value]="form().group"
+            (input)="update('group', $any($event.target).value)"
+          />
+          @if (shown().group; as message) {
+            <p class="field-error" id="job-group-error">{{ message }}</p>
+          }
+        </div>
+        <div class="field field--wide">
+          <label for="job-description">Omschrijving</label>
+          <input
+            id="job-description"
+            type="text"
+            maxlength="255"
+            autocomplete="off"
+            aria-describedby="job-description-hint"
+            [attr.aria-invalid]="!!shown().description"
+            [value]="form().description"
+            (input)="update('description', $any($event.target).value)"
+          />
+          <p class="hint" id="job-description-hint">
+            {{ shown().description || 'Optioneel, maximaal 255 tekens.' }}
+          </p>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend>Doel</legend>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="job-configuration">Configuratie</label>
+          <select
+            id="job-configuration"
+            [attr.aria-invalid]="!!shown().configuration"
+            [attr.aria-describedby]="shown().configuration ? 'job-configuration-error' : null"
+            (change)="update('configuration', $any($event.target).value)"
+          >
+            <option value="" [selected]="!form().configuration">Kies een configuratie</option>
+            @for (option of configurations(); track option) {
+              <option [value]="option" [selected]="option === form().configuration">
+                {{ option }}
+              </option>
+            }
+          </select>
+          @if (shown().configuration; as message) {
+            <p class="field-error" id="job-configuration-error">{{ message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label for="job-adapter">Adapter</label>
+          <select
+            id="job-adapter"
+            aria-describedby="job-adapter-hint"
+            [disabled]="!form().configuration"
+            [attr.aria-invalid]="!!shown().adapter"
+            (change)="update('adapter', $any($event.target).value)"
+          >
+            <option value="" [selected]="!form().adapter">
+              {{ form().configuration ? 'Kies een adapter' : 'Kies eerst een configuratie' }}
+            </option>
+            @for (option of adapterChoices(); track option.name) {
+              <option [value]="option.name" [selected]="option.name === form().adapter">
+                {{ option.name }}
+              </option>
+            }
+            @if (form().adapter && !adapterChoices().length) {
+              <option [value]="form().adapter" selected>{{ form().adapter }}</option>
+            }
+          </select>
+          <p [class]="shown().adapter ? 'field-error' : 'hint'" id="job-adapter-hint">
+            {{ shown().adapter || 'Alleen adapters met een JavaListener.' }}
+          </p>
+        </div>
+        <div class="field">
+          <label for="job-listener">Listener</label>
+          <select
+            id="job-listener"
+            [disabled]="!form().adapter"
+            [attr.aria-invalid]="!!shown().listener"
+            [attr.aria-describedby]="shown().listener ? 'job-listener-error' : null"
+            (change)="update('listener', $any($event.target).value)"
+          >
+            <option value="" [selected]="!form().listener">
+              {{ form().adapter ? 'Kies een listener' : 'Kies eerst een adapter' }}
+            </option>
+            @for (option of listenerChoices(); track option) {
+              <option [value]="option" [selected]="option === form().listener">{{ option }}</option>
+            }
+          </select>
+          @if (shown().listener; as message) {
+            <p class="field-error" id="job-listener-error">{{ message }}</p>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend>Schema</legend>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="job-cron">Cronexpressie</label>
+          <input
+            id="job-cron"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="0 0 3 * * ?"
+            aria-describedby="job-cron-hint"
+            [attr.aria-invalid]="!!shown().cron"
+            [value]="form().cron"
+            (input)="update('cron', $any($event.target).value)"
+          />
+          <p [class]="shown().cron ? 'field-error' : 'hint'" id="job-cron-hint">
+            {{
+              shown().cron || 'Quartz-syntaxis. Frank voert cron uit in servertijd ' + zone() + '.'
+            }}
+          </p>
+        </div>
+        <div class="field">
+          <label for="job-interval">Interval (ms)</label>
+          <input
+            id="job-interval"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="3600000"
+            aria-describedby="job-interval-hint"
+            [attr.aria-invalid]="!!shown().interval"
+            [value]="form().interval"
+            (input)="update('interval', $any($event.target).value)"
+          />
+          <p [class]="shown().interval ? 'field-error' : 'hint'" id="job-interval-hint">
+            {{ shown().interval || intervalText() || 'Alternatief voor cron, in milliseconden.' }}
+          </p>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend>Bericht en locker</legend>
+      <div class="settings-grid">
+        <div class="field field--wide">
+          <label for="job-message">Bericht</label>
+          <textarea
+            id="job-message"
+            spellcheck="false"
+            aria-describedby="job-message-hint"
+            [value]="form().message"
+            (input)="update('message', $any($event.target).value)"
+          ></textarea>
+          <p class="hint" id="job-message-hint">
+            Frank stuurt deze tekst bij elke uitvoering naar de listener.
+          </p>
+        </div>
+        <div class="field">
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="form().locker"
+              (change)="update('locker', $any($event.target).checked)"
+            />Locker gebruiken
+          </label>
+          <p class="hint">Voorkomt dat de job op meerdere instanties tegelijk draait.</p>
+        </div>
+        @if (form().locker) {
+          <div class="field">
+            <label for="job-lockkey">Lockkey</label>
+            <input
+              id="job-lockkey"
+              type="text"
+              autocomplete="off"
+              [placeholder]="'lock4[' + (form().name || 'naam') + ']'"
+              [value]="form().lockkey"
+              (input)="update('lockkey', $any($event.target).value)"
+            />
+          </div>
+        }
+      </div>
+    </fieldset>
+
+    <div class="form-actions">
+      <a class="btn" routerLink="/scheduler">Annuleren</a>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()">
+        {{ edit() ? 'Wijzigen' : 'Toevoegen' }}
+      </button>
+    </div>
+  </form>
+}
+
+<app-confirm-dialog
+  [confirmation]="confirmation()"
+  (confirmed)="submit()"
+  (cancelled)="confirming.set(false)"
+/>

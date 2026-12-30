@@ -1,0 +1,266 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Configuraties</p>
+    <h1>Configuratie uploaden</h1>
+    <p>
+      Sla een nieuwe configuratieversie op in de database. Frank leest naam en versie uit het
+      archief.
+    </p>
+  </div>
+</header>
+
+<p class="back">
+  <a routerLink="/configurations/manage"
+    ><wf-icon name="back" [size]="16" />Terug naar configuraties</a
+  >
+</p>
+
+@if (phase() === 'form') {
+  <form
+    class="panel upload-card"
+    (submit)="$event.preventDefault(); submit()"
+    aria-labelledby="upload-title"
+    novalidate
+  >
+    <h2 id="upload-title">Een nieuwe configuratie uploaden</h2>
+
+    <div class="field">
+      <label for="upload-datasource">Datasource</label>
+      <select
+        id="upload-datasource"
+        [value]="datasource()"
+        (change)="datasource.set($any($event.target).value)"
+        [attr.aria-invalid]="attempted() && !datasource() ? true : null"
+      >
+        @for (name of datasources(); track name) {
+          <option [value]="name" [selected]="name === datasource()">{{ name }}</option>
+        } @empty {
+          <option value="">Geen datasource beschikbaar</option>
+        }
+      </select>
+      @if (datasourceError()) {
+        <p class="field-error" role="alert">{{ datasourceError() }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <span class="field__label" id="upload-file-label">Configuratiebestand</span>
+      <div
+        class="dropzone"
+        [class.dropzone--over]="over()"
+        [class.dropzone--error]="inspection()?.error"
+        (dragover)="$event.preventDefault(); over.set(true)"
+        (dragleave)="over.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <wf-icon [name]="inspection()?.error ? 'warn' : 'upload'" />
+        <span>
+          Sleep een .zip of .jar hierheen, of
+          <label for="upload-file">kies een bestand</label>
+        </span>
+        <span class="hint">.zip of .jar met BuildInfo.properties of META-INF/MANIFEST.MF</span>
+        <input
+          #fileInput
+          id="upload-file"
+          class="visually-hidden"
+          type="file"
+          [accept]="accept"
+          aria-describedby="upload-file-status"
+          (change)="onFiles(fileInput.files)"
+        />
+      </div>
+      <div id="upload-file-status" aria-live="polite">
+        @if (inspection(); as current) {
+          <div class="file-card" [class.file-card--error]="current.error">
+            <span class="code-chip">{{ current.file.name.split('.').pop()?.toUpperCase() }}</span>
+            <span class="file-card__name">
+              {{ current.file.name }}
+              <small>
+                {{ formatBytes(current.file.size) }}
+                @for (item of current.detected; track item.name) {
+                  · {{ item.name }} {{ item.version }}
+                }
+                @if (current.manifestOnly && !current.detected.length) {
+                  · naam en versie uit MANIFEST.MF
+                }
+              </small>
+            </span>
+            @if (current.checking) {
+              <wf-status-chip tone="info">Controleren…</wf-status-chip>
+            } @else if (current.error) {
+              <wf-status-chip tone="error">Ongeldig</wf-status-chip>
+            } @else if (conflicts().length) {
+              <wf-status-chip tone="error">Versie bestaat al</wf-status-chip>
+            } @else if (replaces().length) {
+              <wf-status-chip tone="warn">Vervangt bestaande versie</wf-status-chip>
+            } @else {
+              <wf-status-chip tone="good">Geldig archief</wf-status-chip>
+            }
+            <button type="button" class="btn btn--ghost" (click)="removeFile(fileInput)">
+              Verwijderen<span class="visually-hidden"> {{ current.file.name }}</span>
+            </button>
+          </div>
+          @if (current.error) {
+            <p class="field-error" role="alert">{{ current.error }}</p>
+          }
+        }
+      </div>
+    </div>
+
+    <fieldset class="checks">
+      <legend>Opties</legend>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="multiple()"
+          (change)="multiple.set($any($event.target).checked)"
+        />
+        <span>Meerdere configuraties</span>
+        <small>Het archief bevat meerdere configuraties, elk in een eigen map.</small>
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="activate()"
+          (change)="activate.set($any($event.target).checked)"
+        />
+        <span>Startversie</span>
+        <small>
+          Laad deze versie bij opstarten of handmatig herladen. Andere versies van deze configuratie
+          verliezen die markering. Een bestaande versie met hetzelfde nummer wordt vervangen.
+        </small>
+      </label>
+      <label class="check">
+        <input
+          type="checkbox"
+          [checked]="autoReload()"
+          (change)="autoReload.set($any($event.target).checked)"
+        />
+        <span>Automatisch herladen</span>
+        <small
+          >Laad deze versie bij het volgende geplande herlaadmoment, als ze ook de startversie
+          is.</small
+        >
+      </label>
+    </fieldset>
+
+    <div class="form-footer">
+      @if (attempted() && blocking()) {
+        <p class="field-error" role="alert">{{ blocking() }}</p>
+      } @else if (conflicts().length) {
+        <p class="field-error">{{ blocking() }}</p>
+      }
+      <a class="btn" routerLink="/configurations/manage">Annuleren</a>
+      <button type="submit" class="btn btn--primary">
+        <wf-icon name="upload" [size]="16" />Controleren en uploaden
+      </button>
+    </div>
+  </form>
+} @else {
+  <section class="panel upload-card" aria-labelledby="result-title">
+    <div>
+      <h2 id="result-title">
+        {{
+          phase() === 'uploading'
+            ? 'Uploaden…'
+            : phase() === 'done'
+              ? 'Configuratie opgeslagen'
+              : 'Upload niet gelukt'
+        }}
+      </h2>
+      <p class="muted">{{ inspection()?.file?.name }}</p>
+    </div>
+    <ol class="steps" aria-label="Voortgang">
+      <li class="done"><span class="step-dot" aria-hidden="true">✓</span>Gecontroleerd</li>
+      <li
+        [class.done]="phase() === 'done'"
+        [class.failed]="phase() === 'failed'"
+        [class.current]="phase() === 'uploading'"
+      >
+        <span class="step-dot" aria-hidden="true">{{
+          phase() === 'failed' ? '✕' : phase() === 'done' ? '✓' : '…'
+        }}</span>
+        {{ phase() === 'failed' ? 'Geweigerd' : 'Opgeslagen' }}
+      </li>
+      <li [class.done]="reloadNotice()?.tone === 'success'">
+        <span class="step-dot" aria-hidden="true">{{
+          reloadNotice()?.tone === 'success' ? '✓' : '3'
+        }}</span>Geladen
+      </li>
+    </ol>
+
+    <div aria-live="polite">
+      @if (failure()) {
+        <div class="banner banner--danger" role="alert">
+          <span class="banner__icon" aria-hidden="true">▲</span><span>{{ failure() }}</span>
+        </div>
+      }
+      @if (outcomes().length) {
+        <ul class="outcomes">
+          @for (item of outcomes(); track item.key) {
+            <li>
+              <span class="outcome__name">
+                <strong>{{ item.name }}</strong> <span class="mono">{{ item.version }}</span>
+                @if (!item.ok) {
+                  <span class="row-exception">{{ item.message }}</span>
+                }
+              </span>
+              <wf-status-chip [tone]="item.ok ? 'good' : 'error'">{{
+                item.ok ? 'Opgeslagen' : 'Mislukt'
+              }}</wf-status-chip>
+              @if (item.ok && hasVersionsPage(item.name)) {
+                <a class="btn" [routerLink]="['/configurations/manage', item.name]"
+                  >Versies bekijken</a
+                >
+              }
+              @if (item.ok && activate() && isLoaded(item.name) && can('updateConfiguration')) {
+                <button type="button" class="btn" (click)="askReload(item.name)">
+                  <wf-icon name="refresh" [size]="16" />Nu herladen
+                </button>
+              }
+              @if (item.ok && activate() && !isLoaded(item.name) && can('fullAction')) {
+                <button type="button" class="btn" (click)="askReload(item.name, true)">
+                  <wf-icon name="play" [size]="16" />Nu laden
+                </button>
+              }
+            </li>
+          }
+        </ul>
+        @if (phase() === 'done' && outcomes().some((item) => !isLoaded(item.name))) {
+          <p class="muted">
+            Een nieuwe configuratie draait pas nadat Frank haar laadt.
+            @if (!activate()) {
+              Maak eerst een versie startversie; zonder startversie laadt Frank niets.
+            } @else if (!can('fullAction')) {
+              Laden van een nieuwe configuratie vraagt de rol Admin of Tester.
+            }
+          </p>
+        }
+      }
+      @if (reloadNotice(); as note) {
+        <div
+          class="banner banner--{{ note.tone }}"
+          [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
+        >
+          <span class="banner__icon" aria-hidden="true">{{
+            note.tone === 'success' ? '✓' : '▲'
+          }}</span>
+          <span>{{ note.text }}</span>
+        </div>
+      }
+    </div>
+
+    @if (phase() !== 'uploading') {
+      <div class="form-footer">
+        <button type="button" class="btn" (click)="restart()">Nog een bestand uploaden</button>
+        <a class="btn btn--primary" routerLink="/configurations/manage">Klaar</a>
+      </div>
+    }
+  </section>
+}
+
+<app-confirm-dialog
+  [confirmation]="dialog()"
+  (confirmed)="confirm()"
+  (cancelled)="confirming.set(null)"
+/>

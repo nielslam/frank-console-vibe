@@ -1,0 +1,6 @@
+# Synthetic accounts for the loopback-only fixture.
+users:
+  - {username: parity-observer, password: "local-observer-only", roles: [IbisObserver]}
+  - {username: parity-admin, password: "local-admin-only", roles: [IbisAdmin]}
+  - {username: parity-dataadmin, password: "local-dataadmin-only", roles: [IbisDataAdmin]}
+  - {username: parity-tester, password: "local-tester-only", roles: [IbisTester]}

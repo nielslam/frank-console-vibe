@@ -1,0 +1,264 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
+import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
+import { CommandPalette } from './command-palette';
+import { NAVIGATION, permitted } from './search-index';
+import { DtapChip } from './wearefrank/dtap-chip';
+import { Icon } from './wearefrank/icon';
+import { StatusChip } from './wearefrank/status-chip';
+
+type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'login' | 'signing-out';
+
+const RETURN = 'frank-console:return';
+function belongsTo(path: string, destination: string): boolean {
+  return path === destination || path.startsWith(destination + '/');
+}
+
+function isStatistics(path: string): boolean {
+  return /^\/[^/]+\/adapter\/[^/]+\/statistics$/.test(path);
+}
+
+/** Oude hashpaden van de specialistische tools; ze horen in de zijbalk bij Geavanceerd (#12). */
+const ADVANCED_SECTIONS = [
+  'jdbc',
+  'ibisstore-summary',
+  'liquibase',
+  'jms',
+  'inlinestores',
+  'webservices',
+  'security-items',
+  'websocket-test',
+  'iaf-update',
+  'customView',
+];
+
+/** Sectie in de zijbalk; de oude test- en beheerpaden horen bij Testen en Geavanceerd. */
+export function sectionOf(path: string): string {
+  const first = path.split(/[/?#]/)[1] ?? '';
+  if (first === 'test-pipeline' || first === 'test-service-listener') return 'testing';
+  return ADVANCED_SECTIONS.includes(first) ? 'advanced' : first;
+}
+
+/** Custom view: contextscherm zonder upstream-guard; iedere consolerol (#12). */
+export function isCustomView(path: string): boolean {
+  return /^\/customView\/[^/]+$/.test(path);
+}
+
+/** Meest specifieke bestemming: `/configurations/upload` wint van `/configurations`. */
+export function destinationFor(path: string) {
+  return NAVIGATION.filter((item) => belongsTo(path, item.path)).sort(
+    (a, b) => b.path.length - a.path.length,
+  )[0];
+}
+
+/** Versies van één configuratie: contextscherm onder Configuraties met eigen leesrecht. */
+export function isVersions(path: string): boolean {
+  return /^\/configurations\/manage\/[^/]+$/.test(path);
+}
+
+/** Eén logbestand: `/logging/:directory/:file`, maar niet het subpad `/logging/settings/add`. */
+export function isLogFile(path: string): boolean {
+  return /^\/logging\/[^/]+\/[^/]+$/.test(path) && path !== '/logging/settings/add';
+}
+
+/**
+ * Contextschermen onder Scheduler en Monitors met hun eigen recht, zoals upstream v10.3.0:
+ * job wijzigen (`updateSchedule`), trigger toevoegen (`addTrigger`) of wijzigen (`updateTrigger`).
+ */
+export function schedulingRoute(path: string): { title: string; permission: string } | null {
+  if (/^\/scheduler\/edit\/[^/]+\/[^/]+$/.test(path))
+    return { title: 'Job wijzigen', permission: 'updateSchedule' };
+  if (/^\/monitors\/[^/]+\/triggers\/new$/.test(path))
+    return { title: 'Trigger toevoegen', permission: 'addTrigger' };
+  if (/^\/monitors\/[^/]+\/triggers\/[^/]+$/.test(path))
+    return { title: 'Trigger wijzigen', permission: 'updateTrigger' };
+  return null;
+}
+
+const STORAGE_TITLES: Record<string, string> = { list: 'Berichtopslag', message: 'Bericht' };
+
+/** Berichtopslag: 'list' voor de lijst (en het kale ouderpad), 'message' voor één bericht. */
+export function storageRoute(path: string): 'list' | 'message' | null {
+  const match =
+    /^\/[^/]+\/adapters\/[^/]+\/(?:receivers|pipes)\/[^/]+(?:\/stores\/[^/]+(\/messages\/[^/]+)?)?$/.exec(
+      path,
+    );
+  return match ? (match[1] ? 'message' : 'list') : null;
+}
+
+@Component({
+  selector: 'app-root',
+  imports: [CommandPalette, DtapChip, Icon, RouterLink, RouterOutlet, StatusChip],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App implements OnInit {
+  private readonly api = inject(FrankApi);
+  private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
+  private pending?: Subscription;
+  readonly currentPath = signal('/status');
+  readonly state = signal<Connection>('loading');
+  readonly info = signal<ServerInfo | null>(null);
+  readonly links = this.api.permissions;
+  readonly incident = signal('');
+  readonly environment = computed(() => {
+    const server = this.info();
+    return server ? { stage: server['dtap.stage'], instance: server.instance.name } : undefined;
+  });
+  readonly navigation = computed(() =>
+    NAVIGATION.filter((item) => !item.advanced && permitted(item, this.links())),
+  );
+  readonly pageTitle = computed(
+    () =>
+      (isStatistics(this.currentPath()) ? 'Adapterstatistieken' : undefined) ??
+      STORAGE_TITLES[storageRoute(this.currentPath()) ?? ''] ??
+      (isVersions(this.currentPath()) ? 'Configuratieversies' : undefined) ??
+      (isLogFile(this.currentPath()) ? 'Logbestand' : undefined) ??
+      schedulingRoute(this.currentPath())?.title ??
+      (isCustomView(this.currentPath()) ? 'Custom view' : undefined) ??
+      destinationFor(this.currentPath())?.title ??
+      (
+        { '/login': 'Aanmelden', '/logout': 'Afmelden', '/error': 'Fout' } as Record<string, string>
+      )[this.currentPath()] ??
+      'Pagina niet gevonden',
+  );
+  /** Zonder sessie geen rail en contextpaneel: alleen een gecentreerde kaart. */
+  readonly bare = computed(() =>
+    ['login', 'offline', 'error', 'forbidden', 'signing-out'].includes(this.state()),
+  );
+  readonly allowed = computed(() => {
+    if (isStatistics(this.currentPath())) return this.links().has('getAdapterStatistics');
+    // Zelfde keten als upstream v10.3.0: ouder browseMessages, lijst browseMessage, bericht downloadMessage.
+    const storage = storageRoute(this.currentPath());
+    if (storage)
+      return (
+        this.links().has('browseMessages') &&
+        this.links().has(storage === 'list' ? 'browseMessage' : 'downloadMessage')
+      );
+    // Server staat versies lezen toe voor alle rollen; mutaties toetsen hun eigen recht in het scherm.
+    if (isVersions(this.currentPath())) return this.links().has('getConfigurationDetailsByName');
+    // Upstream v10.3.0: bestand vraagt getFileContent.
+    if (isLogFile(this.currentPath())) return this.links().has('getFileContent');
+    const scheduling = schedulingRoute(this.currentPath());
+    if (scheduling) return this.links().has(scheduling.permission);
+    if (isCustomView(this.currentPath())) return this.links().has('getServiceListeners');
+    const item = destinationFor(this.currentPath());
+    return !item || permitted(item, this.links());
+  });
+
+  /** Zijbalkitem blijft actief op alle schermen van dezelfde sectie, zoals upload en versies onder Configuraties. */
+  inSection(path: string): boolean {
+    return sectionOf(this.currentPath()) === sectionOf(path);
+  }
+
+  iconFor(path: string): string {
+    return sectionOf(path) || 'status';
+  }
+
+  ngOnInit(): void {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe((event) => this.openRoute(event.urlAfterRedirects));
+    if (this.router.navigated) this.openRoute(this.router.url);
+  }
+
+  retry(): void {
+    if (this.state() === 'ready') this.load();
+    else this.openRoute(this.router.url);
+  }
+
+  skip(event: Event, main: HTMLElement): void {
+    event.preventDefault();
+    main.focus();
+    main.scrollIntoView({ block: 'start' });
+  }
+
+  returnFromLogin(): void {
+    const saved = sessionStorage.getItem(RETURN);
+    const target =
+      saved &&
+      (/^\/(?:status|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener|advanced)(?:[/?#]|$)/.test(
+        saved,
+      ) ||
+        sectionOf(saved) === 'advanced' ||
+        isStatistics(saved.split(/[?#]/)[0]) ||
+        !!storageRoute(saved.split(/[?#]/)[0]))
+        ? saved
+        : '/status';
+    // A document navigation lets the existing Frank authentication challenge the browser.
+    window.location.assign(this.api.consoleBase + '?signin=1#' + target);
+  }
+
+  private openRoute(url: string): void {
+    const path = url.split(/[?#]/)[0];
+    if (this.router.navigated && path === this.currentPath() && this.state() === 'ready') return;
+    this.pending?.unsubscribe();
+    this.currentPath.set(path);
+    if (path === '/login') {
+      this.clear('login');
+    } else if (path === '/logout') {
+      this.logout();
+    } else {
+      this.load();
+    }
+  }
+
+  private load(): void {
+    this.state.set('loading');
+    this.pending = this.api
+      .shell()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: ({ info, security, links }) => {
+          sessionStorage.removeItem(RETURN);
+          this.info.set(info);
+          this.links.set(permittedLinks(security, links));
+          this.state.set('ready');
+        },
+        error: (error: HttpErrorResponse) => this.report(error),
+      });
+  }
+
+  private logout(): void {
+    sessionStorage.removeItem(RETURN);
+    this.clear('signing-out');
+    this.pending = this.api
+      .logout()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => void this.router.navigateByUrl('/login', { replaceUrl: true }),
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) void this.router.navigateByUrl('/login', { replaceUrl: true });
+          else this.report(error);
+        },
+      });
+  }
+
+  private report(error: HttpErrorResponse): void {
+    if (error.status === 401) {
+      sessionStorage.setItem(RETURN, this.router.url);
+      this.incident.set('Je sessie is verlopen of je bent nog niet aangemeld.');
+      this.clear('login');
+      void this.router.navigateByUrl('/login', { replaceUrl: true });
+    } else if (error.status === 403) {
+      this.clear('forbidden');
+    } else if ([0, 502, 503, 504].includes(error.status)) {
+      this.clear('offline');
+    } else {
+      this.clear('error');
+    }
+  }
+
+  private clear(state: Connection): void {
+    this.info.set(null);
+    this.links.set(new Set());
+    this.state.set(state);
+  }
+}

@@ -1,0 +1,207 @@
+<header class="page-header">
+  <div>
+    <p class="eyebrow">Monitors · {{ monitor() }}</p>
+    <h1>{{ edit() ? 'Trigger wijzigen' : 'Trigger toevoegen' }}</h1>
+    <p>Kies welke events, met welke drempel en uit welke bronnen de monitor laten afgaan.</p>
+  </div>
+</header>
+<p class="back">
+  <a routerLink="/monitors" [queryParams]="back()"
+    ><wf-icon name="back" [size]="16" />Terug naar monitors</a
+  >
+</p>
+<p class="context-strip">
+  <span
+    >Configuratie <strong>{{ configuration() || '—' }}</strong></span
+  >
+  <span
+    >Monitor <strong>{{ monitor() }}</strong></span
+  >
+  @if (edit()) {
+    <span
+      >Trigger <strong>#{{ id() }}</strong></span
+    >
+  }
+</p>
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
+  </div>
+}
+@if (!allowed()) {
+  <div class="banner banner--warn" role="status">
+    <span class="banner__icon" aria-hidden="true">▲</span>
+    <span>Jouw rol mag deze trigger niet opslaan; Frank weigert de wijziging.</span>
+  </div>
+}
+
+@if (loading()) {
+  <div class="skeleton" style="height: 20rem" role="status" aria-label="Trigger laden"></div>
+} @else if (configuration() && eventNames().length) {
+  <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+    <div class="settings-grid">
+      <div class="field">
+        <label for="trigger-type">Type</label>
+        <select id="trigger-type" (change)="update('type', $any($event.target).value)">
+          @for (type of types; track type) {
+            <option [value]="type" [selected]="type === form().type">
+              {{ typeLabels[type] }} ({{ type }})
+            </option>
+          }
+        </select>
+        <p class="hint">Alarm laat de monitor afgaan; herstel wist het alarm.</p>
+      </div>
+      <div class="field">
+        <label for="trigger-severity">Ernst</label>
+        <select id="trigger-severity" (change)="update('severity', $any($event.target).value)">
+          @for (severity of severities(); track severity) {
+            <option [value]="severity" [selected]="severity === form().severity">
+              {{ severity }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="trigger-threshold">Drempel (aantal)</label>
+        <input
+          id="trigger-threshold"
+          type="number"
+          min="0"
+          step="1"
+          inputmode="numeric"
+          aria-describedby="trigger-threshold-hint"
+          [attr.aria-invalid]="!!shown().threshold"
+          [value]="form().threshold"
+          (input)="number('threshold', $any($event.target).value)"
+        />
+        <p [class]="shown().threshold ? 'field-error' : 'hint'" id="trigger-threshold-hint">
+          {{ shown().threshold || '0 = elke melding telt direct.' }}
+        </p>
+      </div>
+      <div class="field">
+        <label for="trigger-period">Periode (seconden)</label>
+        <input
+          id="trigger-period"
+          type="number"
+          min="0"
+          step="1"
+          inputmode="numeric"
+          aria-describedby="trigger-period-hint"
+          [attr.aria-invalid]="!!shown().period"
+          [value]="form().period"
+          (input)="number('period', $any($event.target).value)"
+        />
+        <p [class]="shown().period ? 'field-error' : 'hint'" id="trigger-period-hint">
+          {{ shown().period || 'Venster waarin de drempel gehaald moet worden.' }}
+        </p>
+      </div>
+
+      <fieldset class="field field--wide form-section">
+        <legend class="field__label">Events</legend>
+        <ul
+          class="choice-list"
+          id="trigger-events"
+          [attr.aria-describedby]="shown().events ? 'trigger-events-error' : null"
+        >
+          @for (event of eventNames(); track event) {
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="form().events.includes(event)"
+                  [attr.aria-invalid]="$first && !!shown().events"
+                  (change)="toggleEvent(event, $any($event.target).checked)"
+                />{{ event }}
+              </label>
+            </li>
+          }
+        </ul>
+        @if (shown().events; as message) {
+          <p class="field-error" id="trigger-events-error">{{ message }}</p>
+        }
+      </fieldset>
+
+      <fieldset class="field field--wide form-section">
+        <legend class="field__label">Filter</legend>
+        <div class="header-actions" role="radiogroup" aria-label="Filter">
+          @for (filter of filters; track filter) {
+            <label class="check">
+              <input
+                type="radio"
+                name="trigger-filter"
+                [value]="filter"
+                [checked]="form().filter === filter"
+                (change)="update('filter', filter)"
+              />{{ filterLabels[filter] }}
+            </label>
+          }
+        </div>
+        @if (form().filter === 'ADAPTER') {
+          @if (adapterChoices().length) {
+            <ul class="choice-list" aria-label="Adapters">
+              @for (adapter of adapterChoices(); track adapter) {
+                <li>
+                  <label>
+                    <input
+                      type="checkbox"
+                      [checked]="form().adapters.includes(adapter)"
+                      [attr.aria-invalid]="$first && !!shown().adapters"
+                      (change)="toggle('adapters', adapter, $any($event.target).checked)"
+                    />{{ adapter }}
+                  </label>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="hint">Kies eerst een event; daarna verschijnen de adapters die het melden.</p>
+          }
+          @if (shown().adapters; as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        }
+        @if (form().filter === 'SOURCE') {
+          @if (sourceChoices().length) {
+            <ul class="choice-list" aria-label="Bronnen">
+              @for (source of sourceChoices(); track source.key) {
+                <li>
+                  <label>
+                    <input
+                      type="checkbox"
+                      [checked]="form().sources.includes(source.key)"
+                      [attr.aria-invalid]="$first && !!shown().sources"
+                      (change)="toggle('sources', source.key, $any($event.target).checked)"
+                    />{{ source.adapter }} / {{ source.source }}
+                  </label>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="hint">Kies eerst een event; daarna verschijnen de bronnen die het melden.</p>
+          }
+          @if (shown().sources; as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        }
+      </fieldset>
+    </div>
+    <div class="form-actions">
+      <a class="btn" routerLink="/monitors" [queryParams]="back()">Annuleren</a>
+      <button type="submit" class="btn btn--primary" [disabled]="busy()">
+        {{ edit() ? 'Wijzigen' : 'Toevoegen' }}
+      </button>
+    </div>
+  </form>
+} @else if (configuration() && !error()) {
+  <section class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
+    <h2>Geen events</h2>
+    <p>Deze configuratie meldt geen events waarop een trigger kan reageren.</p>
+  </section>
+}
+
+<app-confirm-dialog
+  [confirmation]="confirmation()"
+  (confirmed)="submit()"
+  (cancelled)="confirming.set(false)"
+/>

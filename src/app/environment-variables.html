@@ -1,0 +1,105 @@
+<header class="page-header">
+  <div>
+    <h1>Omgevingsvariabelen</h1>
+    <p>
+      Alleen-lezen. Frank maskeert de properties uit <code>properties.hide</code> op de server; de
+      console toont de waarden zoals Frank ze stuurt en neemt ze nooit op in zoeken.
+    </p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+      <wf-icon name="refresh" [size]="16" />Vernieuwen
+    </button>
+  </div>
+</header>
+
+<p class="back">
+  <a routerLink="/logging"><wf-icon name="back" [size]="16" />Naar logbestanden</a>
+</p>
+
+@if (error()) {
+  <div class="banner banner--danger" role="alert">
+    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
+  </div>
+}
+
+@if (data()) {
+  <div class="tabs" role="group" aria-label="Application constants van configuratie">
+    @for (name of configurations(); track name) {
+      <button
+        type="button"
+        [attr.aria-pressed]="
+          name === configuration() ||
+          (name === 'Global' && !configurations().includes(configuration()))
+        "
+        (click)="choose(name)"
+      >
+        {{ name === 'Global' ? 'Globaal' : name }}
+      </button>
+    }
+  </div>
+
+  <div class="log-toolbar" role="search">
+    <div class="log-toolbar__field">
+      <wf-icon name="search" [size]="16" />
+      <label class="visually-hidden" for="env-search">Zoek op naam of waarde</label>
+      <input
+        id="env-search"
+        type="search"
+        placeholder="Zoek op naam of waarde…"
+        autocomplete="off"
+        [value]="query()"
+        (input)="search($any($event.target).value)"
+      />
+    </div>
+    <span class="muted" aria-live="polite">{{ matches() }} properties</span>
+  </div>
+
+  @for (section of sections(); track section.id) {
+    <section [attr.aria-labelledby]="'env-' + section.id">
+      <h2 class="section-title" [id]="'env-' + section.id">
+        {{ section.title }}
+        <span class="muted"
+          >· {{ section.context }} · {{ section.rows.length }} van {{ section.total }}</span
+        >
+      </h2>
+      @if (section.rows.length) {
+        <div class="table-scroll">
+          <table class="table">
+            <caption class="visually-hidden">
+              {{
+                section.title
+              }}
+              ({{
+                section.context
+              }})
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Naam</th>
+                <th scope="col">Waarde</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of section.rows; track row.key) {
+                <tr>
+                  <th scope="row">{{ row.key }}</th>
+                  <td class="value">{{ row.value }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted">Geen properties{{ query() ? ' gevonden voor “' + query() + '”' : '' }}.</p>
+      }
+    </section>
+  }
+} @else if (loading()) {
+  <div
+    class="skeleton"
+    style="height: 16rem"
+    role="status"
+    aria-label="Omgevingsvariabelen laden"
+  ></div>
+}
