@@ -1,4 +1,4 @@
-# Functionele baseline Frank!Console · #2
+# Functionele baseline Frank!Console
 
 ## Doelversie en bewijs
 
@@ -196,7 +196,7 @@ Lijst, detail, download (enkel en ZIP), opnieuw verwerken, verwijderen en status
 
 ## Bevindingen configuratiebeheer (#8, live 10.3.0)
 
-Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml`, met `configurations.database.autoLoad=true`) en de bron van `Configurations.java`:
+Vastgelegd tegen de lokale 10.3.0-container (`compose.yml`, met `configurations.database.autoLoad=true`) en de bron van `Configurations.java`:
 
 - **Upload.** `POST /configurations` vereist alle velden `datasource`, `multiple_configs`, `activate_config` en `automatic_reload`; ontbreekt er één, dan volgt 400 met een Spring-validatiemelding. Het antwoord is `{"Naam: versie": "loaded" | melding}` per configuratie. Een archief zonder `BuildInfo.properties` of `META-INF/MANIFEST.MF` geeft 500 met `no (valid) [META-INF/MANIFEST.MF] or [BuildInfo.properties]`.
 - **Conflict.** Een bestaande naam+versie met `activate_config=false` geeft 500 met een H2-`Unique index or primary key violation`. Met `activate_config=true` vervangt Frank dezelfde versie stil (nieuwe `created`). De nieuwe console controleert dit vóór verzenden: zonder startvlag blokkeren, met startvlag expliciet als vervanging in de bevestiging.
@@ -208,7 +208,7 @@ Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml`, met `configur
 
 ## Bevindingen logging en runtime-informatie (#9, live 10.3.0)
 
-Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml`, met synthetische logs onder `/usr/local/tomcat/logs/parity`, `log.viewer.maxitems=25` en `properties.hide=parity.secret.password`) en de bron van `Logging.java`, `FileViewer.java`, `ShowLogDirectory.java`, `UpdateLogSettings.java` en `UpdateLogDefinitions.java`:
+Vastgelegd tegen de lokale 10.3.0-container (`compose.yml`, met synthetische logs onder `/usr/local/tomcat/logs/parity`, `log.viewer.maxitems=25` en `properties.hide=parity.secret.password`) en de bron van `Logging.java`, `FileViewer.java`, `ShowLogDirectory.java`, `UpdateLogSettings.java` en `UpdateLogDefinitions.java`:
 
 - **Logmap.** `GET /logging` geeft `{count, directory, wildcard, list}`. `count` telt zonder `..`; bij meer dan `log.viewer.maxitems` (standaard 500) bevat `list` alleen de eerste items. De console meldt dat als *List truncated* en zoekt dan op de server met `wildcard` (bestandspatroon, bijvoorbeeld `*29*`). Een map buiten `FileViewer.permission.rules` geeft 403.
 - **Bestandsviewer.** `GET /file-viewer?file=…` kiest het type uit `accept` (query) of de `Accept`-header: `text/plain` inline, `application/octet-stream` als attachment. Er is geen bereik- of staartondersteuning; de console streamt de tekst, stopt bij 10 MiB met een zichtbare melding (*Load fully anyway* of downloaden) en rendert alleen de laatste 200/1000/5000 regels. `+` in een pad moet als `%2B` gecodeerd worden.
@@ -219,7 +219,7 @@ Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml`, met synthetis
 
 ## Bevindingen scheduler, monitors en triggers (#10, live 10.3.0)
 
-Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml` met `loadDatabaseSchedules.active=true` en de synthetische configuratie `SchedulerDemo`: twee `SendMessageJob`s en twee monitors) en de bron van `Scheduler.java`, `Monitors.java`, `GetSchedules.java`, `ManageScheduler.java`, `CreateScheduledJob.java` en `Monitoring.java`:
+Vastgelegd tegen de lokale 10.3.0-container (`compose.yml` met `loadDatabaseSchedules.active=true` en de synthetische configuratie `SchedulerDemo`: twee `SendMessageJob`s en twee monitors) en de bron van `Scheduler.java`, `Monitors.java`, `GetSchedules.java`, `ManageScheduler.java`, `CreateScheduledJob.java` en `Monitoring.java`:
 
 - **Tijdzone.** Frank geeft tijden als epoch-milliseconden; Quartz rekent cron in de JVM-zone. `GET /server/info` levert `serverTimezone` (lokaal `Etc/UTC`). De console toont alle schedulertijden en monitormomenten in die zone, met afwijking (`Etc/UTC (UTC+00:00)`), en meldt het als de browser een andere afwijking heeft. De bestaande console toonde browsertijd zonder zone.
 - **Rechten per actie (verschil met de bestaande console).** Pauzeren, hervatten en nu uitvoeren gaan alle drie naar `PUT J` met discoverynaam `trigger` (D). De bestaande console koppelde Pause/Resume aan het monitorrecht `updateTrigger` en Delete aan `deleteTrigger`, waardoor ze bij `monitoring.enabled=false` uitvielen terwijl de API werkt. De console volgt nu de werkelijke endpoints: `trigger`, `updateSchedule` (wijzigen, route en knop), `createSchedule` (toevoegen) en `deleteSchedules` (verwijderen, D). Wijzigen en verwijderen blijven, net als in de bestaande console, beperkt tot jobs van type `DATABASE`; de knop *Add Job* verschijnt alleen bij `loadDatabaseSchedules.active=true`, de directe route volgt alleen het recht.
@@ -231,7 +231,7 @@ Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml` met `loadDatab
 
 ## Bevindingen Testing-sectie (#11, live 10.3.0)
 
-Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml`) met de synthetische configuratie `TestingDemo` (adapters `GreetingEcho` en `RejectingCheck`, web service `urn:testingdemo:greeting`), het Larva-scenario onder `test/larva/` en de testgebruiker `parity-tester` (IbisTester).
+Vastgelegd tegen de lokale 10.3.0-container (`compose.yml`) met de synthetische configuratie `TestingDemo` (adapters `GreetingEcho` en `RejectingCheck`, web service `urn:testingdemo:greeting`), het Larva-scenario onder `test/larva/` en de testgebruiker `parity-tester` (IbisTester).
 
 **Indeling.** `/testing` (zijbalk *Testing*) bundelt de vijf tools en toont per tool of hij herontworpen of ingebed is, waarom, en of hij voor deze rol en instantie beschikbaar is. De oude hashpaden blijven werken.
 
@@ -261,7 +261,7 @@ Vastgelegd tegen de lokale 10.3.0-container (`compose.issue4.yml`) met de synthe
 - **Mutaties.** Execute Query vraagt bevestiging behalve bij een leesquery (`SELECT`, of `AUTO` die met `SELECT`/`WITH` begint), zoals Frank `AUTO` uitlegt. JMS versturen vraagt altijd bevestiging. Liquibase genereert alleen SQL; live bevestigd dat de tabel daarna niet bestaat. De bestandsnaam van de changelog moet gelijk zijn aan die van de configuratie (Frank: `provided changelog filename mismatch`).
 - **Weigering.** Frank 10.3.0 geeft bij een geweigerde Execute Query of -browse 500 *Access Denied*; de console toont dat als weigering (`isDenied`).
 - **FF! update.** 10.3.0 vraagt bij elk opstarten `ibissource.org/iaf/releases/?q=<UID>` op en toont `/iaf-update` alleen na een nieuwere release. De nieuwe console doet geen uitgaand verkeer zonder vraag: `/iaf-update` toont versie en omgeving en linkt naar de GitHub-releases. Geen automatische melding van een nieuwe versie.
-- **Custom views.** `customViews.*` blijft de bron. Een weergave met `target` of absolute URL opent als link; alleen relatieve paden komen in een iframe (na een HEAD-controle). Synthetische fixture: Frank!Doc (intern) en Handleiding (extern) in `compose.issue4.yml`.
+- **Custom views.** `customViews.*` blijft de bron. Een weergave met `target` of absolute URL opent als link; alleen relatieve paden komen in een iframe (na een HEAD-controle). Synthetische fixture: Frank!Doc (intern) en Handleiding (extern) in `compose.yml`.
 - **JMS.** De testinstantie heeft geen connection factory; Frank meldt dan het lijstitem `no connection factories found`, dat de console als lege lijst toont. Browse en versturen zijn met gemockte API getest, niet live.
 - **Penpot-portaal.** Secrets-, certificaat- en promotiepatronen uit het portaal leveren hier niets nieuws op: de baseline toont alleen leesweergaven (Security Items, verlopende certificaten). Geen beheer van secrets of certificaten toegevoegd.
 

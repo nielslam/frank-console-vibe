@@ -1,4 +1,4 @@
-# Omschakel- en terugvalplan Frank!Console · #13
+# Omschakel- en terugvalplan
 
 Dit plan beschrijft hoe de nieuwe console de upstream-console van Frank!Framework 10.3.0 vervangt op `/iaf/gui/`, hoe je in minder dan een minuut terugvalt, en welke bouw- en licentievereisten gelden. De proefuitrol is lokaal uitgevoerd op 10 december 2026 (zie [Proefuitrol](#proefuitrol-lokaal-uitgevoerd)).
 
@@ -98,7 +98,7 @@ Er is geen data om terug te zetten: de nieuwe console bewaart niets aan serverzi
 
 ## Proefuitrol (lokaal uitgevoerd)
 
-Instantie: `docker compose -p frank-console-issue4 -f compose.issue4.yml` (Frank 10.3.0, `127.0.0.1:18084`). Proxy: `tools/serve.mjs` op poort 4313. Gebruiker: `parity-observer`.
+Instantie: `docker compose up -d` (`compose.yml`) (Frank 10.3.0, `127.0.0.1:18084`). Proxy: `tools/serve.mjs` op poort 4313. Gebruiker: `parity-observer`.
 
 | Stap | Opdracht | `/iaf/gui/` | `/iaf/gui-upstream/` | `/iaf/api/server/info` |
 | --- | --- | --- | --- | --- |

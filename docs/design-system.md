@@ -1,4 +1,4 @@
-# WeAreFrank-ontwerpsysteem voor Frank!Console (ZWART)
+# WeAreFrank-ontwerpsysteem (ZWART)
 
 De bron is `designsystem WIP.penpot`, pagina **06 · Voorbeeldschermen - portal ZWART (copy)**. Dit document beschrijft hoe die pagina in de Angular-app is vertaald. De tokens staan in `src/styles.css`, de herbruikbare componenten in `src/app/wearefrank/`. Het oudere prototype [design-system.html](design-system.html) toont nog de brede witte zijbalk van issue #3 en is alleen nog historisch.
 
