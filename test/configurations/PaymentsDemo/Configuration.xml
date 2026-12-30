@@ -1,7 +1,7 @@
 <Configuration>
   <Adapter name="PaymentEcho" description="Synthetische adapter voor de lokale statusproef">
     <Receiver name="PaymentReceiver">
-      <JavaListener name="Issue5PaymentEcho"/>
+      <JavaListener name="PaymentEcho"/>
     </Receiver>
     <Pipeline>
       <Exits><Exit name="EXIT" state="SUCCESS"/></Exits>

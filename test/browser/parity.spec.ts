@@ -36,7 +36,7 @@ for (const [role, credentials] of Object.entries(roles)) {
 
     test('every matrix route opens or is refused in both consoles alike', async ({ page }) => {
       await page.goto('/iaf/gui-upstream/#/status');
-      await expect(page).toHaveTitle(/FrankConsoleIssue4/, { timeout: 30_000 });
+      await expect(page).toHaveTitle(/FrankVibe/, { timeout: 30_000 });
       const before: Record<string, Outcome> = {};
       for (const route of parityRoutes) before[route.hash] = await upstream(page, route.hash);
 

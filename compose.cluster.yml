@@ -2,9 +2,9 @@
 # de data van meerdere Frank!Framework-instanties toont. De framework-instanties
 # draaien zonder eigen console-toegang naar buiten; alleen de console is bereikbaar.
 #
-#   docker compose -p frank-cluster -f compose.cluster.yml up -d
+#   npm run up:cluster   (= docker compose -f compose.cluster.yml up -d)
 #   open http://127.0.0.1:18090/  (admin / admin)
-name: frank-cluster
+name: frank-console-vibe-cluster
 services:
   console:
     image: frankframework/frank-console:10.3.0

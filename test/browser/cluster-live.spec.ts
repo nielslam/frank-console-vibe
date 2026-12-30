@@ -34,10 +34,12 @@ test('lists both replicas and fetches data per member', async ({ page }) => {
   // Wisselen naar het tweede member: Adapter Status laadt met data van dat member.
   await cards.nth(1).getByRole('button').click();
   await page.getByRole('link', { name: 'Open Adapter Status' }).click();
-  await expect(page).toHaveURL(/#\/status\?member=frank-cluster-frank-2/);
+  await expect(page).toHaveURL(/#\/status\?member=frank-console-vibe-cluster-frank-2/);
   await expect(page.getByRole('heading', { name: 'Adapter Status', level: 1 })).toBeVisible();
-  await expect(page.getByTestId('instance-badge')).toContainText('frank-cluster-frank-2');
-  const second = workers.find((w) => w.address.startsWith('frank-cluster-frank-2'))!;
+  await expect(page.getByTestId('instance-badge')).toContainText(
+    'frank-console-vibe-cluster-frank-2',
+  );
+  const second = workers.find((w) => w.address.startsWith('frank-console-vibe-cluster-frank-2'))!;
   await expect
     .poll(async () => {
       const list = await (await page.request.get('/iaf/api/cluster/members?type=worker')).json();
@@ -57,7 +59,7 @@ test('All instances is the default and lists adapters from both replicas', async
   const table = page.getByTestId('adapter-table');
   await expect(table.getByRole('row', { name: /InvoiceProcessor/ })).toContainText('2/2 running');
   await pick(page.getByRole('radio', { name: 'Per instance', exact: true }));
-  for (const host of ['frank-cluster-frank-1', 'frank-cluster-frank-2'])
+  for (const host of ['frank-console-vibe-cluster-frank-1', 'frank-console-vibe-cluster-frank-2'])
     await expect(
       table.getByRole('row', { name: new RegExp(`InvoiceProcessor.*${host}`) }),
     ).toBeVisible();

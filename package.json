@@ -1,5 +1,5 @@
 {
-  "name": "frank-console",
+  "name": "frank-console-vibe",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
@@ -11,7 +11,13 @@
     "test:browser": "playwright test",
     "check": "npm run lint && npm run build && npm test && npm run test:browser",
     "dev": "ng serve --host 127.0.0.1 --port 4200",
-    "test:live": "FRANK_LIVE=1 playwright test"
+    "test:live": "FRANK_LIVE=1 playwright test",
+    "test:live:cluster": "FRANK_LIVE=1 FRANK_CLUSTER=1 playwright test",
+    "up": "docker compose up -d",
+    "up:cluster": "docker compose -f compose.cluster.yml up -d",
+    "up:fftest": "docker compose -f compose.fftest.yml up -d",
+    "down": "docker compose down && docker compose -f compose.cluster.yml down",
+    "down:fftest": "docker compose -f compose.fftest.yml down"
   },
   "private": true,
   "packageManager": "npm@11.2.0",
