@@ -11,6 +11,9 @@ async function open(page: import('@playwright/test').Page, hash: string) {
   await page.evaluate((h) => (location.hash = '#/' + h), hash);
   await expect(page.locator('main h1').first()).toBeVisible();
   await page.waitForTimeout(600);
+  // Lazy routes: de h1 hierboven kan nog van de vorige pagina zijn; wacht tot de nieuwe er staat.
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await page.waitForTimeout(400);
 }
 
 for (const scheme of ['light', 'dark'] as const) {

@@ -1,12 +1,148 @@
-/* Geavanceerd (#12): aanvullend op logging.css, scheduling.css en testing.css, volgens ZWART. */
+/*
+ * Geavanceerd (#12): eigen opmaak naast de UI-library (ff-panel, ff-form-field, ff-table, …).
+ * Zelfstandig: hangt niet meer af van logging.css, scheduling.css of testing.css. Alleen --ff-*-tokens.
+ */
+.back {
+  margin: -12px 0 16px;
+}
+.back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hint {
+  margin: 0;
+  color: var(--ff-color-text-secondary);
+  font-size: 0.8125rem;
+}
+.mono {
+  font-family: var(--ff-font-family-mono);
+  font-size: 0.75rem;
+}
+.field-error {
+  margin: 0;
+  color: var(--ff-color-status-error-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.section-title {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+}
+
+/* Overzicht /advanced */
 .advanced-group {
   margin: 0 0 8px;
 }
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.tool-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+}
+.tool-card p {
+  margin: 0;
+}
+.tool-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tool-card__head h3 {
+  margin: 0;
+  font: 600 1rem var(--ff-font-heading);
+}
+.tool-card__head a {
+  color: var(--ff-color-text-primary);
+}
 .tool-card--off {
-  background: var(--color-surface-subtle);
+  background: var(--ff-color-bg-subtle);
 }
 .tool-card--off a {
-  color: var(--color-muted);
+  color: var(--ff-color-text-secondary);
+}
+
+/* Formulieren en resultaten */
+.tool-form,
+.result-card {
+  display: block;
+  margin: 0 0 24px;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 16px 24px;
+  align-items: start;
+  margin: 0 0 16px;
+}
+.field--wide {
+  grid-column: 1 / -1;
+}
+.form-section {
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+.form-section legend {
+  margin: 0 0 12px;
+  padding: 0;
+  font: 600 1rem var(--ff-font-heading);
+}
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.check-help {
+  display: grid;
+  gap: 2px;
+}
+.check-help small {
+  color: var(--ff-color-text-secondary);
+  font-size: 0.75rem;
+}
+.file-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.file-field__label {
+  font-weight: 600;
+}
+.query-input {
+  min-height: 8rem;
+  font: 0.8125rem/1.5 var(--ff-font-family-mono);
+}
+.message-input {
+  min-height: 10rem;
+  font: 0.8125rem/1.5 var(--ff-font-family-mono);
+}
+.result-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+}
+.result-card__head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.result-card > .hint {
+  margin: 0 0 12px;
 }
 .result-table th {
   white-space: nowrap;
@@ -18,16 +154,31 @@
   min-width: 8rem;
   vertical-align: top;
 }
-.query-input {
-  min-height: 8rem;
-  font: 0.8125rem/1.5 var(--font-mono);
+.result-output {
+  max-height: 28rem;
+}
+.socket-log {
+  min-height: 10rem;
+  max-height: 28rem;
+  margin: 0;
+  padding: 12px 16px;
+  overflow: auto;
+  border-radius: var(--ff-radius-md);
+  background: var(--ff-color-bg-subtle);
+  color: var(--ff-color-text-primary);
+  font: 0.75rem/1.5 var(--ff-font-family-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .summary-dates {
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--color-muted);
+  color: var(--ff-color-text-secondary);
   font-size: 0.75rem;
+}
+.summary-chart {
+  margin: 0 0 16px;
 }
 .chip-list {
   display: flex;
@@ -37,15 +188,53 @@
   padding: 0;
   list-style: none;
 }
-.socket-log {
-  min-height: 10rem;
-}
 .inline-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+.result-card details {
+  margin: 0 0 8px;
+}
+.result-card details > p,
+.result-card details > dl {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+.result-card .filter {
+  margin: 0 0 12px;
+}
 
-.summary-chart {
-  margin: 0 0 16px;
+/* Laden (knelpunt 29: hoogte in scoped CSS) */
+.loading ff-skeleton {
+  height: 8rem;
+}
+
+/* Custom view */
+.embed-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 16rem);
+  min-height: 32rem;
+  border: 1px solid var(--ff-color-border-default);
+  border-radius: var(--ff-radius-lg);
+  background: var(--ff-color-bg-surface);
+}
+.loading--frame ff-skeleton {
+  height: calc(100vh - 16rem);
+  min-height: 32rem;
+}
+@media (max-width: 600px) {
+  .embed-frame,
+  .loading--frame ff-skeleton {
+    height: 70vh;
+    min-height: 24rem;
+  }
+}
+.result-card > .section-title,
+.tool-form > .section-title {
+  margin-top: 0;
+}
+.result-card > p {
+  margin: 0 0 12px;
 }

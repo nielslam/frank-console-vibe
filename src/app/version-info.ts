@@ -5,7 +5,15 @@ import { RouterLink } from '@angular/router';
 import { AdvancedApi } from './advanced-api';
 import { ServerInfo } from './frank-api';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfKeyValue,
+  FfKeyValueList,
+  FfPageBanner,
+  FfPanel,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 const RELEASES = 'https://github.com/frankframework/frankframework/releases';
 
@@ -16,55 +24,51 @@ const RELEASES = 'https://github.com/frankframework/frankframework/releases';
  */
 @Component({
   selector: 'app-version-info',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfKeyValue,
+    FfKeyValueList,
+    FfPageBanner,
+    FfPanel,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Version</p>
-        <h1>Version Information</h1>
-        <p>Framework version and environment of this instance.</p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Version Information"
+      context="Framework version and environment of this instance."
+    />
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (info(); as current) {
-      <section class="card" aria-labelledby="version-facts">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="version-facts">
         <h2 id="version-facts" class="section-title">This instance</h2>
-        <dl class="facts">
-          <div>
-            <dt>Framework</dt>
-            <dd>{{ current.framework.name }} {{ current.framework.version }}</dd>
+        <dl ff-key-value-list>
+          <div ff-key-value label="Framework">
+            {{ current.framework.name }} {{ current.framework.version }}
           </div>
-          <div>
-            <dt>Instance</dt>
-            <dd>{{ current.instance.name }} {{ current.instance.version }}</dd>
+          <div ff-key-value label="Instance">
+            {{ current.instance.name }} {{ current.instance.version }}
           </div>
-          <div>
-            <dt>Environment</dt>
-            <dd>{{ current['dtap.stage'] }}</dd>
-          </div>
+          <div ff-key-value label="Environment">{{ current['dtap.stage'] }}</div>
           @for (fact of facts(); track fact.label) {
-            <div>
-              <dt>{{ fact.label }}</dt>
-              <dd>{{ fact.value }}</dd>
-            </div>
+            <div ff-key-value [label]="fact.label">{{ fact.value }}</div>
           }
         </dl>
       </section>
     }
-    <section class="card" aria-labelledby="version-updates">
+    <section ff-panel padding="lg" class="result-card" aria-labelledby="version-updates">
       <h2 id="version-updates" class="section-title">New versions</h2>
       <p>
         The console does not check for updates automatically and sends no instance data outside.
         Compare the version above with the releases page.
       </p>
-      <a class="btn" [href]="releases" target="_blank" rel="noopener noreferrer"
+      <a ff-button variant="secondary" [href]="releases" target="_blank" rel="noopener noreferrer"
         ><wf-icon name="external" [size]="16" />Frank!Framework releases<span
           class="visually-hidden"
         >
@@ -73,7 +77,7 @@ const RELEASES = 'https://github.com/frankframework/frankframework/releases';
       >
     </section>
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class VersionInfo implements OnInit {
   private readonly api = inject(AdvancedApi);

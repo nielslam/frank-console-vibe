@@ -24,7 +24,7 @@ interface Row {
       ]"
       (action)="chosen.set($event)"
     >
-      <button primary type="button" class="btn btn--primary">Start all</button>
+      <button primary type="button">Start all</button>
     </wf-page-header>
     <p *wfAdvancedOnly class="adv">Technical</p>
     <wf-data-table
@@ -104,7 +104,7 @@ describe('shared calm components', () => {
     const { fixture, el } = render();
     expect(el.querySelector('h1')?.textContent).toBe('Adapters');
     expect(el.querySelector('.wf-page-header__context')?.textContent?.trim()).toBe('2 adapters');
-    expect(el.querySelectorAll('.btn--primary').length).toBe(1);
+    expect(el.querySelectorAll('button[primary]').length).toBe(1);
     // Het menu (ff-menu, CDK-overlay) staat pas in de DOM als het open is.
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(0);
     el.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!.click();

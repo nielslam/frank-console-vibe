@@ -2,6 +2,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfCheckbox,
+  FfEmptyState,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfSkeleton,
+  FfTextInput,
+  FfTextarea,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
@@ -12,10 +25,12 @@ import {
   formatInterval,
   jobFormData,
   jobToForm,
+  toOptions,
   validateJob,
   zoneLabel,
 } from './scheduling';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/scheduler/new` en `/scheduler/edit/:group/:name`: databasejob aanmaken of wijzigen
@@ -23,9 +38,24 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-job-form',
-  imports: [ConfirmDialog, Icon, RouterLink],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfCheckbox,
+    FfEmptyState,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfSkeleton,
+    FfTextInput,
+    FfTextarea,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   templateUrl: './job-form.html',
-  styleUrls: ['./logging.css', './scheduling.css'],
+  styleUrls: ['./scheduling.css'],
 })
 export class JobFormPage implements OnInit {
   private readonly scheduling = inject(SchedulingApi);
@@ -65,6 +95,14 @@ export class JobFormPage implements OnInit {
     const current = this.form().listener;
     return current && !listeners.includes(current) ? [...listeners, current] : listeners;
   });
+  readonly configurationOptions = computed<SelectOption[]>(() => toOptions(this.configurations()));
+  /** Een opgeslagen adapter die niet (meer) geladen is, blijft zichtbaar. */
+  readonly adapterOptions = computed<SelectOption[]>(() => {
+    const current = this.form().adapter;
+    const names = this.adapterChoices().map((option) => option.name);
+    return toOptions(current && !names.length ? [current] : names);
+  });
+  readonly listenerOptions = computed<SelectOption[]>(() => toOptions(this.listenerChoices()));
   readonly zone = computed(() =>
     this.context().timezone ? zoneLabel(this.context().timezone) : 'unknown (server time)',
   );

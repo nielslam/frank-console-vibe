@@ -1,4 +1,13 @@
 import { Component, ElementRef, input, signal, viewChild } from '@angular/core';
+import {
+  FfButton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 
 export type ChartCell = string | number;
 
@@ -11,6 +20,15 @@ let next = 0;
  */
 @Component({
   selector: 'wf-chart-frame',
+  imports: [
+    FfButton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+  ],
   template: `
     <figure class="wf-chart" [attr.aria-labelledby]="id">
       <div class="wf-chart__head">
@@ -23,7 +41,10 @@ let next = 0;
         @if (rows().length) {
           <button
             type="button"
-            class="btn btn--ghost wf-chart__toggle"
+            ff-button
+            variant="ghost"
+            size="sm"
+            class="wf-chart__toggle"
             [attr.aria-pressed]="table()"
             (click)="table.set(!table())"
           >
@@ -51,30 +72,30 @@ let next = 0;
         </div>
       </div>
       @if (table()) {
-        <div class="table-scroll wf-chart__table">
-          <table class="table" [attr.aria-labelledby]="id">
+        <ff-table-container class="wf-chart__table">
+          <table ff-table [attr.aria-labelledby]="id">
             <thead>
-              <tr>
+              <tr ff-header-row>
                 @for (column of columns(); track $index) {
-                  <th scope="col" [class.num]="$index > 0">{{ column }}</th>
+                  <th ff-header-cell scope="col" [class.num]="$index > 0">{{ column }}</th>
                 }
               </tr>
             </thead>
             <tbody>
               @for (row of rows(); track $index) {
-                <tr>
+                <tr ff-row>
                   @for (cell of row; track $index) {
                     @if ($first) {
                       <th scope="row">{{ cell }}</th>
                     } @else {
-                      <td class="num">{{ cell }}</td>
+                      <td ff-cell class="num">{{ cell }}</td>
                     }
                   }
                 </tr>
               }
             </tbody>
           </table>
-        </div>
+        </ff-table-container>
       }
     </figure>
   `,
@@ -104,13 +125,8 @@ let next = 0;
       color: var(--color-muted);
       font: 500 0.75rem/1.4 var(--font-ui);
     }
-    .wf-chart__toggle {
-      min-height: 28px;
-      padding: 2px 8px;
-      font-size: 0.75rem;
-    }
     .wf-chart__toggle[aria-pressed='true'] {
-      background: var(--color-accent-tint);
+      background: var(--ff-color-action-subtle);
     }
     /* Grafiek scrolt binnen eigen vak, nooit de pagina (390px). */
     .wf-chart__plot {
@@ -137,6 +153,7 @@ let next = 0;
       display: none;
     }
     .wf-chart__table {
+      display: block;
       max-height: 24rem;
       overflow: auto;
     }

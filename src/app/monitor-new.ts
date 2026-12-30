@@ -2,74 +2,84 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTextInput,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { failureText } from './message-store-api';
 import { SchedulingApi } from './scheduling-api';
+import { toOptions } from './scheduling';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /** `/monitors/new?configuration=…`: monitor aanmaken (`POST M`, JSON `{name}`). */
 @Component({
   selector: 'app-monitor-new',
-  imports: [ConfirmDialog, Icon, RouterLink],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Monitors</p>
-        <h1>Add Monitor</h1>
-        <p>Create an empty monitor; then add triggers and destinations.</p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Add Monitor"
+      context="Create an empty monitor; then add triggers and destinations."
+    />
     <p class="back">
       <a routerLink="/monitors" [queryParams]="back()"
         ><wf-icon name="back" [size]="16" />Back to Monitors</a
       >
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
-    <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+    <form ff-panel class="sched-form" novalidate (submit)="$event.preventDefault(); ask()">
       <div class="settings-grid">
-        <div class="field">
-          <label for="monitor-configuration">Configuration</label>
-          <select
-            id="monitor-configuration"
-            [attr.aria-invalid]="touched() && !configuration()"
-            (change)="configuration.set($any($event.target).value)"
-          >
-            <option value="" [selected]="!configuration()">Choose a configuration</option>
-            @for (option of configurations(); track option) {
-              <option [value]="option" [selected]="option === configuration()">{{ option }}</option>
-            }
-          </select>
-          @if (touched() && !configuration()) {
-            <p class="field-error">Choose the configuration the monitor belongs to.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="monitor-name">Name</label>
+        <ff-form-field
+          label="Configuration"
+          [error]="
+            touched() && !configuration()
+              ? 'Choose the configuration the monitor belongs to.'
+              : null
+          "
+        >
+          <ff-select
+            placeholder="Choose a configuration"
+            [options]="configurationOptions()"
+            [value]="configuration() || null"
+            (valueChange)="configuration.set($event ?? '')"
+          />
+        </ff-form-field>
+        <ff-form-field
+          label="Name"
+          help="Unique within the configuration."
+          [error]="touched() && !name().trim() ? 'Give the monitor a name.' : null"
+        >
           <input
-            id="monitor-name"
+            ff-input
             type="text"
             autocomplete="off"
-            aria-describedby="monitor-name-hint"
-            [attr.aria-invalid]="touched() && !name().trim()"
             [value]="name()"
             (input)="name.set($any($event.target).value)"
           />
-          <p [class]="touched() && !name().trim() ? 'field-error' : 'hint'" id="monitor-name-hint">
-            {{
-              touched() && !name().trim()
-                ? 'Give the monitor a name.'
-                : 'Unique within the configuration.'
-            }}
-          </p>
-        </div>
+        </ff-form-field>
       </div>
       <div class="form-actions">
-        <a class="btn" routerLink="/monitors" [queryParams]="back()">Cancel</a>
-        <button type="submit" class="btn btn--primary" [disabled]="busy()">Add</button>
+        <a ff-button variant="secondary" routerLink="/monitors" [queryParams]="back()">Cancel</a>
+        <button ff-button type="submit" [disabled]="busy()">Add</button>
       </div>
     </form>
     <app-confirm-dialog
@@ -78,7 +88,7 @@ import { Icon } from './wearefrank/icon';
       (cancelled)="confirming.set(false)"
     />
   `,
-  styleUrls: ['./logging.css', './scheduling.css'],
+  styleUrls: ['./scheduling.css'],
 })
 export class MonitorNew implements OnInit {
   private readonly scheduling = inject(SchedulingApi);
@@ -93,6 +103,12 @@ export class MonitorNew implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly confirming = signal(false);
+  /** De configuratie uit de URL blijft zichtbaar, ook als de lijst nog laadt. */
+  readonly configurationOptions = computed<SelectOption[]>(() => {
+    const names = this.configurations();
+    const current = this.configuration();
+    return toOptions(current && !names.includes(current) ? [...names, current] : names);
+  });
   readonly back = computed(() =>
     this.configuration() ? { configuration: this.configuration() } : {},
   );

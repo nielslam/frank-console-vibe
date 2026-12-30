@@ -1,11 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BrowseInput, ResultTable, browseErrors, browseTable, unescapeHtml } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfCheckbox,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTextInput,
+} from '@frankframework/ui-angular';
+import { focusField } from './jdbc-query';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
 
@@ -16,110 +33,103 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
  */
 @Component({
   selector: 'app-jdbc-browse',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfCheckbox,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Database</p>
-        <h1>Browse Tables</h1>
-        <p>Browse the rows of a table. Read-only.</p>
-      </div>
-    </header>
+    <wf-page-header heading="Browse Tables" context="Browse the rows of a table. Read-only." />
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="loadError()" />
     }
-    <form class="card" novalidate (submit)="$event.preventDefault(); submit()">
-      <div class="settings-grid">
-        <div class="field">
-          <label for="browse-datasource">Datasource</label>
-          <select
-            id="browse-datasource"
-            [attr.aria-invalid]="!!shown().datasource"
-            [attr.aria-describedby]="shown().datasource ? 'browse-datasource-error' : null"
-            (change)="patch({ datasource: $any($event.target).value })"
-          >
-            <option value="" [selected]="!input().datasource">Choose a datasource</option>
-            @for (name of datasources(); track name) {
-              <option [value]="name" [selected]="name === input().datasource">{{ name }}</option>
-            }
-          </select>
-          @if (shown().datasource; as message) {
-            <p class="field-error" id="browse-datasource-error">{{ message }}</p>
-          }
-        </div>
-        <div class="field">
-          <label for="browse-table">Table</label>
+    <form
+      ff-panel
+      padding="lg"
+      class="tool-form"
+      novalidate
+      (submit)="$event.preventDefault(); submit()"
+    >
+      <div class="form-grid">
+        <ff-form-field label="Datasource" data-field="datasource" [error]="shown().datasource">
+          <ff-select
+            placeholder="Choose a datasource"
+            [options]="datasourceOptions()"
+            [value]="input().datasource || null"
+            (valueChange)="patch({ datasource: $event ?? '' })"
+          />
+        </ff-form-field>
+        <ff-form-field label="Table" data-field="table" [error]="shown().table">
           <input
-            id="browse-table"
+            ff-input
             type="text"
             autocomplete="off"
             spellcheck="false"
             placeholder="IBISSTORE"
-            [attr.aria-invalid]="!!shown().table"
-            [attr.aria-describedby]="shown().table ? 'browse-table-error' : null"
             [value]="input().table"
             (input)="patch({ table: $any($event.target).value })"
           />
-          @if (shown().table; as message) {
-            <p class="field-error" id="browse-table-error">{{ message }}</p>
-          }
-        </div>
-        <div class="field">
-          <label for="browse-where">Filter (WHERE)</label>
+        </ff-form-field>
+        <ff-form-field label="Filter (WHERE)">
           <input
-            id="browse-where"
+            ff-input
             type="text"
             autocomplete="off"
             spellcheck="false"
             [value]="input().where"
             (input)="patch({ where: $any($event.target).value })"
           />
-        </div>
-        <div class="field">
-          <label for="browse-order">Sort order (ORDER BY)</label>
+        </ff-form-field>
+        <ff-form-field label="Sort order (ORDER BY)">
           <input
-            id="browse-order"
+            ff-input
             type="text"
             autocomplete="off"
             spellcheck="false"
             [value]="input().order"
             (input)="patch({ order: $any($event.target).value })"
           />
-        </div>
+        </ff-form-field>
         @for (field of rangeFields; track field.key) {
-          <div class="field">
-            <label [for]="'browse-' + field.key">{{ field.label }}</label>
+          <ff-form-field
+            [label]="field.label"
+            [attr.data-field]="field.key"
+            [error]="shown()[field.key]"
+          >
             <input
+              ff-input
               type="number"
               min="1"
               inputmode="numeric"
-              [id]="'browse-' + field.key"
-              [attr.aria-invalid]="!!shown()[field.key]"
-              [attr.aria-describedby]="shown()[field.key] ? 'browse-' + field.key + '-error' : null"
               [value]="input()[field.key]"
               (input)="setRange(field.key, $any($event.target).value)"
             />
-            @if (shown()[field.key]; as message) {
-              <p class="field-error" [id]="'browse-' + field.key + '-error'">{{ message }}</p>
-            }
-          </div>
+          </ff-form-field>
         }
-        <label class="check">
-          <input
-            type="checkbox"
-            [checked]="input().numberOfRowsOnly"
-            (change)="patch({ numberOfRowsOnly: $any($event.target).checked })"
-          />
-          <span>Only the number of rows</span>
-        </label>
+        <ff-checkbox
+          [checked]="input().numberOfRowsOnly"
+          (checkedChange)="patch({ numberOfRowsOnly: $event })"
+          >Only the number of rows</ff-checkbox
+        >
       </div>
       <div class="form-actions">
-        <button type="submit" class="btn btn--primary" [disabled]="loading()">
+        <button ff-button type="submit" [disabled]="loading()">
           <wf-icon name="search" [size]="16" />{{ loading() ? 'Running…' : 'Browse' }}
         </button>
       </div>
@@ -129,12 +139,10 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
       {{ loading() ? 'Reading table' : result() ? result()!.rows.length + ' rows loaded' : '' }}
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (result(); as rows) {
-      <section class="card result-card" aria-labelledby="browse-result-title">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="browse-result-title">
         <div class="result-card__head">
           <h2 id="browse-result-title" tabindex="-1">
             @if (rows.rows.length === 1) {
@@ -147,8 +155,8 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
         @if (query()) {
           <p class="hint mono">{{ query() }}</p>
         }
-        <div class="table-scroll" tabindex="0" aria-label="Table rows">
-          <table class="table result-table">
+        <ff-table-container tabindex="0" role="region" aria-label="Table rows">
+          <table ff-table class="result-table">
             <caption class="visually-hidden">
               Rows of
               {{
@@ -156,43 +164,49 @@ type Field = 'datasource' | 'table' | 'minRow' | 'maxRow';
               }}
             </caption>
             <thead>
-              <tr>
+              <tr ff-header-row>
                 @for (column of rows.columns; track $index) {
-                  <th scope="col">{{ column }}</th>
+                  <th ff-header-cell scope="col">{{ column }}</th>
                 }
               </tr>
             </thead>
             <tbody>
               @for (row of rows.rows; track $index) {
-                <tr>
+                <tr ff-row>
                   @for (cell of row; track $index) {
-                    <td class="mono" [title]="cell">{{ cell }}</td>
+                    <td ff-cell kind="mono" [title]="cell">{{ cell }}</td>
                   }
                 </tr>
               } @empty {
-                <tr>
-                  <td [attr.colspan]="rows.columns.length || 1">No rows in this range.</td>
+                <tr ff-row>
+                  <td ff-cell kind="muted" [attr.colspan]="rows.columns.length || 1">
+                    No rows in this range.
+                  </td>
                 </tr>
               }
             </tbody>
           </table>
-        </div>
+        </ff-table-container>
       </section>
     }
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class JdbcBrowse implements OnInit {
   private readonly api = inject(AdvancedApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly rangeFields: Array<{ key: 'minRow' | 'maxRow'; label: string }> = [
     { key: 'minRow', label: 'First row' },
     { key: 'maxRow', label: 'Last row' },
   ];
   readonly datasources = signal<string[]>([]);
+  readonly datasourceOptions = computed(() =>
+    this.datasources().map((name) => ({ value: name, label: name })),
+  );
   readonly input = signal<BrowseInput>(fromParams(this.route.snapshot.queryParamMap));
   readonly submitted = signal(false);
   readonly loading = signal(false);
@@ -234,7 +248,7 @@ export class JdbcBrowse implements OnInit {
     const errors = this.errors();
     const first = (['datasource', 'table', 'minRow', 'maxRow'] as const).find((key) => errors[key]);
     if (first) {
-      document.querySelector<HTMLElement>('#browse-' + first)?.focus();
+      focusField(this.host.nativeElement, first);
       return;
     }
     const input = this.input();

@@ -71,9 +71,9 @@
         </div>
       } @else if (state() === 'loading') {
         <div class="context-panel" aria-hidden="true">
-          <div class="skeleton" style="height: 40px"></div>
-          <div class="skeleton" style="height: 28px; width: 80%"></div>
-          <div class="skeleton" style="height: 28px; width: 70%"></div>
+          <ff-skeleton shape="block" style="display: block; height: 40px" />
+          <ff-skeleton shape="block" style="display: block; height: 28px; width: 80%" />
+          <ff-skeleton shape="block" style="display: block; height: 28px; width: 70%" />
         </div>
       }
     </aside>
@@ -227,10 +227,10 @@
         @case ('loading') {
           <p role="status" class="visually-hidden">Loading Frank!Console…</p>
           <div class="loading" aria-hidden="true">
-            <div class="skeleton" style="height: 28px; width: 220px"></div>
-            <div class="skeleton" style="height: 88px"></div>
+            <ff-skeleton shape="block" style="display: block; height: 28px; width: 220px" />
+            <ff-skeleton shape="block" style="display: block; height: 88px" />
             @for (card of [1, 2, 3, 4]; track card) {
-              <div class="skeleton" style="height: 72px"></div>
+              <ff-skeleton shape="block" style="display: block; height: 72px" />
             }
           </div>
         }
@@ -287,13 +287,15 @@
           } @else if (allowed()) {
             <router-outlet />
           } @else {
-            <section class="empty-state" role="alert">
-              <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-              <h1>No access</h1>
-              <p>This role has no access to {{ pageTitle() }}.</p>
-              <div class="actions">
+            <section role="alert">
+              <wf-page-header heading="No access" />
+              <ff-empty-state
+                [level]="2"
+                [title]="pageTitle() + ' is not available for your role'"
+                [description]="'This role has no access to ' + pageTitle() + '.'"
+              >
                 <a ff-button variant="secondary" routerLink="/status">Go to Adapter Status</a>
-              </div>
+              </ff-empty-state>
             </section>
           }
         }

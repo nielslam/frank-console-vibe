@@ -1,50 +1,39 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Scheduler</p>
-    <h1>{{ edit() ? 'Edit Job' : 'Add Job' }}</h1>
-    <p>
-      {{
-        edit()
-          ? 'Change the schedule, target or message of this database job.'
-          : 'Schedule a database job that sends a message to a JavaListener.'
-      }}
-    </p>
-  </div>
-</header>
+<wf-page-header
+  [heading]="edit() ? 'Edit Job' : 'Add Job'"
+  [context]="
+    edit()
+      ? 'Change the schedule, target or message of this database job.'
+      : 'Schedule a database job that sends a message to a JavaListener.'
+  "
+/>
 <p class="back">
   <a routerLink="/scheduler"><wf-icon name="back" [size]="16" />Back to Scheduler</a>
 </p>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="error()" />
 }
 @if (!allowed()) {
-  <div class="banner banner--warn" role="status">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>Your role may not save this job; Frank refuses the change.</span>
-  </div>
+  <ff-page-banner
+    status="warning"
+    title="Your role may not save this job; Frank refuses the change."
+  />
 }
 @if (!edit() && context().databaseSchedules === false) {
-  <div class="banner banner--info" role="status">
-    <span class="banner__icon" aria-hidden="true">i</span>
-    <span
-      >loadDatabaseSchedules.active is off: Frank does schedule the job, but does not store it in
-        the database and it disappears on a restart.</span
-    >
-  </div>
+  <ff-page-banner
+    status="info"
+    title="loadDatabaseSchedules.active is off: Frank does schedule the job, but does not store it in the database and it disappears on a restart."
+  />
 }
 
 @if (loading()) {
-  <div class="skeleton" style="height: 20rem" role="status" aria-label="Loading job"></div>
+  <div class="loading loading--tall" role="status" aria-busy="true" aria-label="Loading job">
+    <ff-skeleton shape="block" />
+  </div>
 } @else if (notEditable()) {
-  <section class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
-    <h2>Cannot be edited</h2>
-    <p>{{ notEditable() }}</p>
-    <div class="actions"><a class="btn" routerLink="/scheduler">Back to Scheduler</a></div>
-  </section>
+  <ff-empty-state [level]="2" title="Cannot be edited" [description]="notEditable()">
+    <a ff-button variant="secondary" routerLink="/scheduler">Back to Scheduler</a>
+  </ff-empty-state>
 } @else {
   @if (key(); as current) {
     <p class="context-strip">
@@ -59,223 +48,171 @@
       >
     </p>
   }
-  <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+  <form ff-panel class="sched-form" novalidate (submit)="$event.preventDefault(); ask()">
     <fieldset class="form-section">
       <legend>Job</legend>
       <div class="settings-grid">
-        <div class="field">
-          <label for="job-name">Name</label>
+        <ff-form-field
+          label="Name"
+          [help]="edit() ? 'Frank always changes the job under this name.' : undefined"
+          [error]="shown().name || null"
+        >
           <input
-            id="job-name"
+            ff-input
             type="text"
             autocomplete="off"
             [readOnly]="edit()"
-            [attr.aria-invalid]="!!shown().name"
-            [attr.aria-describedby]="
-              edit() ? 'job-name-hint' : shown().name ? 'job-name-error' : null
-            "
             [value]="form().name"
             (input)="update('name', $any($event.target).value)"
           />
-          @if (edit()) {
-            <p class="hint" id="job-name-hint">Frank always changes the job under this name.</p>
-          }
-          @if (shown().name; as message) {
-            <p class="field-error" id="job-name-error">{{ message }}</p>
-          }
-        </div>
-        <div class="field">
-          <label for="job-group">Job group</label>
+        </ff-form-field>
+        <ff-form-field label="Job group" [error]="shown().group || null">
           <input
-            id="job-group"
+            ff-input
             type="text"
             autocomplete="off"
             [readOnly]="edit()"
-            [attr.aria-invalid]="!!shown().group"
-            [attr.aria-describedby]="shown().group ? 'job-group-error' : null"
             [value]="form().group"
             (input)="update('group', $any($event.target).value)"
           />
-          @if (shown().group; as message) {
-            <p class="field-error" id="job-group-error">{{ message }}</p>
-          }
-        </div>
-        <div class="field field--wide">
-          <label for="job-description">Description</label>
+        </ff-form-field>
+        <ff-form-field
+          class="field--wide"
+          label="Description"
+          help="Optional, at most 255 characters."
+          [error]="shown().description || null"
+        >
           <input
-            id="job-description"
+            ff-input
             type="text"
             maxlength="255"
             autocomplete="off"
-            aria-describedby="job-description-hint"
-            [attr.aria-invalid]="!!shown().description"
             [value]="form().description"
             (input)="update('description', $any($event.target).value)"
           />
-          <p class="hint" id="job-description-hint">
-            {{ shown().description || 'Optional, at most 255 characters.' }}
-          </p>
-        </div>
+        </ff-form-field>
       </div>
     </fieldset>
 
     <fieldset class="form-section">
       <legend>Target</legend>
       <div class="settings-grid">
-        <div class="field">
-          <label for="job-configuration">Configuration</label>
-          <select
-            id="job-configuration"
-            [attr.aria-invalid]="!!shown().configuration"
-            [attr.aria-describedby]="shown().configuration ? 'job-configuration-error' : null"
-            (change)="update('configuration', $any($event.target).value)"
-          >
-            <option value="" [selected]="!form().configuration">Choose a configuration</option>
-            @for (option of configurations(); track option) {
-              <option [value]="option" [selected]="option === form().configuration">
-                {{ option }}
-              </option>
-            }
-          </select>
-          @if (shown().configuration; as message) {
-            <p class="field-error" id="job-configuration-error">{{ message }}</p>
-          }
-        </div>
-        <div class="field">
-          <label for="job-adapter">Adapter</label>
-          <select
-            id="job-adapter"
-            aria-describedby="job-adapter-hint"
+        <ff-form-field label="Configuration" [error]="shown().configuration || null">
+          <ff-select
+            placeholder="Choose a configuration"
+            [options]="configurationOptions()"
+            [value]="form().configuration || null"
+            (valueChange)="update('configuration', $event ?? '')"
+          />
+        </ff-form-field>
+        <ff-form-field
+          label="Adapter"
+          help="Only adapters with a JavaListener."
+          [error]="shown().adapter || null"
+        >
+          <ff-select
+            [placeholder]="
+              form().configuration ? 'Choose an adapter' : 'Choose a configuration first'
+            "
             [disabled]="!form().configuration"
-            [attr.aria-invalid]="!!shown().adapter"
-            (change)="update('adapter', $any($event.target).value)"
-          >
-            <option value="" [selected]="!form().adapter">
-              {{ form().configuration ? 'Choose an adapter' : 'Choose a configuration first' }}
-            </option>
-            @for (option of adapterChoices(); track option.name) {
-              <option [value]="option.name" [selected]="option.name === form().adapter">
-                {{ option.name }}
-              </option>
-            }
-            @if (form().adapter && !adapterChoices().length) {
-              <option [value]="form().adapter" selected>{{ form().adapter }}</option>
-            }
-          </select>
-          <p [class]="shown().adapter ? 'field-error' : 'hint'" id="job-adapter-hint">
-            {{ shown().adapter || 'Only adapters with a JavaListener.' }}
-          </p>
-        </div>
-        <div class="field">
-          <label for="job-listener">Listener</label>
-          <select
-            id="job-listener"
+            [options]="adapterOptions()"
+            [value]="form().adapter || null"
+            (valueChange)="update('adapter', $event ?? '')"
+          />
+        </ff-form-field>
+        <ff-form-field label="Listener" [error]="shown().listener || null">
+          <ff-select
+            [placeholder]="form().adapter ? 'Choose a listener' : 'Choose an adapter first'"
             [disabled]="!form().adapter"
-            [attr.aria-invalid]="!!shown().listener"
-            [attr.aria-describedby]="shown().listener ? 'job-listener-error' : null"
-            (change)="update('listener', $any($event.target).value)"
-          >
-            <option value="" [selected]="!form().listener">
-              {{ form().adapter ? 'Choose a listener' : 'Choose an adapter first' }}
-            </option>
-            @for (option of listenerChoices(); track option) {
-              <option [value]="option" [selected]="option === form().listener">{{ option }}</option>
-            }
-          </select>
-          @if (shown().listener; as message) {
-            <p class="field-error" id="job-listener-error">{{ message }}</p>
-          }
-        </div>
+            [options]="listenerOptions()"
+            [value]="form().listener || null"
+            (valueChange)="update('listener', $event ?? '')"
+          />
+        </ff-form-field>
       </div>
     </fieldset>
 
     <fieldset class="form-section">
       <legend>Schedule</legend>
       <div class="settings-grid">
-        <div class="field">
-          <label for="job-cron">Cron expression</label>
+        <ff-form-field
+          label="Cron expression"
+          [help]="'Quartz syntax. Frank runs cron in server time ' + zone() + '.'"
+          [error]="shown().cron || null"
+        >
           <input
-            id="job-cron"
+            ff-input
             type="text"
             autocomplete="off"
             spellcheck="false"
             placeholder="0 0 3 * * ?"
-            aria-describedby="job-cron-hint"
-            [attr.aria-invalid]="!!shown().cron"
             [value]="form().cron"
             (input)="update('cron', $any($event.target).value)"
           />
-          <p [class]="shown().cron ? 'field-error' : 'hint'" id="job-cron-hint">
-            {{
-              shown().cron || 'Quartz syntax. Frank runs cron in server time ' + zone() + '.'
-            }}
-          </p>
-        </div>
-        <div class="field">
-          <label for="job-interval">Interval (ms)</label>
+        </ff-form-field>
+        <ff-form-field
+          label="Interval (ms)"
+          [help]="intervalText() || 'Alternative to cron, in milliseconds.'"
+          [error]="shown().interval || null"
+        >
           <input
-            id="job-interval"
+            ff-input
             type="text"
             inputmode="numeric"
             autocomplete="off"
             placeholder="3600000"
-            aria-describedby="job-interval-hint"
-            [attr.aria-invalid]="!!shown().interval"
             [value]="form().interval"
             (input)="update('interval', $any($event.target).value)"
           />
-          <p [class]="shown().interval ? 'field-error' : 'hint'" id="job-interval-hint">
-            {{ shown().interval || intervalText() || 'Alternative to cron, in milliseconds.' }}
-          </p>
-        </div>
+        </ff-form-field>
       </div>
     </fieldset>
 
     <fieldset class="form-section">
       <legend>Message and locker</legend>
       <div class="settings-grid">
-        <div class="field field--wide">
-          <label for="job-message">Message</label>
+        <ff-form-field
+          class="field--wide"
+          label="Message"
+          help="Frank sends this text to the listener on every run."
+        >
           <textarea
-            id="job-message"
+            ff-textarea
+            class="message-input"
             spellcheck="false"
-            aria-describedby="job-message-hint"
             [value]="form().message"
             (input)="update('message', $any($event.target).value)"
           ></textarea>
-          <p class="hint" id="job-message-hint">
-            Frank sends this text to the listener on every run.
-          </p>
-        </div>
+        </ff-form-field>
         <div class="field">
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="form().locker"
-              (change)="update('locker', $any($event.target).checked)"
-            />Use locker
-          </label>
-          <p class="hint">Prevents the job from running on multiple instances at the same time.</p>
+          <ff-checkbox
+            aria-describedby="job-locker-hint"
+            [checked]="form().locker"
+            (checkedChange)="update('locker', $event)"
+            >Use locker</ff-checkbox
+          >
+          <small class="hint" id="job-locker-hint"
+            >Prevents the job from running on multiple instances at the same time.</small
+          >
         </div>
         @if (form().locker) {
-          <div class="field">
-            <label for="job-lockkey">Lockkey</label>
+          <ff-form-field label="Lockkey">
             <input
-              id="job-lockkey"
+              ff-input
               type="text"
               autocomplete="off"
               [placeholder]="'lock4[' + (form().name || 'name') + ']'"
               [value]="form().lockkey"
               (input)="update('lockkey', $any($event.target).value)"
             />
-          </div>
+          </ff-form-field>
         }
       </div>
     </fieldset>
 
     <div class="form-actions">
-      <a class="btn" routerLink="/scheduler">Cancel</a>
-      <button type="submit" class="btn btn--primary" [disabled]="busy()">
+      <a ff-button variant="secondary" routerLink="/scheduler">Cancel</a>
+      <button ff-button type="submit" [disabled]="busy()">
         {{ edit() ? 'Save' : 'Add' }}
       </button>
     </div>

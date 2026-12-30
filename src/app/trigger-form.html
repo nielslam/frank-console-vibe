@@ -1,10 +1,7 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Monitors · {{ monitor() }}</p>
-    <h1>{{ edit() ? 'Edit Trigger' : 'Add Trigger' }}</h1>
-    <p>Choose which events, with which threshold and from which sources make the monitor go off.</p>
-  </div>
-</header>
+<wf-page-header
+  [heading]="edit() ? 'Edit Trigger' : 'Add Trigger'"
+  context="Choose which events, with which threshold and from which sources make the monitor go off."
+/>
 <p class="back">
   <a routerLink="/monitors" [queryParams]="back()"
     ><wf-icon name="back" [size]="16" />Back to Monitors</a
@@ -25,95 +22,80 @@
 </p>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="error()" />
 }
 @if (!allowed()) {
-  <div class="banner banner--warn" role="status">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>Your role may not save this trigger; Frank refuses the change.</span>
-  </div>
+  <ff-page-banner
+    status="warning"
+    title="Your role may not save this trigger; Frank refuses the change."
+  />
 }
 
 @if (loading()) {
-  <div class="skeleton" style="height: 20rem" role="status" aria-label="Loading trigger"></div>
+  <div class="loading loading--tall" role="status" aria-busy="true" aria-label="Loading trigger">
+    <ff-skeleton shape="block" />
+  </div>
 } @else if (configuration() && eventNames().length) {
-  <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+  <form ff-panel class="sched-form" novalidate (submit)="$event.preventDefault(); ask()">
     <div class="settings-grid">
-      <div class="field">
-        <label for="trigger-type">Type</label>
-        <select id="trigger-type" (change)="update('type', $any($event.target).value)">
-          @for (type of types; track type) {
-            <option [value]="type" [selected]="type === form().type">
-              {{ typeLabels[type] }} ({{ type }})
-            </option>
-          }
-        </select>
-        <p class="hint">Alarm makes the monitor go off; clearing clears the alarm.</p>
-      </div>
-      <div class="field">
-        <label for="trigger-severity">Severity</label>
-        <select id="trigger-severity" (change)="update('severity', $any($event.target).value)">
-          @for (severity of severities(); track severity) {
-            <option [value]="severity" [selected]="severity === form().severity">
-              {{ severity }}
-            </option>
-          }
-        </select>
-      </div>
-      <div class="field">
-        <label for="trigger-threshold">Threshold (count)</label>
+      <ff-form-field label="Type" help="Alarm makes the monitor go off; clearing clears the alarm.">
+        <ff-select
+          [options]="typeOptions"
+          [value]="form().type"
+          (valueChange)="$event && update('type', $any($event))"
+        />
+      </ff-form-field>
+      <ff-form-field label="Severity">
+        <ff-select
+          [options]="severityOptions()"
+          [value]="form().severity"
+          (valueChange)="$event && update('severity', $event)"
+        />
+      </ff-form-field>
+      <ff-form-field
+        label="Threshold (count)"
+        help="0 = every event counts immediately."
+        [error]="shown().threshold || null"
+      >
         <input
-          id="trigger-threshold"
+          ff-input
           type="number"
           min="0"
           step="1"
           inputmode="numeric"
-          aria-describedby="trigger-threshold-hint"
-          [attr.aria-invalid]="!!shown().threshold"
           [value]="form().threshold"
           (input)="number('threshold', $any($event.target).value)"
         />
-        <p [class]="shown().threshold ? 'field-error' : 'hint'" id="trigger-threshold-hint">
-          {{ shown().threshold || '0 = every event counts immediately.' }}
-        </p>
-      </div>
-      <div class="field">
-        <label for="trigger-period">Period (seconds)</label>
+      </ff-form-field>
+      <ff-form-field
+        label="Period (seconds)"
+        help="Window in which the threshold must be reached."
+        [error]="shown().period || null"
+      >
         <input
-          id="trigger-period"
+          ff-input
           type="number"
           min="0"
           step="1"
           inputmode="numeric"
-          aria-describedby="trigger-period-hint"
-          [attr.aria-invalid]="!!shown().period"
           [value]="form().period"
           (input)="number('period', $any($event.target).value)"
         />
-        <p [class]="shown().period ? 'field-error' : 'hint'" id="trigger-period-hint">
-          {{ shown().period || 'Window in which the threshold must be reached.' }}
-        </p>
-      </div>
+      </ff-form-field>
 
-      <fieldset class="field field--wide form-section">
+      <fieldset
+        class="field field--wide form-section"
+        [attr.aria-describedby]="shown().events ? 'trigger-events-error' : null"
+      >
         <legend class="field__label">Events</legend>
-        <ul
-          class="choice-list"
-          id="trigger-events"
-          [attr.aria-describedby]="shown().events ? 'trigger-events-error' : null"
-        >
+        <ul class="choice-list" id="trigger-events" [class.choice-list--invalid]="!!shown().events">
           @for (event of eventNames(); track event) {
             <li>
-              <label>
-                <input
-                  type="checkbox"
-                  [checked]="form().events.includes(event)"
-                  [attr.aria-invalid]="$first && !!shown().events"
-                  (change)="toggleEvent(event, $any($event.target).checked)"
-                />{{ event }}
-              </label>
+              <ff-checkbox
+                [checked]="form().events.includes(event)"
+                (checkedChange)="toggleEvent(event, $event)"
+                >{{ event }}</ff-checkbox
+              >
             </li>
           }
         </ul>
@@ -124,32 +106,27 @@
 
       <fieldset class="field field--wide form-section">
         <legend class="field__label">Filter</legend>
-        <div class="header-actions" role="radiogroup" aria-label="Filter">
-          @for (filter of filters; track filter) {
-            <label class="check">
-              <input
-                type="radio"
-                name="trigger-filter"
-                [value]="filter"
-                [checked]="form().filter === filter"
-                (change)="update('filter', filter)"
-              />{{ filterLabels[filter] }}
-            </label>
-          }
-        </div>
+        <ff-radio-group
+          aria-label="Filter"
+          orientation="horizontal"
+          [options]="filterOptions"
+          [value]="form().filter"
+          (valueChange)="$event && update('filter', $any($event))"
+        />
         @if (form().filter === 'ADAPTER') {
           @if (adapterChoices().length) {
-            <ul class="choice-list" aria-label="Adapters">
+            <ul
+              class="choice-list"
+              aria-label="Adapters"
+              [class.choice-list--invalid]="!!shown().adapters"
+            >
               @for (adapter of adapterChoices(); track adapter) {
                 <li>
-                  <label>
-                    <input
-                      type="checkbox"
-                      [checked]="form().adapters.includes(adapter)"
-                      [attr.aria-invalid]="$first && !!shown().adapters"
-                      (change)="toggle('adapters', adapter, $any($event.target).checked)"
-                    />{{ adapter }}
-                  </label>
+                  <ff-checkbox
+                    [checked]="form().adapters.includes(adapter)"
+                    (checkedChange)="toggle('adapters', adapter, $event)"
+                    >{{ adapter }}</ff-checkbox
+                  >
                 </li>
               }
             </ul>
@@ -162,17 +139,18 @@
         }
         @if (form().filter === 'SOURCE') {
           @if (sourceChoices().length) {
-            <ul class="choice-list" aria-label="Sources">
+            <ul
+              class="choice-list"
+              aria-label="Sources"
+              [class.choice-list--invalid]="!!shown().sources"
+            >
               @for (source of sourceChoices(); track source.key) {
                 <li>
-                  <label>
-                    <input
-                      type="checkbox"
-                      [checked]="form().sources.includes(source.key)"
-                      [attr.aria-invalid]="$first && !!shown().sources"
-                      (change)="toggle('sources', source.key, $any($event.target).checked)"
-                    />{{ source.adapter }} / {{ source.source }}
-                  </label>
+                  <ff-checkbox
+                    [checked]="form().sources.includes(source.key)"
+                    (checkedChange)="toggle('sources', source.key, $event)"
+                    >{{ source.adapter }} / {{ source.source }}</ff-checkbox
+                  >
                 </li>
               }
             </ul>
@@ -186,18 +164,18 @@
       </fieldset>
     </div>
     <div class="form-actions">
-      <a class="btn" routerLink="/monitors" [queryParams]="back()">Cancel</a>
-      <button type="submit" class="btn btn--primary" [disabled]="busy()">
+      <a ff-button variant="secondary" routerLink="/monitors" [queryParams]="back()">Cancel</a>
+      <button ff-button type="submit" [disabled]="busy()">
         {{ edit() ? 'Save' : 'Add' }}
       </button>
     </div>
   </form>
 } @else if (configuration() && !error()) {
-  <section class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-    <h2>No events</h2>
-    <p>This configuration reports no events a trigger can respond to.</p>
-  </section>
+  <ff-empty-state
+    [level]="2"
+    title="No events"
+    description="This configuration reports no events a trigger can respond to."
+  />
 }
 
 <app-confirm-dialog

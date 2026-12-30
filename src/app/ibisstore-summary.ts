@@ -8,7 +8,21 @@ import { AdvancedApi } from './advanced-api';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
 import { BarChart, BarDatum } from './wearefrank/chart';
+import {
+  FfButton,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/ibisstore-summary` (Ibisstore Summary): aantallen per type, slot en datum. Een directe link met
@@ -17,36 +31,53 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-ibisstore-summary',
-  imports: [BarChart, Icon, RouterLink],
+  imports: [
+    BarChart,
+    FfButton,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Database</p>
-        <h1>Ibisstore Summary</h1>
-        <p>Message counts in the IBISSTORE per type, slot and date. Read-only.</p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Ibisstore Summary"
+      context="Message counts in the IBISSTORE per type, slot and date. Read-only."
+    />
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="loadError()" />
     }
-    <form class="card" novalidate (submit)="$event.preventDefault(); show(datasource())">
-      <div class="settings-grid">
-        <div class="field">
-          <label for="summary-datasource">Datasource</label>
-          <select id="summary-datasource" (change)="datasource.set($any($event.target).value)">
-            @for (name of datasources(); track name) {
-              <option [value]="name" [selected]="name === datasource()">{{ name }}</option>
-            }
-          </select>
-        </div>
+    <form
+      ff-panel
+      padding="lg"
+      class="tool-form"
+      novalidate
+      (submit)="$event.preventDefault(); show(datasource())"
+    >
+      <div class="form-grid">
+        <ff-form-field label="Datasource">
+          <ff-select
+            placeholder="No datasource available"
+            [options]="datasourceOptions()"
+            [value]="datasource() || null"
+            (valueChange)="datasource.set($event ?? '')"
+          />
+        </ff-form-field>
       </div>
       <div class="form-actions">
-        <button type="submit" class="btn btn--primary" [disabled]="loading() || !datasource()">
+        <button ff-button type="submit" [disabled]="loading() || !datasource()">
           <wf-icon name="stats" [size]="16" />{{ loading() ? 'Running…' : 'Show summary' }}
         </button>
       </div>
@@ -55,12 +86,10 @@ import { Icon } from './wearefrank/icon';
       {{ loading() ? 'Fetching summary' : rows() ? 'Summary loaded' : '' }}
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (rows(); as list) {
-      <section class="card result-card" aria-labelledby="summary-title">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="summary-title">
         <div class="result-card__head">
           <h2 id="summary-title" tabindex="-1">Summary · {{ shownFor() }}</h2>
         </div>
@@ -78,30 +107,30 @@ import { Icon } from './wearefrank/icon';
             empty="No messages in the IBISSTORE."
           />
         </div>
-        <div class="table-scroll">
-          <table class="table">
+        <ff-table-container>
+          <table ff-table>
             <caption class="visually-hidden">
               Messages per type and slot
             </caption>
             <thead>
-              <tr>
-                <th scope="col">Type</th>
-                <th scope="col">Slot</th>
-                <th scope="col">Adapter</th>
-                <th scope="col" class="num">Messages</th>
-                <th scope="col">Per date</th>
-                <th scope="col"><span class="visually-hidden">Open</span></th>
+              <tr ff-header-row>
+                <th ff-header-cell scope="col">Type</th>
+                <th ff-header-cell scope="col">Slot</th>
+                <th ff-header-cell scope="col">Adapter</th>
+                <th ff-header-cell scope="col" class="num">Messages</th>
+                <th ff-header-cell scope="col">Per date</th>
+                <th ff-header-cell scope="col"><span class="visually-hidden">Open</span></th>
               </tr>
             </thead>
             <tbody>
               @for (row of list; track row.type + row.name) {
                 @for (slot of row.slots ?? []; track slot.id) {
-                  <tr>
-                    <td>
+                  <tr ff-row>
+                    <td ff-cell>
                       <strong>{{ row.type }}</strong> · {{ types[row.type] ?? row.name }}
                     </td>
                     <th scope="row" class="mono">{{ slot.id }}</th>
-                    <td>
+                    <td ff-cell>
                       @if (slot.adapter) {
                         {{ slot.configuration }} / {{ slot.adapter }}
                         @if (slot.receiver || slot.pipe) {
@@ -116,15 +145,15 @@ import { Icon } from './wearefrank/icon';
                         <span class="hint">Not linked</span>
                       }
                     </td>
-                    <td class="num">{{ slot.msgcount }}</td>
-                    <td>
+                    <td ff-cell class="num">{{ slot.msgcount }}</td>
+                    <td ff-cell>
                       <ul class="summary-dates">
                         @for (date of slot.dates ?? []; track date.id) {
                           <li>{{ date.id }}: {{ date.count }}</li>
                         }
                       </ul>
                     </td>
-                    <td>
+                    <td ff-cell>
                       @if (link(row.type, slot); as target) {
                         <a [routerLink]="target"
                           >Messages<span class="visually-hidden"> of {{ slot.id }}</span></a
@@ -134,17 +163,17 @@ import { Icon } from './wearefrank/icon';
                   </tr>
                 }
               } @empty {
-                <tr>
-                  <td colspan="6">The IBISSTORE is empty.</td>
+                <tr ff-row>
+                  <td ff-cell kind="muted" colspan="6">The IBISSTORE is empty.</td>
                 </tr>
               }
             </tbody>
           </table>
-        </div>
+        </ff-table-container>
       </section>
     }
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class IbisstoreSummary implements OnInit {
   private readonly api = inject(AdvancedApi);
@@ -167,6 +196,9 @@ export class IbisstoreSummary implements OnInit {
       .sort((a, b) => b.value - a.value),
   );
   readonly datasources = signal<string[]>([]);
+  readonly datasourceOptions = computed(() =>
+    this.datasources().map((name) => ({ value: name, label: name })),
+  );
   readonly datasource = signal(this.route.snapshot.queryParamMap.get('datasource') ?? '');
   readonly shownFor = signal('');
   readonly rows = signal<SummaryRow[] | null>(null);

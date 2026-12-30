@@ -1,5 +1,30 @@
 # Frank!Console op de Frank!Framework UI-library
 
+## Stand van de migratie
+
+**Klaar (stap 1–3):** alle schermen gebruiken de library: shell, Adapter Status, Statistics, Instances,
+Settings, configuraties, berichtopslag (lijst, foutgroepen, detail, actiedialoog als `ff-modal`), logging
+(browser incl. Investigate-tijdvenster, logbestand, Log Settings, Add Logger), Environment Variables,
+Connections, Testing (hub, Test a PipeLine, Test Service Listener, Larva/Ladybug), Scheduler, Monitors,
+job- en triggerformulieren, het Advanced-overzicht met alle tools, Investigate, Impact preview en de
+not-found/error-pagina's. De oude globale klassen `.btn`, `.banner*`, `.panel`, `.table`/`.table-scroll`,
+`.empty-state`, `.skeleton`, `.page-header`, `.section-header` en `.modal` komen nergens meer voor en
+zijn uit `styles.css` verwijderd, net als 17 ongebruikte token-aliassen. Zware routes (Adapter Status,
+berichtopslag, Manage Configurations) laden lazy: initial JS 818 kB, totaal 906 kB (was 1,02 MB).
+
+**Blijft van ons (bewust):** detailpaneel naast lijsten (12), instantiewisselaar (13), grafieken en
+`wf-stat`, `wf-icon` (15), `wf-data-table`, de pager van de berichtopslag (50), het Columns-menu (39),
+keuzes met uitleg per optie in Settings (26), het WebSocket-log (45), de keuzelijst met vinkjes in
+triggers, twee bestandsinvoeren in Testing (48) en de `<pre>`-logweergave met regelnummers.
+
+**Top-knelpunten voor de library-maintainers:**
+1. `ff-page-banner` kiest zelf `role=alert` voor warning/error, ook voor vaste meldingen (21, 36).
+2. `ff-form-field` overschrijft het `id` van het control; focus-bij-fout-code faalt stil (44).
+3. `ff-select`: geen `disabled`-input, geen gecontroleerde modus, toegankelijke naam "waarde + label" (20, 41, 43).
+4. Bundelgrootte: tailwind-variants/-merge runtime terwijl ui.css precompiled is (2, 30).
+5. Rijke inhoud ontbreekt: `title`/`label` alleen tekst, geen beschrijvings-slot in `ff-page-header` (7, 37, 38).
+6. Lege toestanden en iconen: `ff-empty-state` neemt alleen een rauwe `<svg>`; Lucide vs. eigen iconen (15, 25).
+
 De console stapt over van eigen componenten (`src/app/wearefrank/`, ZWART-tokens in `src/styles.css`) naar
 de WeAreFrank / Frank!Framework UI-library: `@frankframework/ui-angular` en `@frankframework/ui-styles`.
 Bron: branch `black-action-colour` van [nielslam/ui](https://github.com/nielslam/ui/tree/black-action-colour),
@@ -7,7 +32,7 @@ commit `bda7b96` (zwarte in plaats van indigo actiekleur). Die staat niet op npm
 gevendord in `vendor/frankframework-ui/` (zie de README daar voor herbouwen en terugzetten naar npm).
 
 Dit document beschrijft wat de library biedt, hoe onze componenten en klassen daarop afbeelden, wat
-in stap 1 al is omgezet, het plan per schermgroep en de **knelpunten** die we onderweg tegenkomen.
+in stap 1–3 is omgezet, het (afgeronde) plan per schermgroep en de **knelpunten** die we onderweg tegenkomen.
 
 ## Stap 1: wat er nu staat
 
@@ -81,6 +106,34 @@ winkellinks per receiver (`.store-link`), Investigate-blok, diff-weergave van ve
 Simple, keuzes mét uitleg per optie in Console Settings (View, Density, Default instance), toast van
 het zoekpalet en van Investigate.
 
+## Stap 3: overige schermen en opruimen
+
+Omgezet: berichtopslag, logging, Environment Variables, Connections, Testing, planning, Advanced en
+alle tools, Investigate/Impact (kleuren), not-found/error en de laad-skeletten van de shell.
+
+- **Knoppen/meldingen/vlakken/leeg/laden**: zoals stap 2. Icoonknoppen (pad kopiëren, sessiesleutel of
+  trigger verwijderen) → `ff-icon-button`. Advanced-tegels → `li[ff-panel]`, Log Settings-secties → `ff-card`.
+- **Tabellen**: alle resterende tabellen → `ff-table` (ook "Show as table" van de grafieken).
+- **Formulieren**: alle selects → `ff-select` (opties via `toOptions()` in `scheduling.ts`); zoekvelden →
+  `ff-search`; tekst/getal/datum → `input[ff-input]`, berichten/SQL → `textarea[ff-textarea]`, alles in
+  `ff-form-field` met `help` en `[error]`; vinkjes → `ff-checkbox`; Group by error → `ff-toggle`;
+  triggerfilter → `ff-radio-group`; bestanden in JMS/Liquibase → `ff-file-drop-area`.
+- **Tabs**: Environment Variables → `[ff-tabs]` (zie 42).
+- **Dialoog**: berichtactie → `ff-modal layout="confirm"` met typ-om-te-bevestigen in een `ff-form-field`.
+- **Overig**: `dl.facts` in Advanced → `dl[ff-key-value-list]`; query-uitvoer en SQL → `ff-code-block`;
+  `<code>` → `code[ff-code]`.
+- **Opruimen**: globale `.btn*`, `.panel`, `.page-header`, `.section-header`, `.banner*`, `.table*`,
+  `.empty-state*`, `.skeleton` (+ keyframes) en `.modal*` weg uit `styles.css`; ongebruikte aliassen weg
+  (`--color-indigo*`, `--color-success-tint/-soft/-border`, `--color-warn-tint/-border`,
+  `--color-danger-border`, `--color-dtap-*`, `--color-black-hover`, `--row-pad-y`, `--space-card`,
+  `--table-font-size`). Dode CSS uit scherm-CSS weg; Advanced en planning hangen niet meer van
+  `logging.css` af. Laatste vaste kleur (arcering in `chart.css`) op `--ff-color-bg-surface`.
+- **Bundel**: Adapter Status, berichtopslag (lijst + detail) en Manage Configurations lazy (30 opgelost).
+
+**Nog van ons** (op tokens): zie _Stand van de migratie_. Kale `<button>`s zonder klasse houden een
+basisstijl in `styles.css`; de globale veldregel voor native `input`/`select`/`textarea` blijft voor de
+twee bestandsinvoeren in Testing en de regelnummers in het logbestand.
+
 ## Keuze: ui.css in plaats van Tailwind in de build
 
 De library raadt Tailwind 4 aan (`@import 'tailwindcss'` + `tailwind.css`). Dat kan in `@angular/build`
@@ -128,31 +181,31 @@ Alle componenten zijn standalone, prefix `Ff…`, selector `ff-…` of een attri
 
 | Bij ons                                 | Library                                                                     | Status                                                            |
 | --------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `.btn`                                  | `button[ff-button] variant="secondary"`                                     | status en configuraties gedaan; nog 118× in 31 bestanden |
-| `.btn--primary`                         | `ff-button` (standaard `primary`, zwart)                                    | stap 2+                                                           |
-| `.btn--danger`                          | `ff-button variant="danger"`                                                | stap 2+                                                           |
-| `.btn--ghost`                           | `ff-button variant="ghost"`, of `ff-icon-button` bij alleen een icoon       | stap 2+                                                           |
+| `.btn`                                  | `button[ff-button] variant="secondary"`                                     | gedaan (0 over)                                                   |
+| `.btn--primary`                         | `ff-button` (standaard `primary`, zwart)                                    | gedaan                                                            |
+| `.btn--danger`                          | `ff-button variant="danger"`                                                | gedaan                                                            |
+| `.btn--ghost`                           | `ff-button variant="ghost"`, of `ff-icon-button` bij alleen een icoon       | gedaan                                                            |
 | `wf-status-chip`                        | `ff-tag` + glyph (nu); waar het een echte appstatus is `ff-status-badge`    | gedaan / per scherm                                               |
 | `wf-dtap-chip`                          | `ff-env-chip`                                                               | gedaan                                                            |
-| `.banner--info/success/warn/danger`     | `ff-page-banner status="info/success/warning/error"`                        | shell en bevestiging gedaan; 80× in 34 bestanden open             |
-| `.empty-state`                          | `ff-empty-state`                                                            | stap 2+ (46×)                                                     |
-| `.skeleton`                             | `ff-skeleton`                                                               | stap 2+                                                           |
-| `.panel`                                | `ff-card` / `[ff-panel]`                                                    | stap 2+                                                           |
-| `.table`, `.table-scroll`               | `table[ff-table]` in `ff-table-container`                                   | stap 2+ (55×)                                                     |
+| `.banner--info/success/warn/danger`     | `ff-page-banner status="info/success/warning/error"`                        | gedaan                                                            |
+| `.empty-state`                          | `ff-empty-state`                                                            | gedaan                                                            |
+| `.skeleton`                             | `ff-skeleton`                                                               | gedaan                                                            |
+| `.panel`                                | `ff-card` / `[ff-panel]`                                                    | gedaan                                                            |
+| `.table`, `.table-scroll`               | `table[ff-table]` in `ff-table-container`                                   | gedaan                                                            |
 | `wf-data-table`                         | `ff-table` (nu); later eventueel `ff-data-grid`                             | gedaan                                                            |
-| `wf-page-header`, `.page-header`        | `ff-page-header`                                                            | component gedaan; losse `.page-header` in schermen open           |
-| `.section-header`                       | `ff-page-section`                                                           | stap 2+                                                           |
+| `wf-page-header`, `.page-header`        | `ff-page-header`                                                            | gedaan                                                            |
+| `.section-header`                       | `ff-page-section`                                                           | gedaan                                                            |
 | `wf-action-menu`                        | `ff-menu`                                                                   | gedaan                                                            |
-| `<dialog class="modal">` (berichtactie) | `ff-modal`                                                                  | stap 2+                                                           |
+| `<dialog class="modal">` (berichtactie) | `ff-modal`                                                                  | gedaan                                                            |
 | `app-confirm-dialog`                    | `ff-modal layout="confirm"`                                                 | gedaan                                                            |
-| `app-command-palette`                   | `ff-command-palette`                                                        | open, zie knelpunten                                              |
-| `select`, `input`, `textarea`           | `ff-form-field` + `ff-select` / `input[ff-input]` / `textarea[ff-textarea]` | stap 2+ (≈ 120 velden)                                            |
-| zoekvelden                              | `ff-search`                                                                 | stap 2+                                                           |
-| `role="tablist"` (1×)                   | `[ff-tabs]`                                                                 | stap 2+                                                           |
-| `.code-chip`, `<code>`                  | `code[ff-code]`                                                             | stap 2+                                                           |
-| `kbd`                                   | `kbd[ff-kbd]`                                                               | stap 2+                                                           |
-| detail `<dl>`                           | `dl[ff-key-value-list]`                                                     | stap 2+                                                           |
-| eigen toasts/`role=status`              | `ff-toaster` + `FfToasts`                                                   | stap 2+                                                           |
+| `app-command-palette`                   | `ff-command-palette`                                                        | open, zie knelpunten (31)                                         |
+| `select`, `input`, `textarea`           | `ff-form-field` + `ff-select` / `input[ff-input]` / `textarea[ff-textarea]` | gedaan; 2 native bestandsinvoeren in Testing (48)                 |
+| zoekvelden                              | `ff-search`                                                                 | gedaan                                                            |
+| `role="tablist"` (1×)                   | `[ff-tabs]`                                                                 | gedaan                                                            |
+| `.code-chip`, `<code>`                  | `code[ff-code]`                                                             | gedaan                                                            |
+| `kbd`                                   | `kbd[ff-kbd]`                                                               | gedaan                                                            |
+| detail `<dl>`                           | `dl[ff-key-value-list]`                                                     | Advanced gedaan; elders eigen `<dl>`                              |
+| eigen toasts/`role=status`              | `ff-toaster` + `FfToasts`                                                   | open: eigen toasts blijven (zoekpalet, Investigate)               |
 | menu links, logo, kruimel               | `ff-nav-item`, `ff-app-logo`, `ff-breadcrumb`                               | gedaan                                                            |
 | `data-density`, (nieuw) `data-theme`    | library-attributen                                                          | gedaan                                                            |
 
@@ -168,7 +221,7 @@ Alle componenten zijn standalone, prefix `Ff…`, selector `ff-…` of een attri
 - **`*wfAdvancedOnly`/`*wfSimpleOnly`**: weergavelogica, geen stijl.
 - **Impactvoorbeeld, volglijst, foutgroepen, XML-editor (Monaco)**: domeincomponenten; alleen restylen.
 
-## Plan per schermgroep (volgende stappen)
+## Plan per schermgroep (afgerond in stap 1–3; stap 7 deels open)
 
 1. **Stap 2 – Status en statistiek** (`adapter-status`, `statistics-overview`, `instances`, `watchlist`,
    `investigate-panel`, grafieken): knoppen → `ff-button`, banners → `ff-page-banner`, kaarten →
@@ -182,8 +235,9 @@ Alle componenten zijn standalone, prefix `Ff…`, selector `ff-…` of een attri
    `monitors`): formulieren op `ff-form-field`, `ff-select`, `ff-date-time-picker`, `ff-toggle`.
 5. **Stap 6 – Testen en Geavanceerd** (`testing*`, `test-pipeline`, `jdbc-*`, `jms`, `liquibase`,
    `security-items`, `webservices`, …): formulieren en resultaattabellen; `ff-code-block` voor uitvoer.
-6. **Stap 7 – Opruimen**: `.btn`, `.banner*`, `.panel`, `.table`, `.empty-state`, globale
-   `input/select`-regels en de token-aliassen weg; nieuwe code alleen `--ff-*`. Eventueel Tailwind met
+6. **Stap 7 – Opruimen**: `.btn`, `.banner*`, `.panel`, `.table`, `.empty-state` zijn weg (stap 3).
+   Nog open: globale `input/select`-regels en de resterende token-aliassen (`--color-*` worden nog
+   veel gebruikt in eigen componenten); nieuwe code alleen `--ff-*`. Eventueel Tailwind met
    `tailwind.css` (dan verdwijnen Tailwinds standaardkleuren en vallen restjes op).
 
 Per scherm controleren (library-advies): Tab door alles, elke overlay open/dicht, donker thema,
@@ -311,3 +365,67 @@ min-height }` raakt ook knoppen _binnen_ library-componenten (sluitknop van `ff-
     De verborgen bestandsinput van `ff-file-drop-area` krijgt van ons een `aria-label` na render.
 35. **Library-vinkjes en -segmenten zijn `sr-only`.** Playwright `check()` wacht eindeloos op
     zichtbaarheid; tests klikken het omringende label (`pick` in `test/browser/ff.ts`).
+
+36. **Vaste waarschuwingen worden alerts** (uitbreiding van 21). Meldingen die bij het laden al
+    staan en bewust `note`/`status` waren, zijn met `ff-page-banner status="warning"` nu `role=alert`:
+    "A query can change or delete data" (Execute Query), "Testing runs real adapters…" (/testing),
+    "Your role may not …" (JMS, Test a PipeLine, job/trigger), "The scheduler is not running",
+    "Certificates expiring soon", "not valid XML/JSON" en "non-printable characters" (berichtdetail),
+    "List truncated" (logbrowser), "Loading stopped at 10 MiB" (logbestand, tijdens laden). Gevolg ook:
+    twee alerts op een pagina, `getByRole('alert')` is niet meer uniek (tests filteren op tekst).
+37. **`title` van `ff-page-banner` en `label` van `ff-form-field` zijn platte tekst.** Nadruk binnen de
+    zin gaat verloren: "**Production (PRD)**: this action affects…" (Impact preview) is nu titel +
+    inhoud; "Type **<naam>** to confirm" in de berichtactie verliest de vette monospace-naam.
+38. **`ff-checkbox` zet `aria-label` ook op de host** als je hem statisch schrijft; axe meldt dan
+    `aria-prohibited-attr` (generiek element). Altijd `[aria-label]` binden (select-all in de berichtlijst).
+39. **Geen menu met vinkjes en geen eenvoudige popover voor formulierinhoud.** Het Columns-menu van de
+    berichtopslag blijft een `<details>` met eigen opgemaakte `summary` (`ff-button` kan niet op `summary`).
+40. **`ff-select` heeft geen `disabled`-input**; alleen via Angular forms (`setDisabledState`). De
+    connection-factory-keuze in JMS toont nu alleen de placeholder "No connection factories" (de knop
+    blijft wel uit). Log Settings geeft `[disabled]` via de fieldset + forms door.
+41. **`ff-select` kent geen gecontroleerde modus.** Log Settings toont het serverniveau tot bevestiging;
+    met `ff-select` moet je `value.set(from)` via een template-ref aanroepen, wat `valueChange` opnieuw
+    afvuurt (de handler moet zijn eigen echo negeren). Een `[value]`-wint- of bevestig-API zou helpen.
+42. **`ff-tabs` zijn voor panelen, niet voor filtertabs.** Environment Variables filtert met de tab één
+    van drie secties; `ff-tab-panel` verbergt zich bij `current !== value` en `aria-controls` staat alleen
+    op de gekozen tab. Nu één panel met `[value]="activeTab()"`; de andere secties staan erbuiten.
+43. **Selects zonder zichtbaar label in werkbalken** (Sort, Level, Direction, Domain, per-logger Level,
+    filters in Scheduler/Monitors): alleen `aria-label`. `chooseOption` matcht op een naam die op het
+    label eindigt, dus "Level" botst met "… Level" zodra beide op één pagina staan.
+44. **`ff-form-field` overschrijft het `id` van het control** met zijn eigen `controlId`. Focus-bij-fout
+    met vaste ids (`#query-text`, `#pipeline-configuration`, `#session-key-N`, `monitor-name-N`) faalde
+    stil. Nu twee hulpjes: `focusField(host, name)` via `data-field` (jdbc-query, ook jdbc-browse/jms) en
+    `focusFieldById(id)` met het id op `ff-form-field` (scheduling.ts). Later samenvoegen.
+45. **`ff-code-block` heeft een vaste `role=region` + `aria-label`.** Binnen een sectie met dezelfde naam
+    ontstaan twee regio's met die naam (strict mode in Playwright); de SQL-uitvoer kreeg daarom
+    "SQL statements". Een live log kan het niet gebruiken (geen `role=log`/`aria-live`): het
+    WebSocket-log blijft een eigen `<pre role="log">`.
+46. **`ff-checkbox` kent geen `aria-invalid`.** "Focus het eerste `[aria-invalid=true]`" bereikt geen
+    vinkjesgroep meer (Events/Adapters/Sources in triggers); nu `.choice-list--invalid` (rode rand) en
+    de focus-selector matcht die. Schermlezers horen de fout alleen via `aria-describedby` van de fieldset.
+47. **`ff-page-banner` heeft geen marge en geen `id`-input.** Elke schermgroep zet eigen marge (`.gap`,
+    `ff-page-banner { margin }` in scheduling.css); de foutbanner van het monitorformulier krijgt een
+    `[id]` op de host omdat het naamveld er via `aria-describedby` naar wijst.
+48. **`ff-file-drop-area` past niet overal.** In Test a PipeLine en Test Service Listener is een bestand
+    een tweede optie naast het berichtveld; een groot dropvlak zonder label (28) is daar te zwaar, dus
+    native `<input type=file>` met label en hint. Het vlak toont ook de gekozen bestandsnaam niet (JMS,
+    Liquibase tonen "Chosen: …" zelf) en reset de input niet na Remove.
+49. **Datum/tijd-filters** in de berichtopslag blijven `input[ff-input] type="datetime-local"`: de
+    filters worden met `FormData` uit het formulier gelezen en het URL-formaat moet gelijk blijven; niet
+    gedocumenteerd is of `ff-date-time-picker` onder zijn `name` een formulierwaarde levert.
+50. **`ff-pagination` niet gebruikt**: andere teksten en rollen dan onze pager ("Page X of Y",
+    Previous/Next) waar tests en gebruikers op leunen. Pager blijft eigen nav met `ff-button`s.
+51. **Bundel (30) opgelost met lazy routes**: Adapter Status, berichtlijst/-detail en Manage
+    Configurations lazy → initial 906 kB (main 818 kB, gzip ≈ 206 kB), onder de waarschuwing van 1,1 MB.
+    Wel: de eerste paint van de startpagina wacht nu op één extra chunk.
+52. **`ff-table-container` scrolt niet.** Het is alleen een blok met rand; een brede tabel (Scheduler,
+    triggers) duwde de pagina op 390px 187px breder. Ook ontsnapte een `.visually-hidden`-span
+    (absoluut) uit de container. Aanvulling onderaan `styles.css`: `overflow-x: auto; position:
+    relative; min-width: 0`. Kaarten in een grid (Monitors) hebben `minmax(0, 1fr)` nodig, omdat
+    `ff-button` `shrink-0` + `whitespace-nowrap` is.
+53. **`ff-empty-state` kent alleen kopniveau 2–6** (`[level]="1"` valt stil terug op 3). De "No
+    access"-pagina verloor zo zijn `h1`; nu `wf-page-header` (h1) + `ff-empty-state` niveau 2.
+54. **Lazy routes en snelle navigatie.** Met Adapter Status lazy annuleert een `goto('#/status')` direct
+    gevolgd door een andere `goto` de eerste navigatie; het oude component blijft dan staan. Eén test
+    wacht nu eerst op de kop. In de dev-server (`ng serve`) kost de eerste lazy chunk soms > 5 s: losse
+    tijdsflakes in de volle run, die alleen herhaald slagen.

@@ -11,7 +11,9 @@ import {
 } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { FrankApi } from './frank-api';
+import { FfPanel } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /**
@@ -20,24 +22,24 @@ import { StatusChip } from './wearefrank/status-chip';
  */
 @Component({
   selector: 'app-advanced-hub',
-  imports: [Icon, RouterLink, StatusChip],
+  imports: [FfPanel, Icon, PageHeader, RouterLink, StatusChip],
   template: `
-    <header class="page-header">
-      <div>
-        <h1>Advanced</h1>
-        <p>
-          Specialist management tools of this instance, grouped by task. Also reachable via
-          Ctrl/Cmd+K and via links from related screens.
-        </p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Advanced"
+      context="Specialist management tools of this instance, grouped by task. Also reachable via Ctrl/Cmd+K and via links from related screens."
+    />
 
     @for (group of groups; track group.id) {
       <section class="advanced-group" [attr.aria-labelledby]="'advanced-' + group.id">
         <h2 class="section-title" [id]="'advanced-' + group.id">{{ group.title }}</h2>
         <ul class="tool-grid" role="list">
           @for (tool of group.tools; track tool.id) {
-            <li class="card tool-card" [class.tool-card--off]="!can(tool.permission)">
+            <li
+              ff-panel
+              padding="md"
+              class="tool-card"
+              [class.tool-card--off]="!can(tool.permission)"
+            >
               <div class="tool-card__head">
                 <h3>
                   <a
@@ -62,7 +64,7 @@ import { StatusChip } from './wearefrank/status-chip';
           }
           @if (group.id === 'diagnostics') {
             @for (view of views(); track view.id) {
-              <li class="card tool-card">
+              <li ff-panel padding="md" class="tool-card">
                 <div class="tool-card__head">
                   <h3>
                     @if (view.internal) {
@@ -96,7 +98,7 @@ import { StatusChip } from './wearefrank/status-chip';
       <h2 class="section-title" id="advanced-help">Resources</h2>
       <ul class="tool-grid" role="list">
         @for (link of helpLinks; track link.title) {
-          <li class="card tool-card">
+          <li ff-panel padding="md" class="tool-card">
             <div class="tool-card__head">
               <h3>
                 <a [href]="link.href" target="_blank" rel="noopener noreferrer"
@@ -111,7 +113,7 @@ import { StatusChip } from './wearefrank/status-chip';
       </ul>
     </section>
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class AdvancedHub implements OnInit {
   /**

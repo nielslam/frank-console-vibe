@@ -1,30 +1,22 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink, Routes } from '@angular/router';
-import { AdapterStatus } from './adapter-status';
-import { ConfigurationsManage } from './configurations-manage';
-import { MessageDetail } from './message-detail';
-import { MessageStoreList } from './message-store-list';
-import { Icon } from './wearefrank/icon';
+import { FfButton, FfEmptyState } from '@frankframework/ui-angular';
+import { PageHeader } from './wearefrank/page-header';
 import { SettingsService } from './settings/settings.service';
 
 @Component({
-  imports: [Icon, RouterLink],
+  imports: [FfButton, FfEmptyState, PageHeader, RouterLink],
   template: `
-    <header class="page-header">
-      <h1>{{ route.snapshot.data['title'] }}</h1>
-    </header>
-    <section class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true">
-        <wf-icon [name]="route.snapshot.data['state'] === 'error' ? 'warn' : 'empty'" />
-      </span>
-      <h2>{{ route.snapshot.data['subtitle'] }}</h2>
-      <p>{{ route.snapshot.data['description'] }}</p>
+    <wf-page-header [heading]="route.snapshot.data['title']" />
+    <ff-empty-state
+      [level]="2"
+      [title]="route.snapshot.data['subtitle']"
+      [description]="route.snapshot.data['description']"
+    >
       @if (route.snapshot.data['state'] === 'error') {
-        <div class="actions">
-          <a class="btn" routerLink="/status">Back to Adapter Status</a>
-        </div>
+        <a ff-button variant="secondary" routerLink="/status">Back to Adapter Status</a>
       }
-    </section>
+    </ff-empty-state>
   `,
 })
 export class ConsolePage {
@@ -47,7 +39,7 @@ export const routes: Routes = [
   },
   {
     path: 'status',
-    component: AdapterStatus,
+    loadComponent: () => import('./adapter-status').then((m) => m.AdapterStatus),
     data: { title: 'Adapter Status' },
   },
   {
@@ -62,22 +54,22 @@ export const routes: Routes = [
   },
   {
     path: ':configuration/adapter/:name/statistics',
-    component: AdapterStatus,
+    loadComponent: () => import('./adapter-status').then((m) => m.AdapterStatus),
   },
   // Berichtopslag met de hashpaden van de bestaande console (Message Log, Message Store, Error Store).
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName',
-    component: MessageStoreList,
+    loadComponent: () => import('./message-store-list').then((m) => m.MessageStoreList),
     data: { title: 'Message storage' },
   },
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName/stores/:processState',
-    component: MessageStoreList,
+    loadComponent: () => import('./message-store-list').then((m) => m.MessageStoreList),
     data: { title: 'Message storage' },
   },
   {
     path: ':configuration/adapters/:adapter/:storageSource/:storageSourceName/stores/:processState/messages/:messageId',
-    component: MessageDetail,
+    loadComponent: () => import('./message-detail').then((m) => m.MessageDetail),
     data: { title: 'Message' },
   },
   // Logging en runtime-informatie met de hashpaden van de bestaande console; lui geladen.
@@ -247,7 +239,7 @@ export const routes: Routes = [
   },
   {
     path: 'configurations/manage',
-    component: ConfigurationsManage,
+    loadComponent: () => import('./configurations-manage').then((m) => m.ConfigurationsManage),
     data: { title: 'Manage Configurations' },
   },
   {

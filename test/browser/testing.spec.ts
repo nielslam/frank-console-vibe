@@ -1,4 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
+import { chooseOption } from './ff';
 
 const path = '/iaf/gui/';
 const OBSERVER = ['getAdapters', 'getServiceListeners', 'getEnvironmentVariables'];
@@ -103,9 +104,7 @@ test.describe('testing section', () => {
     ]);
     await expect(embedded.getByRole('link')).toHaveText(['Larva', 'Ladybug', 'Ladybug (legacy)']);
     await expect(embedded.getByRole('listitem').nth(0)).toContainText('Available');
-    await expect(embedded.getByRole('listitem').nth(2)).toContainText(
-      'Disabled on this instance',
-    );
+    await expect(embedded.getByRole('listitem').nth(2)).toContainText('Disabled on this instance');
     await expect(
       page
         .getByRole('navigation', { name: 'Main menu' })
@@ -118,8 +117,10 @@ test.describe('testing section', () => {
   }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=GreetingEcho');
-    await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('TestingDemo');
-    await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('GreetingEcho');
+    await expect(page.getByRole('combobox', { name: /Configuration$/ })).toContainText(
+      'TestingDemo',
+    );
+    await expect(page.getByRole('combobox', { name: /Adapter$/ })).toContainText('GreetingEcho');
     await expect(page.getByText('Returns a greeting')).toBeVisible();
     await page.getByLabel('Text', { exact: true }).fill('<person><name>Ada</name></person>');
     await page.getByRole('button', { name: 'Add session key' }).click();
@@ -143,9 +144,7 @@ test.describe('testing section', () => {
 
     await expect(page.getByRole('heading', { name: 'Result' })).toBeFocused();
     await expect(page.getByText('Succeeded')).toBeVisible();
-    await expect(page.getByLabel('Pipeline output')).toHaveText(
-      '<greeting>Hallo Ada</greeting>',
-    );
+    await expect(page.getByLabel('Pipeline output')).toHaveText('<greeting>Hallo Ada</greeting>');
     expect(sent).toHaveLength(1);
     const body = await multipart(sent[0]);
     expect(body).toContain('name="configuration"\r\n\r\nTestingDemo');
@@ -182,15 +181,15 @@ test.describe('testing section', () => {
   }) => {
     await mockApi(page);
     await page.goto(path + '#/test-pipeline');
-    await expect(page.getByLabel('Adapter', { exact: true })).toBeDisabled();
-    await page.getByLabel('Configuration', { exact: true }).selectOption('PaymentsDemo');
-    await page.getByLabel('Adapter', { exact: true }).selectOption('GreetingEcho');
+    await expect(page.getByRole('combobox', { name: /Adapter$/ })).toBeDisabled();
+    await chooseOption(page, 'Configuration', 'PaymentsDemo');
+    await chooseOption(page, 'Adapter', 'GreetingEcho');
     await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=GreetingEcho/);
-    await page.getByLabel('Configuration', { exact: true }).selectOption('TestingDemo');
+    await chooseOption(page, 'Configuration', 'TestingDemo');
     await expect(page).not.toHaveURL(/adapter=/);
     await page.getByRole('button', { name: 'Run…' }).click();
     await expect(page.getByText('Choose an adapter.')).toBeVisible();
-    await expect(page.getByLabel('Adapter', { exact: true })).toBeFocused();
+    await expect(page.getByRole('combobox', { name: /Adapter$/ })).toBeFocused();
   });
 
   test('calls a service listener after confirmation; observer may only view', async ({ page }) => {
@@ -198,7 +197,7 @@ test.describe('testing section', () => {
       result: () => ({ json: { state: 'SUCCESS', result: '<greeting>Hallo Bo</greeting>' } }),
     });
     await page.goto(path + '#/test-service-listener');
-    await page.getByLabel('Service', { exact: true }).selectOption('urn:testingdemo:greeting');
+    await chooseOption(page, 'Service', 'urn:testingdemo:greeting');
     await expect(page).toHaveURL(/service=urn(%3A|:)testingdemo(%3A|:)greeting/);
     await page.getByRole('button', { name: 'Call…' }).click();
     await expect(page.getByText('Enter a message or choose a file.')).toBeVisible();
@@ -207,15 +206,17 @@ test.describe('testing section', () => {
     const dialog = page.getByRole('dialog', { name: 'Call service' });
     await expect(dialog).toContainText('urn:testingdemo:greeting');
     await dialog.getByRole('button', { name: 'Call' }).click();
-    await expect(page.getByLabel('Service response')).toHaveText(
-      '<greeting>Hallo Bo</greeting>',
-    );
+    await expect(page.getByLabel('Service response')).toHaveText('<greeting>Hallo Bo</greeting>');
     expect(await multipart(sent[0])).toContain('name="service"\r\n\r\nurn:testingdemo:greeting');
 
     await mockApi(page, { links: OBSERVER });
     await page.goto(path + '#/status');
+    // Adapter Status laadt lazy: eerst echt daar zijn, anders annuleert de volgende goto die navigatie.
+    await expect(page.getByRole('heading', { name: 'Adapter Status', level: 1 })).toBeVisible();
     await page.goto(path + '#/test-service-listener?service=ManageDatabase-ws');
-    await expect(page.getByLabel('Service', { exact: true })).toHaveValue('ManageDatabase-ws');
+    await expect(page.getByRole('combobox', { name: /Service$/ })).toContainText(
+      'ManageDatabase-ws',
+    );
     await expect(page.getByText('Calling requires IbisTester')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Call…' })).toBeDisabled();
   });
@@ -264,9 +265,7 @@ test.describe('embedded tools', () => {
     await expect(page.getByRole('heading', { name: 'No access for your role' })).toBeVisible();
     await expect(page.locator('iframe')).toHaveCount(0);
     await page.goto(path + '#/testing/ladybug-legacy');
-    await expect(
-      page.getByRole('heading', { name: 'Disabled on this instance' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Disabled on this instance' })).toBeVisible();
   });
 });
 
@@ -286,9 +285,7 @@ test.describe('search and navigation', () => {
       .getByRole('link', { name: 'Ladybug', exact: true })
       .click();
     await expect(page.getByRole('heading', { name: 'Ladybug', level: 1 })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-      'Ladybug',
-    );
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Ladybug');
   });
 });
 

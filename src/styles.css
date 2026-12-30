@@ -22,7 +22,6 @@
   --color-hover: var(--ff-color-bg-hover);
   --color-ink: var(--ff-color-text-primary);
   --color-black: var(--ff-color-action-primary);
-  --color-black-hover: var(--ff-color-action-hover);
   --color-on-action: var(--ff-color-text-onAction);
   --color-muted: var(--ff-color-text-secondary);
   --color-muted-2: var(--ff-color-text-muted);
@@ -31,26 +30,13 @@
   --color-accent: var(--ff-color-brand-yellow-default);
   --color-accent-tint: var(--ff-color-nav-selected-bg);
   --color-focus: var(--ff-color-focus-ring);
-  --color-indigo: var(--ff-color-status-info-fg);
-  --color-indigo-tint: var(--ff-color-status-info-bg);
-  --color-indigo-border: var(--ff-color-status-info-border);
   --color-success: var(--ff-color-status-success-solid);
   --color-success-text: var(--ff-color-status-success-fg);
-  --color-success-tint: var(--ff-color-status-success-bg);
-  --color-success-soft: var(--ff-color-status-success-bg);
-  --color-success-border: var(--ff-color-status-success-border);
   --color-warn: var(--ff-color-status-warning-solid);
   --color-warn-text: var(--ff-color-status-warning-fg);
-  --color-warn-tint: var(--ff-color-status-warning-bg);
-  --color-warn-border: var(--ff-color-status-warning-border);
   --color-danger: var(--ff-color-status-error-solid);
   --color-danger-text: var(--ff-color-status-error-fg);
   --color-danger-tint: var(--ff-color-status-error-bg);
-  --color-danger-border: var(--ff-color-status-error-border);
-  --color-dtap-test: var(--ff-color-env-test-fg);
-  --color-dtap-test-tint: var(--ff-color-env-test-bg);
-  --color-dtap-acc: var(--ff-color-env-acc-fg);
-  --color-dtap-acc-tint: var(--ff-color-env-acc-bg);
   /* Grafieken: de library heeft chartColors (JS); onze CSS-grafieken lezen deze tokens. */
   --chart-1: var(--ff-color-status-info-solid);
   --chart-1-strong: var(--ff-color-info-800);
@@ -68,17 +54,12 @@
   --font-ui: var(--ff-font-family-sans);
   --font-heading: var(--ff-font-heading);
   --font-mono: var(--ff-font-family-mono);
-  /* Wat de library niet heeft: rijhoogte van onze tabellen per dichtheid. */
-  --row-pad-y: 6px;
+  /* Wat de library niet heeft: celpadding van eigen lijsten per dichtheid. */
   --row-pad-x: 10px;
-  --table-font-size: var(--ff-text-size-body);
-  --space-card: 16px;
   --space-section: var(--ff-gap-section);
 }
 :root[data-density='comfortable'] {
-  --row-pad-y: 12px;
   --row-pad-x: 14px;
-  --space-card: 24px;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -157,16 +138,14 @@
   }
 
   /*
- * Knoppen van vóór de library — standaard secundair, .btn--primary is de zwarte actie. Alleen op
- * .btn en kale <button>s, zodat knoppen binnen library-componenten (modal, rij, zoekveld) vrij blijven.
- * Nieuwe code: <button ff-button>.
- */
+   * Kale <button>s zonder klasse (weinig over) krijgen een secundaire basisstijl; knoppen binnen
+   * library-componenten (modal, rij, zoekveld) blijven vrij. Nieuwe code: <button ff-button>.
+   */
   /* Elke knop: aanwijzer (Tailwind-preflight zet cursor: default). */
   button:not(:disabled) {
     cursor: pointer;
   }
-  button:not([class]),
-  .btn {
+  button:not([class]) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -181,44 +160,15 @@
     text-decoration: none;
     cursor: pointer;
   }
-  button:not([class]):hover,
-  .btn:hover {
+  button:not([class]):hover {
     background: var(--color-hover);
     text-decoration: none;
   }
-  .btn--primary {
-    border-color: var(--color-black);
-    background: var(--color-black);
-    color: var(--color-on-action);
-  }
-  .btn--primary:hover {
-    background: var(--color-black-hover);
-  }
-  .btn--danger,
-  .btn--primary.btn--danger {
-    border-color: var(--ff-color-status-error-solid);
-    background: var(--ff-color-status-error-solid);
-    color: var(--ff-color-neutral-0);
-  }
-  .btn--danger:hover {
-    background: var(--ff-color-error-700);
-  }
-  .btn--ghost {
-    border-color: transparent;
-    background: transparent;
-  }
-  .btn--ghost:hover {
-    background: var(--color-surface-subtle);
-  }
-  button:not([class]):disabled,
-  .btn:disabled {
+  button:not([class]):disabled {
     border-color: var(--color-border);
     background: var(--color-surface-subtle);
     color: var(--color-muted-2);
     cursor: not-allowed;
-  }
-  .btn svg {
-    flex: none;
   }
 
   /* Formuliervelden */
@@ -259,204 +209,6 @@
   }
   label {
     font-weight: 600;
-  }
-
-  /* Kaarten */
-  .panel {
-    padding: 20px 24px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-  }
-  .panel > :first-child {
-    margin-top: 0;
-  }
-  .panel > :last-child {
-    margin-bottom: 0;
-  }
-  .panel dt {
-    font-weight: 600;
-  }
-  .panel dd {
-    margin: 0 0 1rem;
-  }
-
-  /* Paginakop */
-  .page-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px 24px;
-    margin-bottom: 24px;
-  }
-  .page-header h1 {
-    margin: 0;
-  }
-  .page-header p {
-    margin: 4px 0 0;
-    color: var(--color-muted);
-  }
-  .section-header h2 {
-    margin: 0;
-  }
-  .section-header p {
-    margin: 2px 0 12px;
-    color: var(--color-muted);
-  }
-
-  /* Banners */
-  .banner {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 2px 10px;
-    margin: 0 0 12px;
-    padding: 12px 16px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface-subtle);
-    color: var(--color-ink);
-  }
-  .banner__icon {
-    grid-row: span 2;
-    font-weight: 700;
-    line-height: 1.5;
-  }
-  .banner__title {
-    font-weight: 700;
-  }
-  .banner--info {
-    border-color: var(--color-indigo-border);
-    background: var(--color-indigo-tint);
-    color: var(--color-indigo);
-  }
-  .banner--success {
-    border-color: var(--color-success-border);
-    background: var(--color-success-soft);
-    color: var(--color-success-text);
-  }
-  .banner--warn {
-    border-color: var(--color-warn-border);
-    background: var(--color-warn-tint);
-    color: var(--color-warn-text);
-  }
-  .banner--danger {
-    border-color: var(--color-danger-border);
-    background: var(--color-danger-tint);
-    color: var(--color-danger-text);
-  }
-
-  /* Tabellen */
-  .table-scroll {
-    position: relative; /* houdt .visually-hidden binnen de scrollcontainer */
-    max-width: 100%;
-    overflow-x: auto;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-  }
-  .table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8125rem;
-  }
-  .table th {
-    padding: 8px 12px;
-    background: var(--color-surface-subtle);
-    color: var(--color-muted);
-    font-weight: 600;
-    text-align: left;
-    white-space: nowrap;
-  }
-  .table td {
-    padding: 8px 12px;
-    border-top: 1px solid var(--color-border);
-    vertical-align: middle;
-  }
-  .table .mono {
-    font: 0.75rem var(--font-mono);
-  }
-  .table .num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Lege toestanden */
-  .empty-state {
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    padding: 40px 24px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    text-align: center;
-  }
-  .empty-state__icon {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-subtle);
-    color: var(--color-muted);
-  }
-  .empty-state h1,
-  .empty-state h2 {
-    margin: 4px 0 0;
-    font-size: 1.125rem;
-  }
-  .empty-state p {
-    max-width: 36rem;
-    margin: 0;
-    color: var(--color-muted);
-  }
-  .empty-state .actions {
-    margin-top: 8px;
-  }
-
-  /* Laden */
-  .skeleton {
-    border-radius: var(--radius);
-    background: linear-gradient(
-        90deg,
-        var(--ff-color-bg-subtle) 0%,
-        var(--ff-color-bg-hover) 50%,
-        var(--ff-color-bg-subtle) 100%
-      )
-      0 0 / 200% 100%;
-    animation: skeleton 1.4s ease-in-out infinite;
-  }
-  @keyframes skeleton {
-    to {
-      background-position: -200% 0;
-    }
-  }
-
-  /* Dialogen */
-  .modal {
-    width: min(30rem, calc(100vw - 32px));
-    padding: 24px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    box-shadow: var(--shadow-modal);
-  }
-  .modal::backdrop {
-    background: var(--scrim);
-  }
-  .modal h2 {
-    margin: 0 0 4px;
-  }
-  .modal__description {
-    margin: 0 0 20px;
-    color: var(--color-muted);
-  }
-  .modal__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 
   kbd {
@@ -598,4 +350,14 @@ table[ff-table] :is(th, td).num {
 table[ff-table] th[ff-header-cell] > button,
 ff-file-drop-area button {
   min-height: 24px;
+}
+/*
+ * Brede tabellen scrollen binnen hun container, nooit de pagina (390px). `ff-table-container` is alleen
+ * een blok met rand; zonder overflow duwt een tabel met acties de pagina breder (knelpunt 52).
+ */
+ff-table-container {
+  position: relative; /* houdt .visually-hidden (absoluut) binnen de scrollcontainer */
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
 }

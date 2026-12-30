@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -8,7 +8,25 @@ import { AdvancedApi } from './advanced-api';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfCheckbox,
+  FfCodeBlock,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTextarea,
+} from '@frankframework/ui-angular';
+import type { SelectOption } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/jdbc/execute-query` (Execute JDBC Query). Alleen de datasource staat in de URL; de query niet,
@@ -17,107 +35,101 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-jdbc-query',
-  imports: [ConfirmDialog, Icon, RouterLink],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfCheckbox,
+    FfCodeBlock,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTextarea,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Database</p>
-        <h1>Execute Query</h1>
-        <p>Run an SQL query on a datasource of this instance.</p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Execute Query"
+      context="Run an SQL query on a datasource of this instance."
+    />
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
-    <div class="banner banner--warn" role="note">
-      <span class="banner__icon" aria-hidden="true">▲</span>
-      <span
-        >A query can change or delete data, depending on the query and the database permissions of
-        the datasource. Anything other than a read query asks for confirmation first.</span
-      >
-    </div>
+    <ff-page-banner status="warning" title="A query can change or delete data.">
+      It depends on the query and the database permissions of the datasource. Anything other than a
+      read query asks for confirmation first.
+    </ff-page-banner>
     @if (loadError()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="loadError()" />
     }
 
-    <form class="card" novalidate (submit)="$event.preventDefault(); ask()">
-      <div class="settings-grid">
-        <div class="field">
-          <label for="query-datasource">Datasource</label>
-          <select
-            id="query-datasource"
-            [attr.aria-invalid]="!!shown().datasource"
-            [attr.aria-describedby]="shown().datasource ? 'query-datasource-error' : null"
-            (change)="chooseDatasource($any($event.target).value)"
-          >
-            <option value="" [selected]="!input().datasource">Choose a datasource</option>
-            @for (name of datasources(); track name) {
-              <option [value]="name" [selected]="name === input().datasource">{{ name }}</option>
-            }
-          </select>
-          @if (shown().datasource; as message) {
-            <p class="field-error" id="query-datasource-error">{{ message }}</p>
-          }
-        </div>
-        <div class="field">
-          <label for="query-type">Query type</label>
-          <select id="query-type" (change)="patch({ queryType: $any($event.target).value })">
-            @for (type of queryTypes(); track type) {
-              <option [value]="type" [selected]="type === input().queryType">{{ type }}</option>
-            }
-          </select>
-        </div>
-        <div class="field">
-          <label for="query-result">Result format</label>
-          <select id="query-result" (change)="patch({ resultType: $any($event.target).value })">
-            @for (type of resultTypes(); track type) {
-              <option [value]="type" [selected]="type === input().resultType">{{ type }}</option>
-            }
-          </select>
-        </div>
-        <div class="field field--wide">
-          <label for="query-text">Query</label>
+    <form
+      ff-panel
+      padding="lg"
+      class="tool-form"
+      novalidate
+      (submit)="$event.preventDefault(); ask()"
+    >
+      <div class="form-grid">
+        <ff-form-field label="Datasource" data-field="datasource" [error]="shown().datasource">
+          <ff-select
+            placeholder="Choose a datasource"
+            [options]="datasourceOptions()"
+            [value]="input().datasource || null"
+            (valueChange)="chooseDatasource($event ?? '')"
+          />
+        </ff-form-field>
+        <ff-form-field label="Query type">
+          <ff-select
+            [options]="options(queryTypes())"
+            [value]="input().queryType"
+            (valueChange)="patch({ queryType: $event ?? input().queryType })"
+          />
+        </ff-form-field>
+        <ff-form-field label="Result format">
+          <ff-select
+            [options]="options(resultTypes())"
+            [value]="input().resultType"
+            (valueChange)="patch({ resultType: $event ?? input().resultType })"
+          />
+        </ff-form-field>
+        <ff-form-field
+          class="field--wide"
+          label="Query"
+          data-field="query"
+          help="Separate multiple statements with a semicolon. Ctrl/Cmd+Enter runs."
+          [error]="shown().query"
+        >
           <textarea
-            id="query-text"
+            ff-textarea
             class="query-input"
             rows="6"
             spellcheck="false"
-            [attr.aria-invalid]="!!shown().query"
-            [attr.aria-describedby]="shown().query ? 'query-text-error' : 'query-text-hint'"
             [value]="input().query"
             (input)="patch({ query: $any($event.target).value })"
             (keydown.control.enter)="ask()"
             (keydown.meta.enter)="ask()"
           ></textarea>
-          @if (shown().query; as message) {
-            <p class="field-error" id="query-text-error">{{ message }}</p>
-          } @else {
-            <p class="hint" id="query-text-hint">
-              Separate multiple statements with a semicolon. Ctrl/Cmd+Enter runs.
-            </p>
-          }
-        </div>
-        <label class="check">
-          <input
-            type="checkbox"
-            [checked]="input().avoidLocking"
-            (change)="patch({ avoidLocking: $any($event.target).checked })"
-          />
-          <span>Avoid locking</span>
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            [checked]="input().trimSpaces"
-            (change)="patch({ trimSpaces: $any($event.target).checked })"
-          />
-          <span>Trim spaces</span>
-        </label>
+        </ff-form-field>
+        <ff-checkbox
+          [checked]="input().avoidLocking"
+          (checkedChange)="patch({ avoidLocking: $event })"
+          >Avoid locking</ff-checkbox
+        >
+        <ff-checkbox [checked]="input().trimSpaces" (checkedChange)="patch({ trimSpaces: $event })"
+          >Trim spaces</ff-checkbox
+        >
       </div>
       <div class="form-actions">
-        <button type="submit" class="btn btn--primary" [disabled]="running() || !allowed()">
+        <button ff-button type="submit" [disabled]="running() || !allowed()">
           <wf-icon name="play" [size]="16" />{{
             running() ? 'Running…' : readOnly() ? 'Run' : 'Run…'
           }}
@@ -129,18 +141,16 @@ import { Icon } from './wearefrank/icon';
       {{ running() ? 'Query is running' : result() !== null ? 'Result received' : '' }}
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (result() !== null) {
-      <section class="card result-card" aria-labelledby="query-result-title">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="query-result-title">
         <div class="result-card__head">
           <h2 id="query-result-title" tabindex="-1">Result</h2>
         </div>
         @if (table(); as rows) {
-          <div class="table-scroll" tabindex="0" aria-label="Result table">
-            <table class="table result-table">
+          <ff-table-container tabindex="0" role="region" aria-label="Result table">
+            <table ff-table class="result-table">
               <caption class="visually-hidden">
                 Result of the query,
                 {{
@@ -149,31 +159,34 @@ import { Icon } from './wearefrank/icon';
                 rows
               </caption>
               <thead>
-                <tr>
+                <tr ff-header-row>
                   @for (column of rows.columns; track $index) {
-                    <th scope="col">{{ column }}</th>
+                    <th ff-header-cell scope="col">{{ column }}</th>
                   }
                 </tr>
               </thead>
               <tbody>
                 @for (row of rows.rows; track $index) {
-                  <tr>
+                  <tr ff-row>
                     @for (cell of row; track $index) {
-                      <td class="mono" [title]="cell">{{ cell }}</td>
+                      <td ff-cell kind="mono" [title]="cell">{{ cell }}</td>
                     }
                   </tr>
                 } @empty {
-                  <tr>
-                    <td [attr.colspan]="rows.columns.length || 1">No rows.</td>
+                  <tr ff-row>
+                    <td ff-cell kind="muted" [attr.colspan]="rows.columns.length || 1">No rows.</td>
                   </tr>
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
         } @else {
-          <pre class="result-output" tabindex="0" aria-label="Query output">{{
-            result() || '(empty output)'
-          }}</pre>
+          <ff-code-block
+            class="result-output"
+            aria-label="Query output"
+            wrap
+            [code]="result() || '(empty output)'"
+          />
         }
       </section>
     }
@@ -184,7 +197,7 @@ import { Icon } from './wearefrank/icon';
       (cancelled)="confirmation.set(null)"
     />
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class JdbcQuery implements OnInit {
   private readonly api = inject(AdvancedApi);
@@ -192,6 +205,7 @@ export class JdbcQuery implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly datasources = signal<string[]>([]);
   readonly queryTypes = signal<string[]>(['AUTO', 'SELECT', 'OTHER']);
@@ -220,6 +234,11 @@ export class JdbcQuery implements OnInit {
     return text && this.lastType === 'json' ? queryTable(text) : null;
   });
   private lastType = 'csv';
+  readonly datasourceOptions = computed(() => this.options(this.datasources()));
+
+  options(values: readonly string[]): SelectOption[] {
+    return values.map((value) => ({ value, label: value }));
+  }
 
   ngOnInit(): void {
     forkJoin({ jdbc: this.api.jdbc(), info: this.api.info(), constants: this.api.constants() })
@@ -262,9 +281,7 @@ export class JdbcQuery implements OnInit {
     this.submitted.set(true);
     const errors = this.errors();
     if (errors.datasource || errors.query) {
-      document
-        .querySelector<HTMLElement>(errors.datasource ? '#query-datasource' : '#query-text')
-        ?.focus();
+      focusField(this.host.nativeElement, errors.datasource ? 'datasource' : 'query');
       return;
     }
     if (this.readOnly()) return this.confirm();
@@ -303,7 +320,9 @@ export class JdbcQuery implements OnInit {
           this.running.set(false);
           this.lastType = input.resultType;
           this.result.set(text);
-          queueMicrotask(() => document.querySelector<HTMLElement>('#query-result-title')?.focus());
+          queueMicrotask(() =>
+            this.host.nativeElement.querySelector<HTMLElement>('#query-result-title')?.focus(),
+          );
         },
         error: (error: HttpErrorResponse) => {
           this.running.set(false);
@@ -325,4 +344,16 @@ export function parseText(error: HttpErrorResponse): HttpErrorResponse {
   } catch {
     return error;
   }
+}
+
+/**
+ * Focus op de control in `ff-form-field[data-field=…]`. De form-field geeft de control zijn eigen
+ * id, dus een vaste id kan niet meer; `ff-select` is een combobox, geen `<select>`.
+ */
+export function focusField(host: HTMLElement, name: string): void {
+  host
+    .querySelector<HTMLElement>(
+      `[data-field="${name}"] :is(input, textarea, [role=combobox], button)`,
+    )
+    ?.focus();
 }

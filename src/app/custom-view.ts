@@ -16,7 +16,9 @@ import { catchError, map, of } from 'rxjs';
 import { CustomView as View, customViewUrl, customViews } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { AVAILABILITY_TEXT, Availability, availabilityFor, availabilityTone } from './testing';
+import { FfButton, FfCode, FfEmptyState, FfSkeleton } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /**
@@ -26,62 +28,52 @@ import { StatusChip } from './wearefrank/status-chip';
  */
 @Component({
   selector: 'app-custom-view',
-  imports: [Icon, RouterLink, StatusChip],
+  imports: [FfButton, FfCode, FfEmptyState, FfSkeleton, Icon, PageHeader, RouterLink, StatusChip],
   template: `
-    <header class="page-header page-header--compact">
-      <div>
-        <p class="eyebrow">Advanced · Custom view</p>
-        <h1>{{ view()?.name ?? name }}</h1>
-      </div>
-      @if (view(); as current) {
-        <div class="header-actions">
-          @if (current.internal) {
-            <wf-status-chip [tone]="tone(state())">{{ text[state()] }}</wf-status-chip>
-          }
-          <a class="btn" [href]="url()" target="_blank" rel="noopener"
-            ><wf-icon name="external" [size]="16" />Open in new tab<span class="visually-hidden">
-              (opens a new tab)</span
-            ></a
-          >
-        </div>
+    <wf-page-header [heading]="view()?.name ?? name" context="Custom view">
+      @if (view()?.internal) {
+        <wf-status-chip secondary [tone]="tone(state())">{{ text[state()] }}</wf-status-chip>
       }
-    </header>
+      @if (view()) {
+        <a primary ff-button variant="secondary" [href]="url()" target="_blank" rel="noopener"
+          ><wf-icon name="external" [size]="16" />Open in new tab<span class="visually-hidden">
+            (opens a new tab)</span
+          ></a
+        >
+      }
+    </wf-page-header>
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loading()) {
-      <div class="skeleton embed-frame" role="status" aria-label="Loading view"></div>
+      <div class="loading loading--frame" role="status" aria-label="Loading view" aria-busy="true">
+        <ff-skeleton shape="block" />
+      </div>
     } @else if (!view()) {
-      <section class="empty-state" role="status">
-        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
-        <h2>Unknown view</h2>
+      <ff-empty-state role="status" [level]="2" title="Unknown view">
         <p>
           This instance has no custom view named <strong>{{ name }}</strong>. Custom views come from
-          <code>customViews.names</code>.
+          <code ff-code>customViews.names</code>.
         </p>
-      </section>
+      </ff-empty-state>
     } @else if (!view()!.internal) {
-      <section class="empty-state" role="status">
-        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="external" /></span>
-        <h2>Opens outside the console</h2>
+      <ff-empty-state role="status" [level]="2" title="Opens outside the console">
         <p>
           This view points to <span class="mono">{{ view()!.url }}</span> and opens in its own
           window, as in the existing console.
         </p>
-      </section>
+      </ff-empty-state>
     } @else if (state() === 'available') {
       <iframe #frame class="embed-frame" [title]="view()!.name + ' (custom view)'"></iframe>
     } @else if (state() !== 'checking') {
-      <section class="empty-state" role="status">
-        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="info" /></span>
-        <h2>{{ text[state()] }}</h2>
+      <ff-empty-state role="status" [level]="2" [title]="text[state()]">
         <p>
           The view <span class="mono">{{ url() }}</span> does not respond as expected.
         </p>
-      </section>
+      </ff-empty-state>
     }
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class CustomViewPage implements OnInit {
   private readonly api = inject(AdvancedApi);

@@ -41,11 +41,14 @@ import {
   FfBreadcrumbItem,
   FfBreadcrumbLink,
   FfButton,
+  FfEmptyState,
+  FfSkeleton,
   FfNavItem,
   FfPageBanner,
 } from '@frankframework/ui-angular';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 import { SettingsService } from './settings/settings.service';
 import { ViewMode } from './settings/view-mode';
@@ -176,11 +179,14 @@ const ICONS: Record<string, string> = {
     FfBreadcrumbItem,
     FfBreadcrumbLink,
     FfButton,
+    FfEmptyState,
+    FfSkeleton,
     FfNavItem,
     FfPageBanner,
     Icon,
     InstancePicker,
     NgTemplateOutlet,
+    PageHeader,
     RouterLink,
     RouterOutlet,
     StatusChip,

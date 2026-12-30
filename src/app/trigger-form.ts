@@ -2,6 +2,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfCheckbox,
+  FfEmptyState,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfRadioGroup,
+  FfSelect,
+  FfSkeleton,
+  FfTextInput,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
@@ -17,10 +30,12 @@ import {
   filterSummary,
   sourcesFor,
   triggerPayload,
+  toOptions,
   triggerToForm,
   validateTrigger,
 } from './scheduling';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/monitors/:monitor/triggers/new` en `/monitors/:monitor/triggers/:trigger` met
@@ -28,9 +43,24 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-trigger-form',
-  imports: [ConfirmDialog, Icon, RouterLink],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfCheckbox,
+    FfEmptyState,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfRadioGroup,
+    FfSelect,
+    FfSkeleton,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   templateUrl: './trigger-form.html',
-  styleUrls: ['./logging.css', './scheduling.css'],
+  styleUrls: ['./scheduling.css'],
 })
 export class TriggerFormPage implements OnInit {
   private readonly scheduling = inject(SchedulingApi);
@@ -43,6 +73,14 @@ export class TriggerFormPage implements OnInit {
   protected readonly typeLabels = TRIGGER_TYPE_LABELS;
   protected readonly filters = ['NONE', 'ADAPTER', 'SOURCE'] as const;
   protected readonly filterLabels = FILTER_LABELS;
+  protected readonly typeOptions: SelectOption[] = TRIGGER_TYPES.map((type) => ({
+    value: type,
+    label: `${TRIGGER_TYPE_LABELS[type]} (${type})`,
+  }));
+  protected readonly filterOptions: SelectOption[] = this.filters.map((filter) => ({
+    value: filter,
+    label: FILTER_LABELS[filter],
+  }));
 
   readonly configuration = signal('');
   readonly monitor = signal('');
@@ -57,6 +95,7 @@ export class TriggerFormPage implements OnInit {
   readonly confirming = signal(false);
 
   readonly edit = computed(() => this.id() !== null);
+  readonly severityOptions = computed<SelectOption[]>(() => toOptions(this.severities()));
   readonly eventNames = computed(() =>
     Object.keys(this.events()).sort((a, b) => a.localeCompare(b)),
   );
@@ -184,8 +223,11 @@ export class TriggerFormPage implements OnInit {
     this.submitted.set(true);
     if (!Object.keys(this.errors()).length) this.confirming.set(true);
     else
+      // Eerste ongeldige control; bij een keuzelijst het eerste vinkje (ff-checkbox kent geen aria-invalid).
       setTimeout(() =>
-        (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus(),
+        document
+          .querySelector<HTMLElement>('[aria-invalid="true"], .choice-list--invalid input')
+          ?.focus(),
       );
   }
 

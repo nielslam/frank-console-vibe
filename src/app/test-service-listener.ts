@@ -11,9 +11,20 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTextInput,
+  FfTextarea,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi, ServerInfo } from './frank-api';
 import { failureText } from './message-store-api';
+import { focusFieldById } from './scheduling';
 import { TestingApi } from './testing-api';
 import {
   FieldErrors,
@@ -25,6 +36,7 @@ import {
   stateTone,
 } from './testing';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 interface Run {
@@ -40,9 +52,22 @@ interface Run {
  */
 @Component({
   selector: 'app-test-service-listener',
-  imports: [ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTextInput,
+    FfTextarea,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './test-service-listener.html',
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css'],
+  styleUrls: ['./scheduling.css', './testing.css'],
 })
 export class TestServiceListener implements OnInit {
   private readonly api = inject(TestingApi);
@@ -69,6 +94,14 @@ export class TestServiceListener implements OnInit {
   readonly tone = stateTone;
 
   readonly allowed = computed(() => this.frank.permissions().has('postServiceListener'));
+  /** Een service uit de URL die niet geregistreerd is, blijft zichtbaar als "(not registered)". */
+  readonly serviceOptions = computed<SelectOption[]>(() => {
+    const options = this.services().map((name) => ({ value: name, label: name }));
+    const current = this.service();
+    if (current && !this.loading() && !this.services().includes(current))
+      options.push({ value: current, label: `${current} (not registered)` });
+    return options;
+  });
   readonly input = computed(() => ({
     service: this.service(),
     message: this.message(),
@@ -140,11 +173,11 @@ export class TestServiceListener implements OnInit {
     this.error.set('');
     const errors = this.errors();
     if (errors.service) {
-      document.querySelector<HTMLElement>('#service-name')?.focus();
+      focusFieldById('service-name');
       return;
     }
     if (errors.message) {
-      document.querySelector<HTMLElement>('#service-message')?.focus();
+      focusFieldById('service-message');
       return;
     }
     const input = this.input();

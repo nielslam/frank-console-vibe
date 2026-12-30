@@ -1,20 +1,12 @@
-<header class="page-header">
-  <div>
-    <h1>Testing</h1>
-    <p>
-      All test tools of this instance in one place. Redesigned screens work on the console API;
-      embedded tools keep their own servlet with their own permissions and options.
-    </p>
-  </div>
-</header>
+<wf-page-header
+  heading="Testing"
+  context="All test tools of this instance in one place. Redesigned screens work on the console API; embedded tools keep their own servlet with their own permissions and options."
+/>
 
-<div class="banner banner--warn" role="note">
-  <span class="banner__icon" aria-hidden="true">▲</span>
-  <span
-    >Testing runs real adapters and scenarios. Senders can send messages or change data, also
-    in this environment.</span
-  >
-</div>
+<ff-page-banner
+  status="warning"
+  title="Testing runs real adapters and scenarios. Senders can send messages or change data, also in this environment."
+/>
 
 @for (group of [redesigned, embedded]; track $index) {
   <section [attr.aria-labelledby]="'testing-group-' + $index">
@@ -23,7 +15,7 @@
     </h2>
     <ul class="tool-grid" role="list">
       @for (tool of group; track tool.id) {
-        <li class="card tool-card">
+        <li ff-panel class="tool-card">
           <div class="tool-card__head">
             <h3>
               <a [routerLink]="tool.path" [attr.aria-describedby]="'tool-' + tool.id + '-state'">{{
@@ -44,7 +36,9 @@
             {{ tool.reason }}
           </p>
           @if (tool.servlet) {
-            <p class="hint mono">/iaf/{{ tool.servlet }}</p>
+            <p class="hint">
+              <code ff-code>/iaf/{{ tool.servlet }}</code>
+            </p>
           }
         </li>
       }
@@ -55,8 +49,9 @@
 <section aria-labelledby="testing-inspect">
   <h2 class="section-title" id="testing-inspect">Inspecting results</h2>
   <p class="muted">
-    A run from Test a PipeLine or Test Service Listener shows the outcome immediately and links
-    to the adapter in Adapter Status. When the Ladybug debugger is on (<code>testtool.enabled</code>),
-    the same run appears as a report in Ladybug, filtered on this instance.
+    A run from Test a PipeLine or Test Service Listener shows the outcome immediately and links to
+    the adapter in Adapter Status. When the Ladybug debugger is on (<code ff-code
+      >testtool.enabled</code
+    >), the same run appears as a report in Ladybug, filtered on this instance.
   </p>
 </section>

@@ -1,116 +1,96 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Testing</p>
-    <h1>Test Service Listener</h1>
-    <p>Call a registered service as if an external client does.</p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-  </div>
-</header>
+<wf-page-header
+  heading="Test Service Listener"
+  context="Call a registered service as if an external client does."
+>
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+</wf-page-header>
 <p class="back">
   <a routerLink="/testing"><wf-icon name="back" [size]="16" />To Testing</a>
 </p>
 
 @if (!allowed()) {
-  <div class="banner banner--info" role="status">
-    <span class="banner__icon" aria-hidden="true">i</span>
-    <span
-      >You can view the services. Calling requires IbisTester; Frank refuses it for your
-      role.</span
-    >
-  </div>
+  <ff-page-banner
+    status="info"
+    title="You can view the services. Calling requires IbisTester; Frank refuses it for your role."
+  />
 }
 @if (loadError()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="loadError()" />
 }
 
-<form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+<form ff-panel class="test-form" novalidate (submit)="$event.preventDefault(); ask()">
   <fieldset class="form-section">
     <legend>Service</legend>
     <div class="settings-grid">
-      <div class="field field--wide">
-        <label for="service-name">Service</label>
-        <select
-          id="service-name"
+      <ff-form-field
+        id="service-name"
+        class="field--wide"
+        label="Service"
+        [help]="services().length + ' registered services (name or namespace URI).'"
+        [error]="shown().service || null"
+      >
+        <ff-select
+          placeholder="Choose a service"
           [disabled]="loading()"
-          [attr.aria-invalid]="!!shown().service"
-          [attr.aria-describedby]="shown().service ? 'service-name-error' : 'service-name-hint'"
-          (change)="chooseService($any($event.target).value)"
-        >
-          <option value="" [selected]="!service()">Choose a service</option>
-          @for (name of services(); track name) {
-            <option [value]="name" [selected]="name === service()">{{ name }}</option>
-          }
-          @if (service() && !loading() && !services().includes(service())) {
-            <option [value]="service()" selected>{{ service() }} (not registered)</option>
-          }
-        </select>
-        @if (shown().service; as message) {
-          <p class="field-error" id="service-name-error">{{ message }}</p>
-        } @else {
-          <p class="hint" id="service-name-hint">
-            {{ services().length }} registered services (name or namespace URI).
-          </p>
-        }
-      </div>
+          [options]="serviceOptions()"
+          [value]="service() || null"
+          (valueChange)="chooseService($event ?? '')"
+        />
+      </ff-form-field>
     </div>
   </fieldset>
 
   <fieldset class="form-section">
     <legend>Message</legend>
     <div class="settings-grid">
-      <div class="field field--wide">
-        <label for="service-message">Text</label>
+      <ff-form-field
+        id="service-message"
+        class="field--wide"
+        label="Text"
+        [error]="shown().message || null"
+      >
         <textarea
-          id="service-message"
+          ff-textarea
           class="message-input"
           rows="8"
           spellcheck="false"
           [disabled]="!!file()"
-          [attr.aria-invalid]="!!shown().message"
-          [attr.aria-describedby]="shown().message ? 'service-message-error' : null"
           [value]="message()"
           (input)="message.set($any($event.target).value)"
           (keydown.control.enter)="ask()"
           (keydown.meta.enter)="ask()"
         ></textarea>
-        @if (shown().message; as text) {
-          <p class="field-error" id="service-message-error">{{ text }}</p>
-        }
-      </div>
+      </ff-form-field>
+      <!-- Native bestandskiezer: ff-file-drop-area is een groot sleepvlak zonder eigen label (knelpunt 28). -->
       <div class="field">
         <label for="service-file">Or a file</label>
         <input #fileInput id="service-file" type="file" (change)="chooseFile(fileInput)" />
         @if (file()) {
-          <button type="button" class="btn btn--ghost" (click)="clearFile(fileInput)">
+          <button ff-button variant="ghost" size="sm" (click)="clearFile(fileInput)">
             <wf-icon name="close" [size]="16" />Remove file
           </button>
         }
       </div>
-      <div class="field">
-        <label for="service-encoding">Character set</label>
+      <ff-form-field label="Character set">
         <input
-          id="service-encoding"
+          ff-input
           type="text"
           autocomplete="off"
           placeholder="UTF-8"
           [value]="encoding()"
           (input)="encoding.set($any($event.target).value)"
         />
-      </div>
+      </ff-form-field>
     </div>
   </fieldset>
 
   <div class="form-actions">
-    <button type="button" class="btn" (click)="reset(fileInput)">Clear</button>
+    <button ff-button variant="secondary" (click)="reset(fileInput)">Clear</button>
     <button
+      ff-button
       type="submit"
-      class="btn btn--primary"
       [disabled]="running() || !allowed()"
       [attr.title]="allowed() ? null : 'Calling requires IbisTester'"
     >
@@ -124,13 +104,11 @@
 </p>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="error()" />
 }
 
 @if (run(); as current) {
-  <section class="card result-card" aria-labelledby="service-result">
+  <section ff-panel class="result-card" aria-labelledby="service-result">
     <div class="result-card__head">
       <h2 id="service-result" tabindex="-1">Result</h2>
       <wf-status-chip [tone]="tone(current.result.state)">{{
@@ -149,7 +127,7 @@
       current.result.result || '(empty response)'
     }}</pre>
     <div class="form-actions form-actions--start">
-      <a class="btn btn--ghost" routerLink="/testing/ladybug"
+      <a ff-button variant="ghost" routerLink="/testing/ladybug"
         ><wf-icon name="external" [size]="16" />Reports in Ladybug</a
       >
     </div>

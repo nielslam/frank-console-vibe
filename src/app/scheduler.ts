@@ -2,6 +2,23 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfCode,
+  FfEmptyState,
+  FfPageBanner,
+  FfPanel,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { FrankApi } from './frank-api';
@@ -25,6 +42,7 @@ import {
 } from './scheduling';
 import { MenuItem, ActionMenu } from './wearefrank/action-menu';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Pending =
@@ -39,9 +57,30 @@ const POLL_MS = 5000;
  */
 @Component({
   selector: 'app-scheduler',
-  imports: [ActionMenu, ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ActionMenu,
+    ConfirmDialog,
+    FfButton,
+    FfCode,
+    FfEmptyState,
+    FfPageBanner,
+    FfPanel,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './scheduler.html',
-  styleUrls: ['./logging.css', './scheduling.css'],
+  styleUrls: ['./scheduling.css'],
 })
 export class Scheduler implements OnInit {
   private readonly scheduling = inject(SchedulingApi);
@@ -70,6 +109,14 @@ export class Scheduler implements OnInit {
   readonly rows = computed(() => jobRows(this.data()?.jobs));
   readonly groups = computed(() => [...new Set(this.rows().map((row) => row.group))]);
   readonly states = computed(() => [...new Set(this.rows().map((row) => row.state))].sort());
+  readonly groupOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All groups' },
+    ...this.groups().map((group) => ({ value: group, label: group })),
+  ]);
+  readonly stateOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All statuses' },
+    ...this.states().map((state) => ({ value: state, label: this.stateLabels[state] ?? state })),
+  ]);
   readonly visible = computed(() =>
     filterJobs(this.rows(), { q: this.query(), group: this.group(), state: this.state() }),
   );

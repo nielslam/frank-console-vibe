@@ -266,8 +266,8 @@ test('test pipeline is prefilled from the URL and remembers recent targets', asy
     ),
   );
   await page.goto(path + '#/test-pipeline?configuration=Payments&adapter=Echo');
-  await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('Payments');
-  await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('Echo');
+  await expect(page.getByRole('combobox', { name: /Configuration$/ })).toContainText('Payments');
+  await expect(page.getByRole('combobox', { name: /Adapter$/ })).toContainText('Echo');
   const recent = page.getByRole('navigation', { name: 'Recently tested' });
   await recent.getByRole('link', { name: /Invoice/ }).click();
   await expect(page).toHaveURL(/configuration=Payments&adapter=Invoice/);

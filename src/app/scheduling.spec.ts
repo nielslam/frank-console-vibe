@@ -11,6 +11,7 @@ import {
   adaptersFor,
   filterJobs,
   filterSummary,
+  focusFieldById,
   formatInZone,
   formatInterval,
   jobFormData,
@@ -19,6 +20,7 @@ import {
   scheduleOf,
   sourceKey,
   sourcesFor,
+  toOptions,
   triggerPayload,
   triggerToForm,
   validateJob,
@@ -374,5 +376,24 @@ describe('SchedulingApi', () => {
     expect(result).toEqual([
       { configuration: 'SchedulerDemo', name: 'ScheduledPing', listeners: ['SchedulerDemoPing'] },
     ]);
+  });
+});
+
+describe('form helpers', () => {
+  it('turns names into ff-select options with equal value and label', () => {
+    expect(toOptions(['A', 'B'])).toEqual([
+      { value: 'A', label: 'A' },
+      { value: 'B', label: 'B' },
+    ]);
+  });
+
+  it('focuses the control inside a form field by the field id', () => {
+    const field = document.createElement('div');
+    field.id = 'probe-field';
+    field.innerHTML = '<label>Name</label><input />';
+    document.body.append(field);
+    focusFieldById('probe-field');
+    expect(document.activeElement).toBe(field.querySelector('input'));
+    field.remove();
   });
 });

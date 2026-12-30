@@ -487,3 +487,19 @@ export function filterSummary(trigger: Pick<MonitorTrigger, 'filter' | 'sources'
     );
   return FILTER_LABELS['NONE'];
 }
+
+/** Namen als keuzes voor `ff-select` (waarde en label gelijk). */
+export function toOptions(names: readonly string[]): { value: string; label: string }[] {
+  return names.map((name) => ({ value: name, label: name }));
+}
+
+/**
+ * Zet focus op de control in een `ff-form-field` met dit id. De library geeft de control zelf een
+ * gegenereerd id, daarom staat ons vaste id op het veld en zoeken we de control daarbinnen.
+ */
+export function focusFieldById(id: string): void {
+  document
+    .getElementById(id)
+    ?.querySelector<HTMLElement>('input, textarea, [role="combobox"]')
+    ?.focus();
+}
