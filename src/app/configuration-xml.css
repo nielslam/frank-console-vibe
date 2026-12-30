@@ -31,26 +31,13 @@
   color: var(--color-ink);
   box-shadow: 0 1px 2px rgb(23 25 29 / 10%);
 }
-.xml {
+
+.xml-fallback {
   max-height: 70vh;
-  margin: 0;
   overflow: auto;
+  padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   font: 0.75rem/1.55 var(--font-mono);
-}
-.xml__line {
-  display: grid;
-  grid-template-columns: 3.5rem max-content;
-  white-space: pre;
-}
-.xml__line--hit {
-  background: var(--color-accent-tint);
-}
-.xml__num {
-  padding-right: 10px;
-  color: var(--color-muted);
-  text-align: right;
-  user-select: none;
 }

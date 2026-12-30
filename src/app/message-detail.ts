@@ -5,7 +5,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { Subscription, combineLatest } from 'rxjs';
 import { FrankApi } from './frank-api';
+import { InvestigateLink, investigateLinks, pickLogFile } from './investigate';
+import { InvestigatePanel } from './investigate-panel';
+import { LoggingApi } from './logging-api';
 import { MessageAction, MessageActionDialog } from './message-action-dialog';
+import { messageImpact, withStage } from './impact';
 import {
   PREVIEW_LIMIT,
   StoreLocation,
@@ -27,7 +31,7 @@ function wellFormedXml(text: string): boolean {
 
 @Component({
   selector: 'app-message-detail',
-  imports: [DatePipe, Icon, MessageActionDialog, RouterLink, StatusChip],
+  imports: [DatePipe, Icon, InvestigatePanel, MessageActionDialog, RouterLink, StatusChip],
   templateUrl: './message-detail.html',
   styleUrl: './message-store.css',
 })
@@ -36,7 +40,9 @@ export class MessageDetail implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
-  private readonly permissions = inject(FrankApi).permissions;
+  private readonly frank = inject(FrankApi);
+  private readonly permissions = this.frank.permissions;
+  private readonly logging = inject(LoggingApi);
   private request?: Subscription;
   protected readonly truncate = truncate;
 
@@ -54,18 +60,26 @@ export class MessageDetail implements OnInit {
   readonly limit = signal(PREVIEW_LIMIT);
   readonly wrap = signal(true);
 
-  /** Inhoud naar Pipeline testen via routerstatus (history.state), nooit in de URL. */
-  retest(): void {
-    const location = this.location();
-    const content = this.message()?.message;
-    if (!location || typeof content !== 'string') return;
-    void this.router.navigate(['/test-pipeline'], {
-      queryParams: { configuration: location.configuration, adapter: location.adapter },
-      state: { message: content },
-    });
-  }
-
   readonly can = (name: string) => this.permissions().has(name);
+  /** Gekozen logbestand rond het moment van dit bericht (lui opgehaald, alleen met recht). */
+  readonly logFile = signal<{ directory: string; name: string } | null>(null);
+  readonly investigate = computed<InvestigateLink[]>(() => {
+    const location = this.location();
+    if (!location) return [];
+    const message = this.message();
+    return investigateLinks(
+      {
+        configuration: location.configuration,
+        adapter: location.adapter,
+        at: message?.insertDate,
+        correlationId: message?.correlationId,
+        originalId: message?.originalId,
+        message: typeof message?.message === 'string' ? message.message : undefined,
+        logFile: this.logFile(),
+      },
+      this.can,
+    );
+  });
   readonly description = computed(() => {
     const location = this.location();
     return location ? describeStore(location) : null;
@@ -92,6 +106,14 @@ export class MessageDetail implements OnInit {
         { label: 'Storage', value: `Error store (${location.processState})` },
       ],
       messages: [this.messageId()],
+      impact: withStage(
+        messageImpact({
+          action: pending,
+          count: 1,
+          store: `${location.processState} store of ${location.sourceName}`,
+        }),
+        { stage: this.frank.stage(), destructive: pending === 'delete', name: location.adapter },
+      ),
     };
     return pending === 'resend'
       ? {
@@ -143,6 +165,7 @@ export class MessageDetail implements OnInit {
           this.message.set(message);
           this.loading.set(false);
           this.denied.set(false);
+          this.findLogFile(message.insertDate);
         },
         error: (error: HttpErrorResponse) => {
           this.loading.set(false);
@@ -150,6 +173,22 @@ export class MessageDetail implements OnInit {
           this.denied.set(isDenied(error));
           this.error.set(failureText(error, 'Fetching the message'));
         },
+      });
+  }
+
+  /** Zoekt in de standaardlogmap het bestand dat het moment bevat; zonder treffer blijft de map-link. */
+  private findLogFile(at: number | undefined): void {
+    this.logFile.set(null);
+    if (!at || !this.can('getLogDirectory') || !this.can('getFileContent')) return;
+    this.logging
+      .directory('', '')
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (data) => {
+          const file = pickLogFile(data.list ?? [], at);
+          this.logFile.set(file ? { directory: data.directory, name: file.name } : null);
+        },
+        error: () => this.logFile.set(null),
       });
   }
 

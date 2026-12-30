@@ -16,6 +16,11 @@
     >
   </div>
 </header>
+@if (notice()) {
+  <p class="banner banner--info" role="status" data-testid="investigate-notice">
+    <span class="banner__icon" aria-hidden="true">i</span><span>{{ notice() }}</span>
+  </p>
+}
 <p class="back">
   <a routerLink="/testing"><wf-icon name="back" [size]="16" />To Testing</a>
 </p>

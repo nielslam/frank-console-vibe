@@ -107,11 +107,43 @@ Administrator kan de synthetische receiver stoppen en starten na bevestiging van
 Een geaccepteerde opdracht wordt pas als nieuwe toestand getoond nadat Frank deze terugmeldt.
 De live test herstelt de receiver naar gestopt en controleert het verschil tussen de rollen.
 
+### Volglijst (Watching)
+
+Met de stervormige knop **Pin** (tabelrij, detailpaneel, statistiekenpagina of de paletactie
+_Pin/Unpin adapter …_) zet je een adapter op de volglijst. Die verschijnt bovenaan Adapter Status
+als **Watching**, met toestand, verwerkt/fouten en een kleine doorvoerlijn. Per gebruiker worden
+in localStorage alleen configuratie, adapternaam en instantie (of `all`) bewaard, maximaal 20.
+Frank 10.3 heeft geen tijdreeks, dus de console meet zelf: bij elke verversing (zolang er iets
+vastgepind is) de tellers, en rekent het verschil om naar berichten per minuut. De lijn beslaat
+dus alleen de tijd sinds de console open is (maximaal 30 minuten, alleen in het geheugen); tot er
+twee punten zijn staat er _collecting…_. Een lagere teller geldt als herstart; een gat van meer dan
+drie intervallen levert geen punt. In _All instances_ telt de lijn de instanties op (uitsplitsing
+in de tooltip); een pin op één instantie toont alleen die instantie.
+
+### Impactvoorbeeld bij acties
+
+Elke bevestiging van een muterende actie (adapter/receiver starten of stoppen, threads, configuratie herladen, versies, scheduler, monitors, berichten herversturen/verwijderen/verplaatsen, acties uit het zoekpalet) toont een compacte lijst **Impact**: welke receivers stoppen, hoeveel berichten nu in verwerking zijn, welke adapters herstarten (eerste tien en "and N more"), welke versie actief is en wordt, welke run vervalt, en in een cluster welke instantie geraakt wordt. De berekening staat puur en getest in `src/app/impact.ts`; `impact-data.ts` haalt alleen vers op als de bekende data ouder is dan het verversinterval, plus de adapterstatistiek voor "in process". Lukt dat niet, dan staat er eerlijk "Impact unknown". Op ACC en PRD verschijnt een stagebanner; op PRD moet je voor destructieve acties de naam van de adapter of configuratie intypen.
+
 ## Berichtopslag
 
 Open bij een adapter op **Adapter Status** de details en kies bij een receiver *Error store*, *Queue* of *Auditlog*, of een berichtlog van een pipe. De hashpaden van de bestaande console blijven werken, bijvoorbeeld
 `/iaf/gui/#/MessagesDemo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error`.
 Filters, pagina en sortering staan in de URL. Opnieuw verwerken, verwijderen en verplaatsen vragen altijd eerst een bevestiging met bron, berichten en gevolgen. De configuratie `MessagesDemo` zet bij het opstarten synthetische orders en facturen klaar (waaronder een grote en een ongeldige factuur); gebruik `parity-dataadmin` / `local-dataadmin-only` om ze als DataAdmin te bekijken. Een herstart van de container vult de in-memory opslag opnieuw.
+
+### Fouten groeperen
+
+Met **Group by error** (in Simple standaard aan voor een foutopslag) groepeert de lijst berichten op hun foutreden (veld `comment` van de lijst-API). Variabele delen (getallen, ID's/UUID's, tijden, waarden tussen aanhalingstekens, host:poort, URL's, paden en geciteerde XML/JSON) worden plaatshouders, zodat bijvoorbeeld `3× Connection refused to <host>:<port> (JdbcSender)` ontstaat. De groepering geldt alleen voor de geladen berichten en zegt dat ook (*based on N loaded messages of M*); **Load all** haalt per 100 hooguit 1000 berichten op. Een groep openen toont de berichten en biedt opnieuw verwerken, verplaatsen en verwijderen voor de hele groep, met dezelfde rechten en een bevestiging die groep, aantal en instantie noemt. De URL bevat alleen `?groupBy=error&group=<hash>`, nooit de reden of payload.
+
+### Van fout naar context (Investigate)
+
+Een bericht in een foutopslag en elke adapter onder *Needs attention* hebben een rustig blok **Investigate**:
+
+- **Logs around this moment** opent het logbestand dat het moment waarschijnlijk bevat met alleen de regels van ±30 s rondom (`?around=<epoch ms>&window=<seconden>`). De viewer toont het venster, kan verbreden (±2 min, ±10 min, ±1 uur) of alles tonen. Zonder recht `getFileContent` opent de logmap met hetzelfde venster en een voorgesteld bestand. Tijden worden in de tijdzone van de browser gelezen.
+- **Ladybug report** opent Ladybug en kopieert het correlatie-id (of bericht-id) naar het klembord, met een melding op de Ladybug-pagina. Ladybug 10.3.0 kent geen filter via de URL.
+- **Test with this message** opent *Test a PipeLine* voor dezelfde configuratie en adapter, met het bericht vooraf ingevuld via routerstatus (nooit in de URL); uitvoeren vraagt nog steeds een bevestiging.
+- **Statistics** en **Adapter Status** van de adapter.
+
+Links waarvoor de rol geen recht heeft, verschijnen niet. In een cluster blijft het gekozen member in de links; vanuit *All instances* gaat de instantie van de adapter mee.
 
 ## Configuraties
 
@@ -130,6 +162,17 @@ pagina's, configuraties en adapters, ook onder namen uit de bestaande console zo
 configuratie, instantie en omgeving. Elk resultaat is een directe link, zodat dezelfde adapternaam
 in meerdere configuraties apart te openen is. Pijltjestoetsen kiezen, Enter opent en Escape sluit
 en zet de focus terug.
+
+Met een leeg zoekveld staan bovenaan de laatste acht bezochte pagina's en objecten (adapters,
+opslagen, logbestanden, configuraties, statistieken, testdoelen), in een cluster met hun instantie.
+Per viewer in `localStorage`: alleen route en instantiesleutel, nooit bericht-id's of inhoud. Items
+zonder recht vallen weg; een verdwenen instantie maakt een item grijs. Uitzetten of wissen kan in
+Console Settings (*Remember recent items*, *Clear recent items*). De groep **Actions** voert
+commando's uit: *Stop/Start adapter …*, *Reload configuration …*, *Resend error store of …* (opent
+de opslag), *Refresh*, *Switch instance to …*, *Toggle Simple/Advanced view* en *Open Console
+Settings*. Zoek op werkwoord plus naam (`stop invoice`) of begin met `>` voor alleen acties. Acties
+volgen dezelfde rechten als de knoppen; elke wijziging opent eerst de bevestiging met doel, instantie
+en gevolg.
 
 Het palet toont alleen wat de rol mag openen en indexeert alleen namen van configuraties,
 adapters en receivers. Berichten, payloads en instellingen worden niet opgevraagd.

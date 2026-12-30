@@ -17,6 +17,7 @@ import {
 import { NOT_ALLOWED, Notice } from './configurations-manage';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi } from './frank-api';
+import { Impact, versionImpact, withStage } from './impact';
 import { failureText, isDenied } from './message-store-api';
 import { ActionMenu, MenuItem } from './wearefrank/action-menu';
 import { Icon } from './wearefrank/icon';
@@ -38,7 +39,8 @@ export class ConfigurationVersions implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
-  private readonly permissions = inject(FrankApi).permissions;
+  private readonly frank = inject(FrankApi);
+  private readonly permissions = this.frank.permissions;
   private request?: Subscription;
   private comparing?: Subscription;
 
@@ -78,7 +80,31 @@ export class ConfigurationVersions implements OnInit {
     () => (this.comparison() ?? []).filter((file) => file.status !== 'same').length,
   );
 
+  /** Impactvoorbeeld uit de versielijst die de pagina al heeft. */
+  readonly impact = computed<Impact | null>(() => {
+    const pending = this.pending();
+    if (!pending) return null;
+    return withStage(
+      versionImpact({
+        kind: pending.kind,
+        version: pending.kind === 'reload' ? undefined : pending.version,
+        versions: this.versions() ?? [],
+        enabled: pending.kind === 'autoreload' ? pending.enabled : undefined,
+      }),
+      {
+        stage: this.frank.stage(),
+        destructive: pending.kind === 'delete' || pending.kind === 'reload',
+        name: this.name(),
+      },
+    );
+  });
+
   readonly dialog = computed<Confirmation | null>(() => {
+    const confirmation = this.confirmationText();
+    return confirmation ? { ...confirmation, impact: this.impact() } : null;
+  });
+
+  private readonly confirmationText = computed<Confirmation | null>(() => {
     const pending = this.pending();
     const name = this.name();
     if (!pending) return null;

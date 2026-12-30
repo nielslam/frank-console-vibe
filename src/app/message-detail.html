@@ -17,36 +17,6 @@
     </a>
   </p>
 
-  <nav class="context-strip" aria-label="Context of this message">
-    @if (can('getAdapters')) {
-      <a
-        class="btn btn--ghost"
-        routerLink="/status"
-        [queryParams]="{ configuration: loc.configuration, adapter: loc.adapter }"
-        ><wf-icon name="status" [size]="16" />Adapter Status</a
-      >
-    }
-    @if (can('getAdapterStatistics')) {
-      <a
-        class="btn btn--ghost"
-        [routerLink]="['/', loc.configuration, 'adapter', loc.adapter, 'statistics']"
-        ><wf-icon name="stats" [size]="16" />Statistics<span class="visually-hidden">
-          of {{ loc.adapter }}</span
-        ></a
-      >
-    }
-    @if (can('getLogDirectory')) {
-      <a class="btn btn--ghost" routerLink="/logging"
-        ><wf-icon name="logging" [size]="16" />Logging</a
-      >
-    }
-    @if (can('testPipeLine') && message()?.message != null) {
-      <button type="button" class="btn btn--ghost" (click)="retest()">
-        <wf-icon name="testing" [size]="16" />Test again
-      </button>
-    }
-  </nav>
-
   <section class="store-kind" [attr.data-kind]="description()!.kind" aria-label="Storage kind">
     <wf-status-chip [tone]="description()!.tone">
       {{ description()!.title }} · {{ loc.processState }}
@@ -149,6 +119,8 @@
         }
       </dl>
     </section>
+
+    <app-investigate [links]="investigate()" />
 
     <section class="panel payload" aria-labelledby="payload-title">
       <div class="payload__head">

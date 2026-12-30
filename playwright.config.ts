@@ -22,9 +22,29 @@ export default defineConfig({
           '**/advanced.spec.ts',
           '**/overview.spec.ts',
           '**/cluster.spec.ts',
+          '**/settings.spec.ts',
+          '**/investigate.spec.ts',
+          '**/watchlist.spec.ts',
+          '**/impact.spec.ts',
         ],
   use: {
     baseURL: url,
+    // Bestaande specs testen de volledige console: weergave Advanced. Simple-specs zetten dit terug
+    // met test.use({ storageState: { cookies: [], origins: [] } }).
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: new URL(url).origin,
+          localStorage: [
+            {
+              name: 'frank-console:settings',
+              value: JSON.stringify({ version: 1, values: { 'appearance.view': 'advanced' } }),
+            },
+          ],
+        },
+      ],
+    },
     browserName: 'chromium',
     channel: process.env.CHROME_CHANNEL || 'chrome',
   },

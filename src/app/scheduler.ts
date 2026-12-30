@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { FrankApi } from './frank-api';
+import { Impact, jobImpact, schedulerImpact, withStage } from './impact';
 import { failureText } from './message-store-api';
 import { SchedulingApi, ServerContext } from './scheduling-api';
 import {
@@ -84,7 +85,42 @@ export class Scheduler implements OnInit {
     () => this.can('createSchedule') && this.context().databaseSchedules === true,
   );
 
+  /** Impactvoorbeeld: welke runs de actie raakt (uit de jobdata die de pagina pollt). */
+  readonly impact = computed<Impact | null>(() => {
+    const pending = this.pending();
+    if (!pending) return null;
+    const format = (time: number) => `${formatInZone(time, this.zone())} · ${this.zoneText()}`;
+    const impact =
+      pending.kind === 'scheduler'
+        ? schedulerImpact({
+            action: pending.action,
+            jobs: this.rows().map((row) => ({
+              name: row.name,
+              nextFireTime: row.triggers[0]?.nextFireTime,
+            })),
+            now: Date.now(),
+            format,
+          })
+        : jobImpact({
+            action: pending.action,
+            job: { name: pending.job.name, state: pending.job.state },
+            nextFireTime: pending.job.triggers[0]?.nextFireTime,
+            schedulerStarted: this.data()?.scheduler.state === 'started',
+            format,
+          });
+    return withStage(impact, {
+      stage: this.frank.stage(),
+      destructive: pending.kind === 'job' && pending.action === 'delete',
+      name: pending.kind === 'job' ? pending.job.name : undefined,
+    });
+  });
+
   readonly confirmation = computed<Confirmation | null>(() => {
+    const confirmation = this.confirmationText();
+    return confirmation ? { ...confirmation, impact: this.impact() } : null;
+  });
+
+  private readonly confirmationText = computed<Confirmation | null>(() => {
     const pending = this.pending();
     if (!pending) return null;
     const zone = this.zoneText();

@@ -1,41 +1,24 @@
 <a class="skip-link" href="#main-content" (click)="skip($event, main)">Skip to content</a>
 <div class="app-frame" [class.app-frame--bare]="bare()">
   @if (!bare()) {
-    <aside class="sidebar" aria-label="Primary navigation">
-      <div class="rail">
-        <a class="brand" routerLink="/status" aria-label="Frank!Console home" title="Frank!Console">
-          <span class="brand-mark" aria-hidden="true">!</span>
-          <span class="brand-name visually-hidden">Frank!Console</span>
-        </a>
-        @if (info(); as server) {
-          <nav class="rail-nav" aria-label="Shortcuts">
-            @for (item of rail(); track item.path) {
-              <a
-                class="rail-item"
-                [routerLink]="item.path"
-                [class.active]="inSection(item.path)"
-                [attr.aria-current]="inSection(item.path) ? 'page' : null"
-                [attr.aria-label]="navLabel(item)"
-                [attr.data-tip]="navLabel(item)"
-              >
-                <wf-icon [name]="iconFor(item.path)" />
-              </a>
-            }
-          </nav>
-          <a
-            class="rail-item rail-logout"
-            routerLink="/logout"
-            aria-label="Sign out"
-            title="Sign out"
-          >
-            <wf-icon name="logout" />
-          </a>
-        }
-      </div>
+    <aside
+      id="sidebar"
+      class="sidebar"
+      aria-label="Primary navigation"
+      [class.open]="menuOpen()"
+      [attr.role]="drawerOpen() ? 'dialog' : null"
+      [attr.aria-modal]="drawerOpen() ? 'true' : null"
+    >
       @if (info(); as server) {
         <div class="context-panel">
           <div class="context-header">
-            <span class="context-tile" aria-hidden="true">!</span>
+            <a
+              class="brand-mark"
+              routerLink="/status"
+              aria-label="Frank!Console home"
+              title="Frank!Console"
+              >!</a
+            >
             <div class="context-text">
               <strong class="context-name">{{ instance()?.label ?? server.instance.name }}</strong>
               <span class="context-sub"
@@ -49,16 +32,7 @@
               }
             </div>
           </div>
-          <button
-            type="button"
-            class="menu-toggle"
-            aria-controls="main-menu"
-            [attr.aria-expanded]="menuOpen()"
-            (click)="menuOpen.set(!menuOpen())"
-          >
-            <wf-icon [name]="menuOpen() ? 'close' : 'grid'" [size]="18" />Menu
-          </button>
-          <nav id="main-menu" class="nav-list" aria-label="Main menu" [class.open]="menuOpen()">
+          <nav id="main-menu" class="nav-list" aria-label="Main menu">
             @for (group of navigation(); track group.id) {
               <section class="nav-group" [attr.aria-labelledby]="'nav-' + group.id">
                 <h2 class="nav-heading" [id]="'nav-' + group.id">{{ group.label }}</h2>
@@ -67,6 +41,25 @@
                 ></ng-container>
               </section>
             }
+          </nav>
+          <nav class="nav-list nav-footer" aria-label="Console">
+            <ul>
+              <li>
+                <a
+                  routerLink="/settings"
+                  [class.active]="inSection('/settings')"
+                  [attr.aria-current]="inSection('/settings') ? 'page' : null"
+                  ><wf-icon name="advanced" [size]="18" /><span class="nav-text"
+                    >Console Settings</span
+                  ></a
+                >
+              </li>
+              <li>
+                <a routerLink="/logout"
+                  ><wf-icon name="logout" [size]="18" /><span class="nav-text">Sign out</span></a
+                >
+              </li>
+            </ul>
           </nav>
           <ng-template #items let-items>
             <ul>
@@ -98,10 +91,28 @@
         </div>
       }
     </aside>
+    @if (menuOpen()) {
+      <div class="sidebar-backdrop" aria-hidden="true" (click)="closeMenu(true)"></div>
+    }
   }
-  <div class="main-column">
+  <div class="main-column" [attr.inert]="drawerOpen() ? '' : null">
     @if (!bare()) {
       <header class="topbar">
+        @if (info()) {
+          <div class="topbar-brand">
+            <button
+              #menuButton
+              type="button"
+              class="btn btn--ghost menu-button"
+              aria-controls="sidebar"
+              [attr.aria-expanded]="menuOpen()"
+              (click)="toggleMenu()"
+            >
+              <wf-icon [name]="menuOpen() ? 'close' : 'grid'" [size]="18" /><span>Menu</span>
+            </button>
+            <a class="brand-mark" routerLink="/status" aria-label="Frank!Console home">!</a>
+          </div>
+        }
         <nav class="breadcrumb" aria-label="Breadcrumb">
           <a routerLink="/status">Frank!Console</a>
           <span class="breadcrumb-sep" aria-hidden="true">›</span>

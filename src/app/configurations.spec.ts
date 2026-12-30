@@ -201,5 +201,17 @@ describe('configuration routes and XML', () => {
     ];
     expect(adapterLines(lines, 'A.b')).toEqual([2, 4]);
     expect(adapterLines(lines, 'Ab')).toBeNull();
+    expect(
+      adapterLines(
+        [
+          '<!-- <Adapter name="Beta"/> -->',
+          '<Adapter description=">"',
+          "  name = 'Beta'>",
+          '  <Adapter name="Nested"/>',
+          '</Adapter>',
+        ],
+        'Beta',
+      ),
+    ).toEqual([2, 5]);
   });
 });

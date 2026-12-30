@@ -121,9 +121,22 @@ const server = createServer((req, response) => {
     return upstream.end();
   }
 
-  const filename = resolve(root, path.slice(base.length));
+  // Deep link zonder hash (/iaf/gui/settings): geen bestand in dist, dus naar dezelfde route in
+  // de app, die met #/ routeert. Bestanden (ook ontbrekende .js/.css) houden hun eigen antwoord.
+  const rest = path.slice(base.length);
+  const filename = resolve(root, rest);
   if (!filename.startsWith(root + sep)) return reply(response, 404, 'File not found.');
-  void staticFile(req, response, filename);
+  // Een ontbrekend asset (.js, .css, …) blijft een 404; een route als logging/console/x.log niet.
+  const asset = /\.(?:js|mjs|css|map|ico|svg|png|jpe?g|webp|woff2?|ttf|html|txt|json)$/i.test(rest);
+  void stat(filename).then(
+    (file) => (file.isFile() ? staticFile(req, response, filename) : deepLink()),
+    () => (asset ? staticFile(req, response, filename) : deepLink()),
+  );
+  function deepLink() {
+    const search = new URL(req.url, 'http://127.0.0.1').search;
+    response.writeHead(302, { location: base + '#/' + rest.replace(/\/+$/, '') + search });
+    response.end();
+  }
 });
 
 // WebSocket-test (#12): de STOMP-upgrade op /iaf/api/ws gaat ongewijzigd door naar Frank.

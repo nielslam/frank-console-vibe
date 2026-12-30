@@ -52,11 +52,25 @@
   --radius-lg: 8px;
   --shadow-modal: 0 12px 32px rgb(23 25 29 / 12%), 0 2px 6px rgb(23 25 29 / 6%);
   /* Typografie */
+  /* Dichtheid (Console Settings → Density); compact via :root[data-density='compact']. */
+  --row-pad-y: 10px;
+  --row-pad-x: 12px;
+  --table-font-size: 0.8125rem;
+  --space-card: 20px;
+  --space-section: 24px;
+
   --font-ui: Inter, system-ui, sans-serif;
   --font-heading: 'Inter Tight', Inter, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
   color: var(--color-ink);
   background-color: var(--color-workspace);
+}
+:root[data-density='compact'] {
+  --row-pad-y: 5px;
+  --row-pad-x: 10px;
+  --table-font-size: 0.78125rem;
+  --space-card: 14px;
+  --space-section: 16px;
 }
 * {
   box-sizing: border-box;

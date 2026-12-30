@@ -18,6 +18,13 @@ import {
   mentions,
   viewLines,
 } from './logging';
+import {
+  TimeWindow,
+  widerWindow,
+  windowFromParams,
+  windowLabel,
+  windowParams,
+} from './investigate';
 import { failureText } from './message-store-api';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
@@ -56,6 +63,13 @@ export class LogFile implements OnInit {
   readonly level = signal('');
   readonly tail = signal<number>(DEFAULT_TAIL);
   readonly selectedLine = signal(0);
+  /** Tijdvenster uit `?around=&window=` (Investigate): alleen regels binnen het venster. */
+  readonly window = signal<TimeWindow | null>(null);
+  protected readonly windowLabel = windowLabel;
+  readonly wider = computed(() => {
+    const window = this.window();
+    return window ? widerWindow(window) : null;
+  });
 
   readonly text = signal<string | null>(null);
   readonly loading = signal(false);
@@ -75,9 +89,16 @@ export class LogFile implements OnInit {
   readonly path = computed(() => joinPath(this.directory(), this.file()));
   readonly name = computed(() => baseName(this.file()));
   readonly view = computed(() =>
-    viewLines(this.text() ?? '', this.query(), this.level(), this.tail(), this.selectedLine()),
+    viewLines(
+      this.text() ?? '',
+      this.query(),
+      this.level(),
+      this.tail(),
+      this.selectedLine(),
+      this.window(),
+    ),
   );
-  readonly filtered = computed(() => !!this.query().trim() || !!this.level());
+  readonly filtered = computed(() => !!this.query().trim() || !!this.level() || !!this.window());
   readonly hidden = computed(() => this.view().before + this.view().after);
   readonly nextTail = computed(() => TAIL_SIZES.find((size) => size > this.tail()));
   readonly stale = computed(() => {
@@ -125,6 +146,7 @@ export class LogFile implements OnInit {
         const tail = Number(query.get('tail'));
         this.tail.set((TAIL_SIZES as readonly number[]).includes(tail) ? tail : DEFAULT_TAIL);
         this.selectedLine.set(Math.max(0, Number(query.get('line')) || 0));
+        this.window.set(windowFromParams(query.get('around'), query.get('window')));
         const directory = params.get('directory') ?? '';
         const file = params.get('file') ?? '';
         if (directory !== this.directory() || file !== this.file()) {
@@ -199,7 +221,15 @@ export class LogFile implements OnInit {
   }
 
   clearFilters(): void {
-    this.navigate({ q: null, level: null });
+    this.navigate({ q: null, level: null, ...windowParams(null) });
+  }
+
+  widen(window: TimeWindow): void {
+    this.navigate(windowParams(window));
+  }
+
+  clearWindow(): void {
+    this.navigate(windowParams(null));
   }
 
   popout(): void {

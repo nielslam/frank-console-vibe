@@ -32,9 +32,7 @@
   <div class="field">
     <span class="field__label" id="xml-mode">View</span>
     <div class="segmented" role="group" aria-labelledby="xml-mode">
-      <button type="button" [attr.aria-pressed]="loaded()" (click)="setLoaded(true)">
-        Loaded
-      </button>
+      <button type="button" [attr.aria-pressed]="loaded()" (click)="setLoaded(true)">Loaded</button>
       <button type="button" [attr.aria-pressed]="!loaded()" (click)="setLoaded(false)">
         Original
       </button>
@@ -59,12 +57,25 @@
   </div>
 } @else if (xml() === null) {
   <div class="skeleton" style="height: 16rem" aria-label="Loading XML" role="status"></div>
+} @else if (xml() === '') {
+  <p class="muted" role="status">No XML was returned for this configuration.</p>
 } @else {
-  <pre
-    class="xml"
-    tabindex="0"
-    [attr.aria-label]="
-      'XML of ' + (name() || 'all configurations') + (loaded() ? ', loaded' : ', original')
-    "
-  ><code>@for (line of lines(); track $index) {<span class="xml__line" [class.xml__line--hit]="isHit($index + 1)" [id]="'xml-line-' + ($index + 1)"><span class="xml__num" aria-hidden="true">{{ $index + 1 }}</span><span>{{ line }}</span></span>}</code></pre>
+  @if (viewerFailed()) {
+    <div class="banner banner--danger" role="alert">
+      <span class="banner__icon" aria-hidden="true">▲</span
+      ><span>Could not load the XML viewer; showing plain text.</span>
+    </div>
+    <pre class="xml-fallback" tabindex="0">{{ xml() }}</pre>
+  } @else {
+    <p class="muted">Tab and Shift+Tab move focus out of the XML viewer.</p>
+    @if (!viewerReady()) {
+      <div
+        class="skeleton"
+        style="height: 16rem"
+        aria-label="Loading XML viewer"
+        role="status"
+      ></div>
+    }
+    <ng-container #viewerHost />
+  }
 }

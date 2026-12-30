@@ -1,5 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
@@ -18,12 +30,16 @@ import {
 } from './cluster';
 import { FrankApi, ServerInfo, permittedLinks } from './frank-api';
 import { CommandPalette } from './command-palette';
+import { Watchlist } from './watchlist';
+import { RecentItems } from './recent-items';
 import { InstancePicker } from './instance-picker';
-import { NAVIGATION, RAIL, menuItemFor, navLabel, navigation, permitted } from './search-index';
+import { NAVIGATION, menuItemFor, navLabel, navigation, permitted } from './search-index';
 import { Aggregator } from './aggregator';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
+import { SettingsService } from './settings/settings.service';
+import { ViewMode } from './settings/view-mode';
 
 type Connection = 'loading' | 'ready' | 'offline' | 'forbidden' | 'error' | 'login' | 'signing-out';
 
@@ -39,7 +55,8 @@ function belongsTo(path: string, destination: string): boolean {
  * en vragen dan eerst expliciet welke (geen stille keuze).
  */
 export function aggregatable(path: string): boolean {
-  return ['/status', '/instances', '/statistics'].includes(path) || isStatistics(path);
+  // /settings hoort bij de viewer, niet bij een instantie: nooit eerst een instantie kiezen.
+  return ['/status', '/instances', '/statistics', '/settings'].includes(path) || isStatistics(path);
 }
 
 function isStatistics(path: string): boolean {
@@ -136,6 +153,7 @@ const ICONS: Record<string, string> = {
   '/webservices': 'external',
   '/security-items': 'settings',
   '/logging/settings': 'settings',
+  '/settings': 'advanced',
   '/configurations': 'code',
 };
 
@@ -153,12 +171,16 @@ const ICONS: Record<string, string> = {
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
-  host: { '(document:click)': 'onDocumentClick($event)' },
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown)': 'onDocumentKeydown($event)',
+  },
 })
 export class App implements OnInit {
   private readonly api = inject(FrankApi);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   protected readonly cluster = inject(ClusterService);
   private readonly aggregator = inject(Aggregator);
   private readonly documentTitle = inject(Title);
@@ -188,15 +210,81 @@ export class App implements OnInit {
           : server.instance.name,
     };
   });
-  readonly navigation = computed(() => navigation(this.links()));
-  readonly rail = computed(() =>
-    RAIL.map((path) => NAVIGATION.find((item) => item.path === path)!).filter((item) =>
-      permitted(item, this.links()),
-    ),
-  );
+  /** Simple/Advanced en dichtheid; injecteren zet ook data-view/data-density op <html>. */
+  readonly view = inject(ViewMode);
+  private readonly settings = inject(SettingsService);
+  private readonly recentItems = inject(RecentItems);
+  private readonly watchlist = inject(Watchlist);
+  readonly navigation = computed(() => navigation(this.links(), this.view.mode()));
   readonly navLabel = navLabel;
-  /** Menu op smalle schermen: dicht tot de gebruiker het opent; sluit na elke navigatie. */
+  /** Menu op smalle schermen: lade achter de knop Menu; sluit na elke navigatie. */
   readonly menuOpen = signal(false);
+  /** Smal scherm (lade-modus, zie app.css ≤760px). */
+  private readonly narrowQuery =
+    typeof matchMedia === 'function' ? matchMedia('(max-width: 760px)') : undefined;
+  private readonly narrow = signal(this.narrowQuery?.matches ?? false);
+  private readonly watchNarrow = this.narrowQuery?.addEventListener('change', (e) =>
+    this.narrow.set(e.matches),
+  );
+  /** Open lade: modaal; de rest van de pagina is inert zodat Tab in het menu blijft. */
+  readonly drawerOpen = computed(() => this.menuOpen() && this.narrow());
+  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+
+  private readonly palette = viewChild(CommandPalette);
+  /** Ctrl/Cmd+K tijdens het laden gaat niet verloren: het zoekvenster opent zodra de shell klaar is. */
+  private readonly pendingPalette = signal(false);
+  private typedAhead = '';
+  private submitAhead = false;
+  private readonly openPendingPalette = effect(() => {
+    const palette = this.palette();
+    if (!palette || !this.pendingPalette()) return;
+    this.pendingPalette.set(false);
+    palette.showWith(this.typedAhead, this.submitAhead);
+    this.typedAhead = '';
+    this.submitAhead = false;
+  });
+
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.drawerOpen()) {
+      event.preventDefault();
+      this.closeMenu(true);
+      return;
+    }
+    if (this.palette()) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.typedAhead = '';
+      this.submitAhead = false;
+      this.pendingPalette.set(!this.bare());
+    } else if (this.pendingPalette() && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+      // Typen vóór het zoekvenster er is: bewaren en straks invullen.
+      event.preventDefault();
+      this.typedAhead += event.key;
+    } else if (this.pendingPalette() && event.key === 'Enter') {
+      event.preventDefault();
+      this.submitAhead = true;
+    }
+  }
+
+  toggleMenu(): void {
+    if (this.menuOpen()) return this.closeMenu(true);
+    this.menuOpen.set(true);
+    // Focus naar het eerste menu-item zodra de lade zichtbaar is.
+    afterNextRender(
+      () => {
+        if (this.drawerOpen()) document.querySelector<HTMLElement>('#sidebar .nav-list a')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  closeMenu(returnFocus = false): void {
+    if (!this.menuOpen()) return;
+    this.menuOpen.set(false);
+    // Na het opheffen van inert (volgende render) kan de knop weer focus krijgen.
+    if (returnFocus)
+      afterNextRender(() => this.menuButton()?.nativeElement.focus(), { injector: this.injector });
+  }
   /** Het ene menu-item dat bij dit scherm hoort (langste overeenkomst, ouder voor subschermen). */
   readonly activeItem = computed(() => activeMenuItem(this.currentPath()));
 
@@ -350,19 +438,25 @@ export class App implements OnInit {
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroy),
       )
-      .subscribe((event) => this.openRoute(event.urlAfterRedirects));
+      .subscribe((event) => {
+        this.openRoute(event.urlAfterRedirects);
+        this.rememberVisit(event.urlAfterRedirects);
+      });
     if (this.router.navigated) this.openRoute(this.router.url);
     // Ledenlijst verversen: nieuwe of verdwenen instanties verschijnen zonder herladen.
-    const poll = setInterval(() => {
-      if (this.cluster.active() && this.state() === 'ready')
-        this.cluster.refreshMembers().subscribe(() => {
-          // Het gekozen member verliet de cluster: een ander kiezen en dat melden.
-          if (this.cluster.lost() && !this.cluster.selectedId()) {
-            this.requestedMember = null;
-            this.load();
-          }
-        });
-    }, POLL_INTERVAL);
+    const poll = setInterval(
+      () => {
+        if (this.cluster.active() && this.state() === 'ready')
+          this.cluster.refreshMembers().subscribe(() => {
+            // Het gekozen member verliet de cluster: een ander kiezen en dat melden.
+            if (this.cluster.lost() && !this.cluster.selectedId()) {
+              this.requestedMember = null;
+              this.load();
+            }
+          });
+      },
+      this.settings.value('refresh.interval')() * 1000 || POLL_INTERVAL,
+    );
     this.destroy.onDestroy(() => clearInterval(poll));
   }
 
@@ -381,7 +475,7 @@ export class App implements OnInit {
     const saved = sessionStorage.getItem(RETURN);
     const target =
       saved &&
-      (/^\/(?:status|statistics|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener|advanced)(?:[/?#]|$)/.test(
+      (/^\/(?:status|statistics|settings|logging|configurations|environment-variables|connections|testing|test-pipeline|test-service-listener|advanced)(?:[/?#]|$)/.test(
         saved,
       ) ||
         sectionOf(saved) === 'advanced' ||
@@ -443,14 +537,27 @@ export class App implements OnInit {
         next: ({ info, security, links }) => {
           sessionStorage.removeItem(RETURN);
           this.info.set(info);
+          this.api.instanceName.set(info.instance?.name ?? '');
+          this.api.stage.set(info['dtap.stage'] ?? '');
           const permissions = permittedLinks(security, links);
           if (this.cluster.active()) permissions.add(CLUSTER_PERMISSION);
           this.links.set(permissions);
           this.state.set('ready');
           this.afterSync();
+          this.recentItems.use(info.userName ?? '');
+          this.watchlist.use(info.userName ?? '');
+          this.rememberVisit(this.router.url);
         },
         error: (error: HttpErrorResponse) => this.report(error),
       });
+  }
+
+  /** Recent bezochte pagina's en objecten voor het palet; alleen route en instantie. */
+  private rememberVisit(url: string): void {
+    if (this.state() !== 'ready') return;
+    // In een cluster volgt nog een navigatie die `?member=` toevoegt; die telt.
+    if (this.cluster.active() && !memberFromUrl(url)) return;
+    this.recentItems.record(url);
   }
 
   /** URL bijwerken met de gekozen instantie, of `member=all` bij alle instanties samen. */

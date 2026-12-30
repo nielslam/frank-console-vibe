@@ -24,6 +24,27 @@
   </nav>
 }
 
+@if (window(); as win) {
+  <div class="banner banner--info" role="status" data-testid="log-window">
+    <span class="banner__icon" aria-hidden="true">i</span>
+    <span>
+      <strong class="banner__title"
+        >Choose a log file to see {{ windowLabel(win.seconds) }} around
+        {{ win.around | date: 'd MMM yyyy, HH:mm:ss' }}</strong
+      >
+      @if (suggested(); as file) {
+        <span class="form-actions">
+          <a
+            class="btn btn--small btn--primary"
+            [routerLink]="entryLink(file)"
+            [queryParams]="fileQuery()"
+            >Open {{ file.name }}</a
+          >
+        </span>
+      }
+    </span>
+  </div>
+}
 @if (data(); as current) {
   <nav class="path-crumbs" aria-label="Directory">
     <wf-icon name="folder" [size]="16" />
@@ -178,7 +199,11 @@
         @for (entry of visible(); track entry.path + entry.name) {
           <tr [attr.data-file-name]="entry.name">
             <th scope="row">
-              <a [routerLink]="entryLink(entry)" class="log-entry">
+              <a
+                [routerLink]="entryLink(entry)"
+                [queryParams]="entry.type === 'file' ? fileQuery() : null"
+                class="log-entry"
+              >
                 <wf-icon [name]="entry.type === 'directory' ? 'folder' : 'file'" [size]="16" />
                 <span>{{ entry.name === '..' ? '.. (parent directory)' : entry.name }}</span>
               </a>

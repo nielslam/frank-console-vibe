@@ -360,14 +360,29 @@ test('observer: functions stay findable but mutations are unavailable', async ({
 
 test('XML: shareable name, adapter and loaded/original choice', async ({ page }) => {
   const requests: string[] = [];
+  const stylesheets: string[] = [];
   await mockApi(page);
   page.on('request', (r) => {
     if (r.url().includes('/iaf/api/configurations/ParityDir')) requests.push(r.url());
+    if (r.resourceType() === 'stylesheet') stylesheets.push(r.url());
   });
   await page.goto(path + '#/configurations?name=ParityDir&adapter=Beta');
   await expect(page.getByRole('heading', { name: 'Show Configuration' })).toBeVisible();
   await expect(page.getByText('highlighted on line 5')).toBeVisible();
-  await expect(page.locator('.xml__line--hit')).toHaveCount(2);
+  const viewer = page.locator('app-xml-editor');
+  await expect(viewer.locator('.xml-adapter-highlight')).toHaveCount(2);
+  await expect(viewer.locator('.view-lines')).toHaveCSS('position', 'absolute');
+  const tag = viewer.locator('.view-line span', { hasText: /^Adapter$/ }).first();
+  const attribute = viewer.locator('.view-line span', { hasText: /^name$/ }).first();
+  const value = viewer.locator('.view-line span[class^="mtk"]', { hasText: /"Beta"/ }).first();
+  await expect(tag).toBeVisible();
+  await expect(attribute).toBeVisible();
+  await expect(value).toBeVisible();
+  const tokenColors = await Promise.all(
+    [tag, attribute, value].map((token) => token.evaluate((el) => getComputedStyle(el).color)),
+  );
+  expect(new Set(tokenColors).size).toBe(3);
+  expect(stylesheets.some((url) => new URL(url).pathname.endsWith('/monaco.css'))).toBe(false);
   await page.getByRole('button', { name: 'Original' }).click();
   await expect(page).toHaveURL(/loaded=false/);
   await expect(page.getByRole('button', { name: 'Original' })).toHaveAttribute(
@@ -377,6 +392,7 @@ test('XML: shareable name, adapter and loaded/original choice', async ({ page })
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[0]).toContain('loadedConfiguration=true');
   expect(requests[1]).not.toContain('loadedConfiguration');
+  await expect(value).toBeVisible();
   await page.getByLabel('Configuration', { exact: true }).selectOption('');
   await expect(page).not.toHaveURL(/adapter=/);
 });

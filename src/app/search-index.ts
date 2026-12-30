@@ -1,4 +1,5 @@
 import { storePath, storeTitle } from './message-store';
+import type { PaletteAction } from './palette-actions';
 
 // Zoekindex voor het commandopalet. Puur en zonder Angular, zodat rechten en
 // indexering los te testen zijn. Alleen namen en toegestane metadata komen erin.
@@ -60,6 +61,7 @@ export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; items: s
       '/webservices',
       '/security-items',
       '/logging/settings',
+      '/settings',
     ],
   },
   {
@@ -83,28 +85,46 @@ export interface NavGroup {
   items: Destination[];
 }
 
-/** Snelkoppelingen in de rail en op de statuspagina: de taken waarvoor de console het vaakst open gaat. */
-export const RAIL = [
-  '/status',
-  '/statistics',
-  '/test-pipeline',
-  '/testing/ladybug',
-  '/logging',
-  '/ibisstore-summary',
-];
-
 export function navLabel(item: Destination): string {
   return item.navLabel ?? item.title;
 }
 
-/** Gegroepeerd menu voor deze rechten; lege groepen vallen weg. */
-export function navigation(permissions: ReadonlySet<string>): NavGroup[] {
+/**
+ * Menu-items die de weergave Simple niet toont. Ze blijven bereikbaar via zoeken, directe URL en
+ * het overzicht Advanced; rechten veranderen niet. Van de groep Other blijft in Simple alleen
+ * `/advanced` staan, zodat de specialistische tools één klik weg blijven.
+ */
+export const SIMPLE_HIDDEN: ReadonlySet<string> = new Set([
+  '/ibisstore-summary',
+  '/jdbc/execute-query',
+  '/jdbc/browse-tables',
+  '/jms/browse-queue',
+  '/jms/send-message',
+  '/webservices',
+  '/security-items',
+  '/logging/settings',
+  ...NAV_GROUPS.find((group) => group.id === 'overig')!.items.filter(
+    (path) => path !== '/advanced',
+  ),
+]);
+
+/** Gegroepeerd menu voor deze rechten en weergave; lege groepen vallen weg. */
+export function navigation(
+  permissions: ReadonlySet<string>,
+  view: 'simple' | 'advanced' = 'advanced',
+): NavGroup[] {
   return NAV_GROUPS.map((group) => ({
     id: group.id,
     label: group.label,
     items: group.items
       .map((path) => NAVIGATION.find((item) => item.path === path)!)
-      .filter((item) => item && item.primary !== false && permitted(item, permissions)),
+      .filter(
+        (item) =>
+          item &&
+          item.primary !== false &&
+          permitted(item, permissions) &&
+          (view === 'advanced' || !SIMPLE_HIDDEN.has(item.path)),
+      ),
   })).filter((group) => group.items.length);
 }
 
@@ -122,10 +142,39 @@ export function menuItemFor(path: string): string | undefined {
 /** Waar als een van de vereiste rechten aanwezig is; gedeeld door route, zijbalk en palet. */
 export function permitted(item: Pick<Destination, 'permission'>, permissions: ReadonlySet<string>) {
   const required = typeof item.permission === 'string' ? [item.permission] : item.permission;
-  return required.some((permission) => permissions.has(permission));
+  return required.some((permission) => permission === EVERYONE || permissions.has(permission));
 }
 
+/** Recht voor schermen die iedere aangemelde rol mag zien (zoals Console Settings). */
+export const EVERYONE = '*';
+
 export const NAVIGATION: Destination[] = [
+  {
+    path: '/settings',
+    title: 'Console Settings',
+    navLabel: 'Settings',
+    icon: '⚙',
+    group: 'beheer',
+    permission: EVERYONE,
+    synonyms: [
+      'Settings',
+      'Instellingen',
+      'Preferences',
+      'Voorkeuren',
+      'View',
+      'Weergave',
+      'Simple view',
+      'Advanced view',
+      'Eenvoudig',
+      'Uitgebreid',
+      'Density',
+      'Compact',
+      'Start page',
+      'Startpagina',
+      'Refresh interval',
+      'Verversen',
+    ],
+  },
   // Alleen zichtbaar met clusterleden: de shell kent dan het afgeleide recht CLUSTER_PERMISSION toe.
   {
     path: '/instances',
@@ -609,6 +658,14 @@ export interface SearchSource {
     /** All instances: de instantie van deze rij; links openen op dat member. */
     instance?: { key: string; label: string };
   }>;
+  /** Recent bezocht (zie recent-items.ts): alleen bij een lege zoekvraag, al gefilterd op rechten. */
+  visited?: ReadonlyArray<{
+    title: string;
+    context: string;
+    url: string;
+    icon: string;
+    disabled?: string;
+  }>;
   /** Recent geteste adapters (Pipeline testen); alleen configuratie en adapternaam. */
   recent?: ReadonlyArray<{ configuration: string; adapter: string }>;
   /** Alleen groep en naam van geplande jobs; nooit berichten, jobdata of meldingen. */
@@ -624,7 +681,14 @@ export interface SearchSource {
 }
 
 export type SearchGroup =
-  'Recent' | 'Pages' | 'Instances' | 'Configurations' | 'Adapters' | 'Message storage' | 'Advanced';
+  | 'Recent'
+  | 'Actions'
+  | 'Pages'
+  | 'Instances'
+  | 'Configurations'
+  | 'Adapters'
+  | 'Message storage'
+  | 'Advanced';
 
 export interface SearchEntry {
   id: string;
@@ -635,6 +699,16 @@ export interface SearchEntry {
   url: string;
   icon: string;
   terms: string[];
+  /** Alleen tonen bij een lege zoekvraag (recent bezocht). */
+  emptyOnly?: boolean;
+  /** Niet tonen bij een lege zoekvraag (staat er dan al als recent bezocht). */
+  queryOnly?: boolean;
+  /** Grijs en niet te openen, met de reden. */
+  disabled?: string;
+  /** Commando in plaats van een link; zie palette-actions.ts. */
+  action?: PaletteAction;
+  /** Alleen bij een zoekvraag die met een van deze werkwoorden begint (niet bij een losse naam). */
+  verbs?: string[];
 }
 
 export interface SearchResult extends SearchEntry {
@@ -644,6 +718,7 @@ export interface SearchResult extends SearchEntry {
 
 export const GROUPS: SearchGroup[] = [
   'Recent',
+  'Actions',
   'Pages',
   'Instances',
   'Configurations',
@@ -696,9 +771,31 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
       ...item.synonyms,
     ],
   }));
+  const visitedUrls = new Set<string>();
+  for (const [index, visit] of (source.visited ?? []).entries()) {
+    visitedUrls.add(visit.url.replace(/[?&]member=[^&]*/, ''));
+    entries.push({
+      id: `visited:${index}:${visit.url}`,
+      group: 'Recent',
+      title: visit.title,
+      context: visit.context,
+      url: visit.url,
+      icon: visit.icon,
+      terms: [visit.title],
+      emptyOnly: true,
+      disabled: visit.disabled,
+    });
+  }
   if (allowed('testPipeLine'))
     for (const target of source.recent ?? []) {
+      const url = link('/test-pipeline', {
+        configuration: target.configuration,
+        adapter: target.adapter,
+      });
+      // Al zichtbaar als recent bezocht item: niet dubbel in de lege lijst.
+      const seen = visitedUrls.has(url);
       entries.push({
+        queryOnly: seen || undefined,
         id: `recent:${target.configuration}/${target.adapter}`,
         group: 'Recent',
         title: `Test a PipeLine · ${target.adapter}`,
@@ -877,14 +974,27 @@ export function buildIndex(source: SearchSource): SearchEntry[] {
 }
 
 export function search(index: SearchEntry[], query: string, limit = 8): SearchResult[] {
-  const needle = normalize(query);
+  // '>' zoals in VS Code: alleen acties.
+  const trimmed = query.trimStart();
+  const actionsOnly = trimmed.startsWith('>');
+  const needle = normalize(actionsOnly ? trimmed.slice(1) : query);
+  const tokens = needle.split(' ').filter(Boolean);
   const ranked: Array<{ result: SearchResult; score: number }> = [];
   for (const entry of index) {
+    if (actionsOnly && entry.group !== 'Actions') continue;
     if (!needle) {
-      if (entry.group === 'Recent' || entry.group === 'Pages' || entry.group === 'Advanced')
+      if (entry.queryOnly) continue;
+      if (
+        actionsOnly ||
+        entry.group === 'Recent' ||
+        entry.group === 'Pages' ||
+        entry.group === 'Advanced'
+      )
         ranked.push({ result: entry, score: 0 });
       continue;
     }
+    if (entry.emptyOnly) continue;
+    if (entry.verbs && !entry.verbs.some((verb) => needle.startsWith(verb))) continue;
     let best: { score: number; term: string } | undefined;
     entry.terms.forEach((term, position) => {
       const value = normalize(term);
@@ -893,6 +1003,11 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
         (position === 0 ? 1 : 0);
       if (score > 1 && (!best || score > best.score)) best = { score, term };
     });
+    // Acties: werkwoord plus (deel van de) naam, in willekeurige volgorde: 'stop invoice'.
+    if (!best && entry.group === 'Actions' && tokens.length > 1) {
+      const words = normalize(entry.terms.join(' '));
+      if (tokens.every((token) => words.includes(token))) best = { score: 2, term: entry.title };
+    }
     if (best)
       ranked.push({
         result: { ...entry, matched: best.term === entry.title ? undefined : best.term },
@@ -903,16 +1018,21 @@ export function search(index: SearchEntry[], query: string, limit = 8): SearchRe
     (a, b) =>
       GROUPS.indexOf(a.result.group) - GROUPS.indexOf(b.result.group) ||
       b.score - a.score ||
-      a.result.title.localeCompare(b.result.title) ||
-      a.result.context.localeCompare(b.result.context),
+      (a.result.emptyOnly || b.result.emptyOnly
+        ? 0
+        : a.result.title.localeCompare(b.result.title)) ||
+      (a.result.emptyOnly || b.result.emptyOnly
+        ? 0
+        : a.result.context.localeCompare(b.result.context)),
   );
   // Per groep begrenzen houdt de lijst kort, ook bij honderden adapters.
+  const max = actionsOnly ? Math.max(limit, 20) : limit;
   const counts = new Map<SearchGroup, number>();
   return ranked
     .map(({ result }) => result)
     .filter((result) => {
       const count = (counts.get(result.group) ?? 0) + 1;
       counts.set(result.group, count);
-      return count <= limit;
+      return count <= max;
     });
 }

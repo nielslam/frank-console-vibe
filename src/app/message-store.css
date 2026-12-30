@@ -297,3 +297,51 @@ h1 .mono {
     min-height: 44px;
   }
 }
+
+/* Fouten groeperen */
+.group-toggle input {
+  margin: 0;
+}
+.error-groups {
+  display: grid;
+  gap: 12px;
+}
+.groups-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.groups-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.groups-basis {
+  margin: 0;
+  flex: 1 1 20rem;
+}
+.group-reason {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.group-sample {
+  display: block;
+  font-size: 0.75rem;
+}
+.group-detail h3 {
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.group-messages {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.group-messages li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

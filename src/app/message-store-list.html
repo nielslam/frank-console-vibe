@@ -114,6 +114,15 @@
         }
       </p>
       <div class="toolbar__controls">
+        <label class="inline group-toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            [checked]="grouping()"
+            (change)="setGrouping($any($event.target).checked)"
+          />
+          Group by error
+        </label>
         <label class="inline">
           Sort order
           <select [value]="query().sort" (change)="changeSort($any($event.target).value)">
@@ -158,7 +167,197 @@
       </div>
     }
 
-    @if (data()?.messages?.length) {
+    @if (grouping() && data()?.messages?.length) {
+      <section class="error-groups" aria-labelledby="groups-title">
+        <div class="groups-head">
+          <h2 id="groups-title">Errors grouped by reason</h2>
+          <p class="muted groups-basis" role="status" data-testid="group-basis">
+            @if (loadingAll()) {
+              Loading up to {{ loadAllCount() }} messages…
+            } @else {
+              {{ groups().length }} {{ groups().length === 1 ? 'group' : 'groups' }}, based on
+              {{ groupBasis().messages.length }} loaded
+              {{ groupBasis().messages.length === 1 ? 'message' : 'messages' }}
+              @if (groupCovers()) {
+                (all {{ groupTotal() }} for these filters).
+              } @else {
+                of {{ groupTotal() }} for these filters. Other messages may belong to other groups.
+              }
+            }
+          </p>
+          @if (!groupCovers() && !groupBasis().all) {
+            <button
+              type="button"
+              class="btn"
+              [disabled]="loadingAll() || busy()"
+              (click)="loadAll()"
+            >
+              Load all (up to {{ groupLimit }})
+            </button>
+          }
+          @if (groupBasis().all && !groupCovers()) {
+            <p class="muted">Only the first {{ groupLimit }} messages are grouped.</p>
+          }
+        </div>
+        <div class="table-scroll">
+          <table class="table groups-table">
+            <caption class="visually-hidden">
+              Error groups
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col" class="num">Count</th>
+                <th scope="col">Reason</th>
+                <th scope="col">First seen</th>
+                <th scope="col">Last seen</th>
+                <th scope="col"><span class="visually-hidden">Show</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of groups(); track group.hash) {
+                <tr [class.is-selected]="activeGroup()?.hash === group.hash">
+                  <td class="num"><strong>{{ group.count }}×</strong></td>
+                  <td class="comment">
+                    <span class="mono group-reason">{{ group.reason }}</span>
+                    <span class="muted group-sample" [attr.title]="truncate(group.sample, 600)"
+                      >e.g. {{ truncate(group.sample, 120) }}</span
+                    >
+                  </td>
+                  <td class="mono nowrap">
+                    @if (group.firstSeen) {
+                      <time>{{ group.firstSeen | date: 'd MMM yyyy, HH:mm:ss' }}</time>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="mono nowrap">
+                    @if (group.lastSeen) {
+                      <time>{{ group.lastSeen | date: 'd MMM yyyy, HH:mm:ss' }}</time>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="open">
+                    <button
+                      type="button"
+                      class="btn btn--ghost"
+                      [attr.aria-expanded]="activeGroup()?.hash === group.hash"
+                      [attr.aria-label]="
+                        (activeGroup()?.hash === group.hash ? 'Hide ' : 'Show ') +
+                        group.count +
+                        ' messages: ' +
+                        group.reason
+                      "
+                      (click)="openGroup(activeGroup()?.hash === group.hash ? null : group.hash)"
+                    >
+                      {{ activeGroup()?.hash === group.hash ? 'Hide' : 'Show' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (activeGroup(); as group) {
+          <section class="panel group-detail" aria-labelledby="group-title">
+            <h3 id="group-title">{{ group.count }}× <span class="mono">{{ group.reason }}</span></h3>
+            <p class="muted">
+              {{ group.count }} of {{ groupBasis().messages.length }} loaded messages
+              @if (instance()) {
+                on instance <strong>{{ instance() }}</strong>
+              }<span>. Actions apply to exactly these messages.</span>
+            </p>
+            <div class="selection-bar" role="group" aria-label="Actions for this group">
+              @if (errorStore() && can('resendReceiverMessages') && can('resendReceiverMessage')) {
+                <button
+                  type="button"
+                  class="btn"
+                  [disabled]="busy()"
+                  (click)="askGroup(group, 'resend')"
+                >
+                  Resend group
+                </button>
+              }
+              @if (receiverStore() && can('changeMessagesProcessState')) {
+                @for (target of targetStates(); track target) {
+                  <button
+                    type="button"
+                    class="btn"
+                    [disabled]="busy()"
+                    (click)="askGroup(group, 'move', target)"
+                  >
+                    Move group to {{ stateTitle(target) }}
+                  </button>
+                }
+              }
+              @if (errorStore() && can('deleteReceiverMessages') && can('deleteReceiverMessage')) {
+                <button
+                  type="button"
+                  class="btn btn--danger-outline"
+                  [disabled]="busy()"
+                  (click)="askGroup(group, 'delete')"
+                >
+                  Delete group
+                </button>
+              }
+            </div>
+            <ul class="group-messages">
+              @for (message of group.messages.slice(0, 50); track message.id) {
+                <li>
+                  <span class="mono">{{ message.id }}</span>
+                  @if (message.insertDate) {
+                    <time class="muted">{{ message.insertDate | date: 'd MMM yyyy, HH:mm:ss' }}</time>
+                  }
+                  @if (can('downloadMessage')) {
+                    <a
+                      class="btn btn--ghost"
+                      [routerLink]="['messages', message.id]"
+                      queryParamsHandling="preserve"
+                      [attr.aria-label]="'View message ' + message.id"
+                      >View</a
+                    >
+                  }
+                </li>
+              }
+            </ul>
+            @if (group.messages.length > 50) {
+              <p class="muted">and {{ group.messages.length - 50 }} more messages in this group</p>
+            }
+          </section>
+        } @else if (groupHash()) {
+          <div class="banner banner--warn" role="status">
+            <span class="banner__icon" aria-hidden="true">▲</span>
+            <span
+              >The linked error group is not among the {{ groupBasis().messages.length }} loaded
+              messages. Load more messages or choose another page.</span
+            >
+          </div>
+        }
+      </section>
+
+      @if (!groupBasis().all) {
+        <nav class="pager" aria-label="Pagination">
+          <button
+            type="button"
+            class="btn"
+            [disabled]="query().page <= 1 || loading()"
+            (click)="goToPage(query().page - 1)"
+          >
+            Previous
+          </button>
+          <span>Page {{ query().page }} of {{ lastPage() }}</span>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="query().page >= lastPage() || loading()"
+            (click)="goToPage(query().page + 1)"
+          >
+            Next
+          </button>
+        </nav>
+      }
+    } @else if (data()?.messages?.length) {
       <div class="selection-bar" role="group" aria-label="Actions for selection">
         <span class="muted">{{ selected().size }} selected</span>
         @if (can('downloadMessages')) {

@@ -10,91 +10,36 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .sidebar {
-  /* Full-height column: the panel background spans long pages; rail and panel stay sticky. */
-  display: flex;
-  align-items: flex-start;
+  /* Volle hoogte: de achtergrond loopt door op lange pagina's; het paneel blijft sticky. */
   align-self: stretch;
   border-right: 1px solid var(--color-border);
-  background:
-    linear-gradient(var(--color-border), var(--color-border)) 63px 0 / 1px 100% no-repeat,
-    var(--color-surface);
+  background: var(--color-surface);
 }
-.sidebar > .rail,
 .sidebar > .context-panel {
   position: sticky;
   top: 0;
   height: 100vh;
 }
-
-/* 64px icoonrail */
-.rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: 64px;
-  padding: 12px 0;
-  border-right: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-.brand {
-  display: inline-flex;
-  border-radius: var(--radius-sm);
-  margin-bottom: 12px;
-}
-.brand-mark,
-.context-tile {
+/* Het gele '!'-blok: altijd vierkant, ook naast lange instantienamen. */
+.brand-mark {
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
   width: 40px;
   height: 40px;
+  min-width: 40px;
+  aspect-ratio: 1;
   border-radius: var(--radius-sm);
   background: var(--color-accent);
   color: #000;
   font: 800 1.25rem/1 var(--font-heading);
 }
-.rail-nav {
-  display: grid;
-  gap: 8px;
+a.brand-mark:hover {
+  text-decoration: none;
 }
-.rail-item {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-}
-.rail-item {
-  position: relative;
-}
-/* Tooltip met de naam; de link draagt dezelfde naam als aria-label. */
-.rail-item[data-tip]:hover::after,
-.rail-item[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 3;
-  left: calc(100% + 8px);
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--color-black);
-  color: #fff;
-  font: 600 0.75rem/1.2 var(--font-heading);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.rail-item:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
-}
-.rail-item.active {
-  background: var(--color-accent-tint);
-  color: var(--color-ink);
-}
-.rail-logout {
-  margin-top: auto;
+.topbar-brand,
+.sidebar-backdrop {
+  display: none;
 }
 
 /* Contextpaneel */
@@ -133,15 +78,18 @@
 .context-stage {
   margin-top: 4px;
 }
-.menu-toggle {
-  display: none;
+.nav-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
 }
 .nav-list {
   display: grid;
   gap: 14px;
   padding-bottom: 16px;
 }
-.nav-group ul {
+.nav-group ul,
+.nav-footer ul {
   display: grid;
   gap: 2px;
   margin: 0;
@@ -296,101 +244,55 @@
   .app-frame {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Off-canvas lade achter de knop Menu in de bovenbalk. */
   .sidebar {
-    flex-direction: column;
-    align-items: stretch;
-    border-right: 0;
-    background: var(--color-surface);
+    position: fixed;
+    z-index: 30;
+    inset: 0 auto 0 0;
+    width: min(85vw, 300px);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+    box-shadow: 0 8px 24px rgb(23 25 29 / 18%);
   }
-  .sidebar > .rail,
+  .sidebar.open {
+    transform: none;
+    visibility: visible;
+  }
   .sidebar > .context-panel {
     position: static;
-  }
-  .sidebar > .context-panel {
-    height: auto;
-  }
-  .sidebar > .rail {
-    height: 60px;
-  }
-  .rail {
-    flex-direction: row;
     width: auto;
-    height: 60px;
-    padding: 8px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
+    height: 100%;
   }
-  .brand {
-    margin: 0 4px 0 0;
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    z-index: 29;
+    inset: 0;
+    background: rgb(23 25 29 / 40%);
   }
-  .rail-nav {
+  .topbar-brand {
     display: flex;
-  }
-  .rail-logout {
-    margin: 0 0 0 auto;
-  }
-  .context-panel {
-    width: auto;
-    gap: 10px;
-    padding: 12px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .context-header {
-    padding-bottom: 10px;
-  }
-  .context-tile {
-    display: none;
-  }
-  .context-text {
-    grid-template-columns: auto auto;
-    justify-content: start;
+    flex: none;
     align-items: center;
-    gap: 2px 8px;
+    gap: 8px;
   }
-  .context-sub {
-    grid-column: 1 / -1;
-    order: 3;
-  }
-  .context-stage {
-    margin: 0;
-  }
-  .brand {
-    display: none;
-  }
-  .rail-nav {
-    gap: 4px;
-  }
-  .rail-item {
-    width: 44px;
-    height: 44px;
-  }
-  .rail-item[data-tip]:hover::after,
-  .rail-item[data-tip]:focus-visible::after {
-    left: 50%;
-    top: calc(100% + 6px);
-    transform: translateX(-50%);
-  }
-  .menu-toggle {
-    display: inline-flex;
-    justify-content: flex-start;
+  .menu-button {
     min-height: 44px;
-  }
-  .nav-list {
-    display: none;
-    padding-bottom: 0;
-  }
-  .nav-list.open {
-    display: grid;
   }
   .nav-list a {
     min-height: 44px;
   }
   .topbar {
-    flex-wrap: nowrap;
-    padding: 16px 16px 0;
+    flex-wrap: wrap;
+    padding: 12px 16px 0;
   }
   .breadcrumb {
+    /* Eigen regel onder logo en Menu, zodat de kruimel niet wordt afgeknipt. */
+    order: 3;
+    flex: 1 0 100%;
     flex-wrap: nowrap;
     min-width: 0;
     overflow: hidden;
@@ -404,4 +306,8 @@
     padding: 12px 16px 24px;
   }
 }
-
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}

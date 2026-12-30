@@ -77,6 +77,29 @@
   </form>
 </div>
 
+@if (window(); as win) {
+  <div class="banner banner--info log-window" role="status" data-testid="log-window">
+    <span class="banner__icon" aria-hidden="true">i</span>
+    <span>
+      <strong class="banner__title"
+        >Lines from {{ win.from | date: 'd MMM yyyy, HH:mm:ss' }} to
+        {{ win.to | date: 'HH:mm:ss' }}</strong
+      >
+      {{ windowLabel(win.seconds) }} around {{ win.around | date: 'HH:mm:ss' }} (browser time).
+      Lines without a timestamp follow the line above them.
+      <span class="form-actions">
+        @if (wider(); as next) {
+          <button type="button" class="btn btn--small" (click)="widen(next)">
+            Widen to {{ windowLabel(next.seconds) }}
+          </button>
+        }
+        <button type="button" class="btn btn--small" (click)="clearWindow()">
+          Show all lines
+        </button>
+      </span>
+    </span>
+  </div>
+}
 @if (text() !== null) {
   <p class="log-caption" aria-live="polite">
     @if (filtered()) {
@@ -178,7 +201,7 @@
     <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
     <h2>{{ view().total ? 'No lines found' : 'This file is empty' }}</h2>
     @if (filtered()) {
-      <p>No line matches the search term or the level.</p>
+      <p>No line matches the search term, the level or the time window.</p>
       <div class="actions">
         <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
       </div>

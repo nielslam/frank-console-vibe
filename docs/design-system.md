@@ -118,3 +118,50 @@ Getoetst op 1.4.3 (tekstcontrast), 1.4.11 (contrast van besturing), 2.1.1 (toets
 - Klikdoelen zijn minimaal 32px (knoppen), 34px (navigatie) en 40px (rail-iconen, paletopties).
 - Icoon-only links in de rail hebben een `aria-label` en een `title`-tooltip. De springlink, `aria-current`, `role="alert"` en `role="status"` zijn behouden.
 - Animaties (hover-lift, chevron, skelet) staan uit bij `prefers-reduced-motion: reduce`.
+
+## Rust en weergaven
+
+Elk scherm volgt hetzelfde patroon, zodat operators niet per pagina hoeven te zoeken. Pas deze regels toe bij elk nieuw of omgebouwd scherm.
+
+### Paginasjabloon
+
+1. Gebruik `wf-page-header` met een titel (`heading`) en één regel context (`context`), zoals een configuratie, opslag of aantal. Gebruik geen eyebrow, geen "← Terug naar …"-link en geen tweede kop die de titel herhaalt. De breadcrumb bovenin is genoeg.
+2. Geef rechts **één primaire actie** (`<button primary class="btn btn--primary">`). Zet andere acties als secundaire knop (`secondary`) of in **Actions ▾** (`[actions]`). Gevaarlijke acties staan in het menu met `danger: true` en houden hun bevestiging.
+3. Daaronder komt één rij met filters (zoeken, keuze, sorteren). Aantallen per pagina horen in de paginering.
+4. Dan volgt de inhoud: liefst één compacte tabel (`wf-data-table`) met één rij per item. Details en rij-acties staan in het detailpaneel rechts, niet als knoppenrij op elke kaart.
+
+### Minder ruis
+
+- **Geen dozen in dozen.** Een sectie is een kop met inhoud, geen kaart in een kaart. Een lege sectie wordt één gedempte regel, of verdwijnt in Simple.
+- **Kleur alleen voor status.** Gebruik statuschips (`wf-status-chip`) en geen gekleurde kaders of banners voor gewone uitleg. Een banner is alleen voor iets dat nu aandacht vraagt.
+- **Niet herhalen.** Toon informatie die op elke rij gelijk is één keer in de context of als groepskop. Zet een kolom die bijna altijd "–" is in Advanced.
+- **Rij-acties.** Gebruik geen vijf tekstknoppen per rij. De rij opent het detailpaneel. Snelle acties staan in een ⋯-menu (`wf-action-menu`) of in het paneel.
+
+### Simple en Advanced
+
+De keuze staat in Console Settings (`appearance.view`). Simple is de standaard.
+
+| | Simple | Advanced |
+|---|---|---|
+| Kolommen | Naam, status en de één of twee getallen die tellen | Alles, ook ids, adressen, hosts, ruwe waarden en technische velden |
+| Acties | Primaire actie plus Actions ▾ zonder `advancedOnly`-items | Alle acties zichtbaar |
+| Grafieken en KPI's | Eén regel met tellingen, en "Needs attention" alleen als er iets mis is | Grafieken, tegels en tabellen per instantie |
+| Menu | Zonder groep Other (behalve Advanced) en zonder specialistische tools (`SIMPLE_HIDDEN`) | Volledig |
+
+Harde regels:
+
+- **Simple verbergt, maar verwijdert nooit.** Elke functie blijft bereikbaar via zoeken (Ctrl/Cmd+K), de directe URL, het overzicht Advanced of het detailpaneel. Rechten veranderen niet.
+- Gebruik in templates `*wfAdvancedOnly` of `*wfSimpleOnly` (`src/app/wearefrank/view-only.ts`). Zet bij kolommen `advancedOnly: true` in `TableColumn`. Zet bij menu-items `advancedOnly: true` in `MenuItem`. Lees in TypeScript `inject(ViewMode).advanced()`.
+- Deep links blijven werken in beide weergaven. Een URL die een rij kiest, opent ook in Simple het detailpaneel.
+- Test elk omgebouwd scherm in beide weergaven. Bestaande browserspecs draaien in Advanced (`storageState` in `playwright.config.ts`). Voor een Simple-spec zet je `test.use({ storageState: { cookies: [], origins: [] } })`.
+
+### Dichtheid
+
+`appearance.density` zet `data-density` op `<html>`. Gebruik de tokens `--row-pad-y`, `--row-pad-x`, `--table-font-size`, `--space-card` en `--space-section` (in `styles.css`) en geen vaste paddings, zodat Compact overal meeschaalt.
+
+### Toegankelijkheid en 390px
+
+- **Detailpaneel.** Vanaf 1100px staat het paneel naast de tabel. Smaller wordt het een lade (`role="dialog"`), op 390px schermvullend. Escape en Sluiten geven de focus terug aan de rij.
+- **Rijen kiezen.** De eerste cel van een rij is een knop met `aria-expanded` en `aria-controls`. De hele rij is ook met de muis aan te klikken.
+- **Tabellen op 390px.** Rijen worden blokken met label en waarde, zonder horizontale scroll. Lange sleutels krijgen `white-space: nowrap` met ellipsis in de tabel, en de volledige waarde staat in het paneel.
+- **Actions ▾.** Dit volgt het ARIA-menupatroon: pijltjes, Home/End, Escape en focus terug naar de knop.

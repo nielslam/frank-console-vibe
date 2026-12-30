@@ -1,3 +1,4 @@
+import { SettingsService } from './settings/settings.service';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
@@ -30,21 +31,85 @@ import {
 import { Aggregator, MemberResult } from './aggregator';
 import { ALL_MEMBERS, ClusterService, MEMBER_CONTEXT, POLL_INTERVAL, REACH_TEXT } from './cluster';
 import { FrankApi } from './frank-api';
+import { Confirmation, ConfirmDialog } from './confirm-dialog';
+import {
+  Impact,
+  adapterImpact,
+  loadingImpact,
+  unknownImpact,
+  withInstances,
+  withStage,
+} from './impact';
+import { ImpactData } from './impact-data';
 import { StorageSource, describeStore, storePath } from './message-store';
 import {
   BarChart,
   BarDatum,
   StackRow,
   StackedBar,
+  Sparkline,
   Stat,
   compact,
   formatValue,
 } from './wearefrank/chart';
 import { Icon } from './wearefrank/icon';
+import { MenuItem } from './wearefrank/action-menu';
+import { PageHeader } from './wearefrank/page-header';
+import { AdvancedOnly, SimpleOnly } from './wearefrank/view-only';
+import { CellTemplate, DataTable, DetailTemplate, TableColumn } from './wearefrank/data-table';
+import { ViewMode } from './settings/view-mode';
 import { StatusChip } from './wearefrank/status-chip';
+import { InvestigateLink, investigateLinks } from './investigate';
+import { InvestigatePanel } from './investigate-panel';
+import { Counter, Pin, ThroughputPoint, Watchlist, pinId, rate } from './watchlist';
+
+/** Eén regel in 'Watching'. */
+export interface WatchRow {
+  id: string;
+  pin: Pin;
+  /** Gevonden adapters (één, of per instantie in All instances). */
+  found: Adapter[];
+  /** Waar gezocht werd, voor 'not found on …'. */
+  where: string;
+  /** Pin van een andere instantie dan de gekozen: link om daarheen te gaan. */
+  elsewhere?: { key: string; label: string };
+  state?: string;
+  processed: number;
+  errors: number;
+  points: ThroughputPoint[];
+  detail: string;
+}
+
+/** Tellerstanden van de gevonden adapters, per instantie. */
+export function countersOf(found: readonly Adapter[]): Counter[] {
+  return found
+    .filter((a) => a.messagesProcessed !== undefined)
+    .map((a) => ({
+      instance: a.instance?.memberKey ?? 'local',
+      processed: a.messagesProcessed ?? 0,
+      errors: a.messagesInError ?? 0,
+    }));
+}
+
+/** Samengevatte toestand over instanties: allemaal gestart, anders de 'slechtste'. */
+export function combinedState(found: readonly Adapter[]): string | undefined {
+  if (!found.length) return undefined;
+  if (found.some((a) => a.state === 'error')) return 'error';
+  if (found.every((a) => a.state === 'started')) return 'started';
+  return found.find((a) => a.state !== 'started')?.state;
+}
 
 type Adapter = AggAdapter;
 export { metrics };
+
+/** Eén tabelrij: een adapter, of in 'All instances' (gegroepeerd) een groep replica's. */
+export interface StatusRow {
+  key: string;
+  name: string;
+  configuration: string;
+  adapter?: Adapter;
+  group?: ReplicaGroup;
+}
 
 /** Staafdata per pipe; alleen pipes met metingen, optioneel traagste eerst. */
 export function pipeBars(list: Array<Metric & { name: string }>, slowestFirst = false): BarDatum[] {
@@ -64,7 +129,25 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
 
 @Component({
   selector: 'app-adapter-status',
-  imports: [BarChart, DatePipe, Icon, NgTemplateOutlet, RouterLink, StackedBar, Stat, StatusChip],
+  imports: [
+    AdvancedOnly,
+    BarChart,
+    CellTemplate,
+    ConfirmDialog,
+    DataTable,
+    DetailTemplate,
+    SimpleOnly,
+    DatePipe,
+    Icon,
+    InvestigatePanel,
+    NgTemplateOutlet,
+    PageHeader,
+    RouterLink,
+    Sparkline,
+    StackedBar,
+    Stat,
+    StatusChip,
+  ],
   templateUrl: './adapter-status.html',
   styleUrl: './adapter-status.css',
 })
@@ -76,6 +159,8 @@ export class AdapterStatus implements OnInit {
   private readonly destroy = inject(DestroyRef);
   protected readonly cluster = inject(ClusterService);
   private readonly aggregator = inject(Aggregator);
+  private readonly settings = inject(SettingsService);
+  protected readonly view = inject(ViewMode);
   /** 'All instances': adapters van alle members samen (A7). */
   readonly aggregated = this.cluster.aggregated;
   readonly instanceFilter = signal('');
@@ -83,7 +168,8 @@ export class AdapterStatus implements OnInit {
   readonly grouped = signal(true);
   /** Instantie van de geopende adapter in 'All instances' (`?on=`). */
   readonly openOn = signal('');
-  readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
+  /** Configuratie van de geopende adapter (`?in=`), los van het configuratiefilter. */
+  readonly openIn = signal('');
   readonly snapshots = this.aggregator.snapshots;
   readonly responding = this.aggregator.responding;
   readonly missingInstances = computed(() =>
@@ -151,6 +237,102 @@ export class AdapterStatus implements OnInit {
   private statisticsRequest?: Subscription;
   private statusRequest?: Subscription;
 
+  protected readonly watchlist = inject(Watchlist);
+  readonly pollSeconds = computed(
+    () => (this.settings.value('refresh.interval')() * 1000 || POLL_INTERVAL) / 1000,
+  );
+  /** Sleutel van de instantie waarop je nu kijkt: 'all', een membersleutel of leeg. */
+  readonly currentInstance = computed(() => {
+    if (this.aggregated()) return ALL_MEMBERS;
+    const selected = this.cluster.selected();
+    return selected ? this.cluster.key(selected) : '';
+  });
+  readonly watching = computed<WatchRow[]>(() => {
+    this.watchlist.sampled();
+    const adapters = this.adapters();
+    const current = this.currentInstance();
+    const label = (key: string) => {
+      const member = this.cluster.members().find((m) => this.cluster.key(m) === key);
+      return member ? this.cluster.label(member) : key;
+    };
+    return this.watchlist.pins().map((pin) => {
+      const id = pinId(pin);
+      const same = (a: Adapter) => a.configuration === pin.configuration && a.name === pin.adapter;
+      let found: Adapter[] = [];
+      let where = 'this instance';
+      let elsewhere: WatchRow['elsewhere'];
+      if (current === ALL_MEMBERS) {
+        found = adapters.filter(
+          (a) =>
+            same(a) &&
+            (!pin.instance ||
+              pin.instance === ALL_MEMBERS ||
+              a.instance?.memberKey === pin.instance),
+        );
+        where =
+          !pin.instance || pin.instance === ALL_MEMBERS ? 'any instance' : label(pin.instance);
+      } else if (!pin.instance || pin.instance === current || pin.instance === ALL_MEMBERS) {
+        found = adapters.filter(same);
+        if (current) where = label(current);
+      } else {
+        elsewhere = { key: pin.instance, label: label(pin.instance) };
+        where = label(pin.instance);
+      }
+      const points = this.watchlist.points(id);
+      const last = points[points.length - 1];
+      return {
+        id,
+        pin,
+        found,
+        where,
+        elsewhere,
+        state: combinedState(found),
+        processed: found.reduce((sum, a) => sum + (a.messagesProcessed ?? 0), 0),
+        errors: found.reduce((sum, a) => sum + (a.messagesInError ?? 0), 0),
+        points,
+        detail:
+          last && last.perInstance.length > 1
+            ? last.perInstance
+                .map((p) => `${label(p.instance)}: ${rate(p.perMinute)} per minute`)
+                .join('\n')
+            : '',
+      };
+    });
+  });
+  /** Na elke verversing: tellerstanden van vastgepinde adapters bemonsteren. */
+  private readonly sampleWatched = effect(() => {
+    const t = this.loadedAt();
+    // Ook direct na het vastpinnen: de huidige stand is dan het eerste meetpunt.
+    this.watchlist.pins();
+    if (t === null) return;
+    untracked(() => {
+      const rounds = this.watching()
+        .filter((row) => row.found.length)
+        .map((row) => ({ id: row.id, counters: countersOf(row.found) }));
+      this.watchlist.sample(rounds, t, this.pollSeconds() * 1000 * 3);
+    });
+  });
+
+  /** Pin voor een rij: in All instances (gegroepeerd) 'all', anders de instantie van de rij. */
+  pinOf(configuration: string, name: string, adapter?: Adapter): Pin {
+    return {
+      configuration,
+      adapter: name,
+      instance: adapter?.instance?.memberKey ?? this.currentInstance(),
+    };
+  }
+
+  isPinned(pin: Pin): boolean {
+    return this.watchlist.isPinned(pin);
+  }
+
+  togglePin(pin: Pin): void {
+    const pinned = this.watchlist.toggle(pin);
+    this.notice.set(
+      pinned ? `Pinned ${pin.adapter} to Watching.` : `Unpinned ${pin.adapter} from Watching.`,
+    );
+  }
+
   readonly configurations = signal<Configuration[]>([]);
   readonly adapters = signal<Adapter[]>([]);
   readonly loaded = signal(false);
@@ -208,7 +390,7 @@ export class AdapterStatus implements OnInit {
   readonly selectedAdapter = computed(() =>
     this.adapters().find(
       (adapter) =>
-        adapter.configuration === this.configuration() &&
+        adapter.configuration === (this.openIn() || this.configuration()) &&
         adapter.name === this.selected() &&
         (!adapter.instance || !this.openOn() || adapter.instance.memberKey === this.openOn()),
     ),
@@ -220,10 +402,123 @@ export class AdapterStatus implements OnInit {
       this.aggregator.missing().map((s) => this.aggregator.ref(s.member)),
     ),
   );
-  readonly visibleGroups = computed(() => this.groups().slice(0, this.limit()));
+  /** Net als visibleAdapters: een geselecteerde groep buiten de pagina komt erbij (deep links). */
+  readonly visibleGroups = computed(() => {
+    const groups = this.groups();
+    const page = groups.slice(0, this.limit());
+    const configuration = this.openIn() || this.configuration();
+    const selected = this.selected()
+      ? groups.find((g) => g.name === this.selected() && g.configuration === configuration)
+      : undefined;
+    return selected && !page.includes(selected) ? [...page.slice(0, -1), selected] : page;
+  });
   readonly groupedView = computed(
     () => this.aggregated() && this.grouped() && !this.statisticsMode(),
   );
+  readonly tableRows = computed<StatusRow[]>(() =>
+    this.groupedView()
+      ? this.visibleGroups().map((group) => ({
+          key: 'group|' + group.id,
+          name: group.name,
+          configuration: group.configuration,
+          group,
+        }))
+      : this.visibleAdapters().map((adapter) => ({
+          key: this.rowKey(adapter),
+          name: adapter.name,
+          configuration: adapter.configuration,
+          adapter,
+        })),
+  );
+  readonly statusKey = (row: StatusRow) => row.key;
+  readonly statusName = (row: StatusRow) => row.name;
+  /** Simple: naam, configuratie, status, verwerkt en fouten. Advanced: ook opslag, receivers, ids. */
+  readonly columns = computed<TableColumn<StatusRow>[]>(() => {
+    const flatCluster = this.aggregated() && !this.groupedView();
+    const first = (row: StatusRow) => row.adapter ?? row.group?.rows[0];
+    return [
+      { key: 'name', label: 'Adapter' },
+      { key: 'configuration', label: 'Configuration' },
+      ...(flatCluster
+        ? [
+            {
+              key: 'instance',
+              label: 'Instance',
+              value: (row: StatusRow) => row.adapter?.instance?.memberLabel,
+            },
+          ]
+        : []),
+      { key: 'state', label: 'State' },
+      {
+        key: 'processed',
+        label: 'Processed',
+        align: 'end',
+        value: (row) =>
+          row.group
+            ? compact(row.group.processed)
+            : row.adapter?.messagesProcessed === undefined
+              ? undefined
+              : compact(row.adapter.messagesProcessed),
+      },
+      {
+        key: 'errors',
+        label: 'Errors',
+        align: 'end',
+        value: (row) => (row.group ? row.group.inError : row.adapter?.messagesInError),
+      },
+      {
+        key: 'errorStore',
+        label: 'Error store',
+        align: 'end',
+        advancedOnly: true,
+        value: (row) =>
+          row.group ? row.group.errorStore : (row.adapter?.errorStoreMessageCount ?? 0),
+      },
+      {
+        key: 'receivers',
+        label: 'Receivers',
+        align: 'end',
+        advancedOnly: true,
+        value: (row) => first(row)?.receivers?.length ?? 0,
+      },
+      {
+        key: 'id',
+        label: 'Id',
+        mono: true,
+        advancedOnly: true,
+        value: (row) => (row.group ? row.group.id : row.key),
+      },
+      { key: 'pin', label: 'Watch', align: 'end' },
+    ];
+  });
+  /** De gekozen rij volgt de URL (?adapter=&in=&on=), dus deep links openen het paneel. */
+  readonly selectedKey = computed<string | null>(() => {
+    if (this.statisticsMode() || !this.selected()) return null;
+    if (this.groupedView()) {
+      const configuration = this.openIn() || this.configuration();
+      const group = this.groups().find(
+        (g) => g.name === this.selected() && g.configuration === configuration,
+      );
+      return group ? 'group|' + group.id : null;
+    }
+    const adapter = this.selectedAdapter();
+    return adapter ? this.rowKey(adapter) : null;
+  });
+
+  selectRow(key: string | null): void {
+    if (key === null) {
+      this.updateQuery({ adapter: null, in: null, on: null });
+      return;
+    }
+    const row = this.tableRows().find((r) => r.key === key);
+    if (!row) return;
+    this.updateQuery({
+      adapter: row.name,
+      in: row.configuration === this.configuration() ? null : row.configuration,
+      on: row.adapter?.instance?.memberKey ?? null,
+    });
+  }
+
   readonly pipeStats = computed(() => metrics(this.statistics()?.durationPerPipe));
   readonly slowestFirst = signal(false);
   readonly durationBars = computed(() => pipeBars(this.pipeStats(), this.slowestFirst()));
@@ -335,6 +630,30 @@ export class AdapterStatus implements OnInit {
       )
       .slice(0, 5),
   );
+  /** Investigate per adapter in Needs attention: logs rond de laatste waarschuwing of fout. */
+  readonly investigateLinks = computed(() => {
+    const can = (name: string) => this.permissions().has(name);
+    const links = new Map<string, InvestigateLink[]>();
+    for (const adapter of this.needsAttention()) {
+      const moments = (adapter.messages ?? [])
+        .filter((message) => ['WARN', 'ERROR'].includes(message.level) && message.date)
+        .map((message) => message.date);
+      links.set(
+        this.rowKey(adapter),
+        investigateLinks(
+          {
+            configuration: adapter.configuration,
+            adapter: adapter.name,
+            at: moments.length ? Math.max(...moments) : undefined,
+            member: adapter.instance?.memberKey,
+            omitStatus: true,
+          },
+          can,
+        ),
+      );
+    }
+    return links;
+  });
   readonly attentionCount = computed(
     () => this.adapters().filter((adapter) => this.attention(adapter)).length,
   );
@@ -382,6 +701,10 @@ export class AdapterStatus implements OnInit {
       },
     ].filter((item) => this.permissions().has(item.permission)),
   );
+  /** Snelkoppelingen naar tools in het menu “Actions ▾” in plaats van een rij knoppen. */
+  readonly menu = computed<MenuItem[]>(() =>
+    this.shortcuts().map((item) => ({ id: item.path, label: item.label, icon: item.icon })),
+  );
   readonly compact = compact;
   readonly format = formatValue;
 
@@ -402,6 +725,7 @@ export class AdapterStatus implements OnInit {
         this.instanceFilter.set(name ? '' : (query.get('instance') ?? ''));
         this.grouped.set(query.get('view') !== 'flat');
         this.openOn.set(query.get('on') ?? '');
+        this.openIn.set(name ? '' : (query.get('in') ?? ''));
         const state = query.get('state');
         this.filter.set(
           name
@@ -418,12 +742,16 @@ export class AdapterStatus implements OnInit {
     this.destroy.onDestroy(() => clearInterval(this.poll));
   }
 
-  /** Poll alleen in 'All instances'; volgt wisselen via de switcher (zelfde component). */
+  /**
+   * Poll in 'All instances' en zolang er iets vastgepind is (anders geen doorvoer); volgt wisselen
+   * via de switcher (zelfde component).
+   */
   private readonly pollWhileAggregated = effect(() => {
-    const aggregated = this.aggregated();
+    const polling = this.aggregated() || this.watchlist.pins().length > 0;
+    const every = this.pollSeconds() * 1000;
     untracked(() => {
       clearInterval(this.poll);
-      this.poll = aggregated ? setInterval(() => this.refresh(), POLL_INTERVAL) : undefined;
+      this.poll = polling ? setInterval(() => this.refresh(), every) : undefined;
     });
   });
 
@@ -443,25 +771,6 @@ export class AdapterStatus implements OnInit {
       '/' +
       adapter.name
     );
-  }
-
-  isExpanded(group: ReplicaGroup): boolean {
-    return (
-      this.expandedGroups().has(group.id) ||
-      (!!this.selectedAdapter() && group.rows.includes(this.selectedAdapter()!))
-    );
-  }
-
-  toggleGroup(group: ReplicaGroup): void {
-    const open = this.isExpanded(group);
-    this.expandedGroups.update((all) => {
-      const next = new Set(all);
-      if (open) next.delete(group.id);
-      else next.add(group.id);
-      return next;
-    });
-    if (open && this.selectedAdapter() && group.rows.includes(this.selectedAdapter()!))
-      this.updateQuery({ adapter: null, on: null });
   }
 
   groupLabel(group: ReplicaGroup): string {
@@ -501,7 +810,7 @@ export class AdapterStatus implements OnInit {
 
   attentionQuery(adapter: Adapter): Record<string, string> {
     return {
-      configuration: adapter.configuration,
+      in: adapter.configuration,
       adapter: adapter.name,
       ...(adapter.instance ? { on: adapter.instance.memberKey } : {}),
     };
@@ -527,7 +836,7 @@ export class AdapterStatus implements OnInit {
 
   chooseConfiguration(value: string): void {
     this.limit.set(50);
-    this.updateQuery({ configuration: value || null, adapter: null });
+    this.updateQuery({ configuration: value || null, adapter: null, in: null, on: null });
   }
 
   changeSearch(value: string): void {
@@ -547,29 +856,6 @@ export class AdapterStatus implements OnInit {
 
   canBrowse(): boolean {
     return this.permissions().has('browseMessages') && this.permissions().has('browseMessage');
-  }
-
-  /** Adapters in fout staan open zonder dat de URL verandert; sluiten onthoudt de keuze. */
-  private readonly autoOpen = signal<ReadonlySet<string>>(new Set());
-
-  isOpen(adapter: Adapter): boolean {
-    if (this.statisticsMode()) return false;
-    return this.selectedAdapter() === adapter || this.autoOpen().has(this.rowKey(adapter));
-  }
-
-  toggleDetails(adapter: Adapter): void {
-    const key = this.rowKey(adapter);
-    if (this.autoOpen().has(key) && this.selectedAdapter() !== adapter) {
-      this.autoOpen.update((keys) => new Set([...keys].filter((item) => item !== key)));
-      return;
-    }
-    const current = this.selectedAdapter();
-    const closing = current === adapter;
-    this.updateQuery({
-      configuration: adapter.configuration,
-      adapter: closing ? null : adapter.name,
-      on: closing ? null : (adapter.instance?.memberKey ?? null),
-    });
   }
 
   attention(adapter: Adapter): boolean {
@@ -647,6 +933,10 @@ export class AdapterStatus implements OnInit {
       : `${value.toLocaleString('en-GB', { maximumFractionDigits: 2 })} ms`;
   }
 
+  runAction(path: string): void {
+    void this.router.navigateByUrl(path);
+  }
+
   refreshAll(): void {
     this.refresh();
     if (this.statisticsMode()) this.loadStatistics(this.configuration(), this.selected());
@@ -671,14 +961,6 @@ export class AdapterStatus implements OnInit {
           this.configurations.set(configurations);
           this.adapters.set(Object.values(adapters));
           this.loadedAt.set(Date.now());
-          if (!this.loaded())
-            this.autoOpen.set(
-              new Set(
-                this.adapters()
-                  .filter((adapter) => isErrorState(adapter.state))
-                  .map((adapter) => this.rowKey(adapter)),
-              ),
-            );
           this.loaded.set(true);
           this.refreshing.set(false);
           this.error.set('');
@@ -699,14 +981,6 @@ export class AdapterStatus implements OnInit {
     this.configurations.set(this.aggregator.configurations());
     this.adapters.set(this.aggregator.adapters());
     this.loadedAt.set(this.aggregator.completedAt() ?? Date.now());
-    if (!this.loaded())
-      this.autoOpen.set(
-        new Set(
-          this.adapters()
-            .filter((adapter) => isErrorState(adapter.state))
-            .map((adapter) => this.rowKey(adapter)),
-        ),
-      );
     this.loaded.set(true);
     this.refreshing.set(false);
     this.error.set(
@@ -714,25 +988,98 @@ export class AdapterStatus implements OnInit {
     );
   }
 
+  private readonly impactData = inject(ImpactData);
+  /** Openstaande lifecycle-actie met impactvoorbeeld, wacht op bevestiging. */
+  readonly pendingControl = signal<{
+    adapter: Adapter;
+    action: Lifecycle;
+    receiver?: Receiver;
+    impact: Impact;
+  } | null>(null);
+  readonly controlDialog = computed<Confirmation | null>(() => {
+    const pending = this.pendingControl();
+    if (!pending) return null;
+    const { adapter, action, receiver } = pending;
+    const subject = receiver ? 'receiver' : 'adapter';
+    const verb: Record<Lifecycle, string> = {
+      start: 'Start',
+      stop: 'Stop',
+      incthread: 'Increase threads of',
+      decthread: 'Decrease threads of',
+    };
+    return {
+      title:
+        action === 'start' || action === 'stop'
+          ? `${verb[action]} ${subject}?`
+          : `${action === 'incthread' ? 'Increase' : 'Decrease'} threads?`,
+      consequence: `${verb[action]} ${subject} “${receiver?.name ?? adapter.name}” in configuration “${adapter.configuration}”.`,
+      target: [
+        { label: 'Configuration', value: adapter.configuration },
+        { label: 'Adapter', value: adapter.name },
+        ...(receiver ? [{ label: 'Receiver', value: receiver.name }] : []),
+      ],
+      confirmLabel:
+        action === 'start' || action === 'stop'
+          ? `${verb[action]} ${subject}`
+          : action === 'incthread'
+            ? 'Increase threads'
+            : 'Decrease threads',
+      danger: action === 'stop',
+      impact: pending.impact,
+    };
+  });
+
   control(adapter: Adapter, action: Lifecycle, receiver?: Receiver): void {
     const permission = receiver ? 'updateReceiver' : 'updateAdapter';
     if (!this.permissions().has(permission) || this.activeAction() || this.stale()) return;
+    const destructive = action === 'stop' || action === 'decthread';
+    const finish = (impact: Impact) =>
+      withInstances(
+        withStage(impact, {
+          stage: this.api.stage(),
+          destructive,
+          name: adapter.name,
+        }),
+        adapter.instance ? [adapter.instance.memberLabel] : [],
+      );
+    this.pendingControl.set({ adapter, action, receiver, impact: finish(loadingImpact()) });
+    void (async () => {
+      const memberId = adapter.instance?.memberId;
+      // Verouderde status (ouder dan het verversinterval): eerst de adapter vers ophalen.
+      let current: Adapter | null = adapter;
+      if (this.impactData.stale(this.loadedAt()))
+        current = await this.impactData.adapter(adapter.configuration, adapter.name, memberId);
+      const inProcess = current
+        ? await this.impactData.inProcess(adapter.configuration, adapter.name, memberId)
+        : null;
+      const pending = this.pendingControl();
+      if (pending?.adapter !== adapter || pending.action !== action) return;
+      const fresh =
+        current && receiver
+          ? (current.receivers?.find((r) => r.name === receiver.name) ?? receiver)
+          : receiver;
+      this.pendingControl.set({
+        ...pending,
+        impact: finish(
+          current
+            ? adapterImpact({ adapter: current, action, receiver: fresh, inProcess })
+            : unknownImpact('the current adapter status could not be fetched.'),
+        ),
+      });
+    })();
+  }
+
+  confirmControl(): void {
+    const pending = this.pendingControl();
+    this.pendingControl.set(null);
+    if (!pending) return;
+    this.execute(pending.adapter, pending.action, pending.receiver);
+  }
+
+  private execute(adapter: Adapter, action: Lifecycle, receiver?: Receiver): void {
     const target = receiver
       ? `receiver “${receiver.name}” of adapter “${adapter.name}”`
       : `adapter “${adapter.name}”`;
-    const label: Record<Lifecycle, string> = {
-      start: 'Start',
-      stop: 'Stop',
-      incthread: 'Increase the number of threads of',
-      decthread: 'Decrease the number of threads of',
-    };
-    const where = adapter.instance ? ` on instance “${adapter.instance.memberLabel}”` : '';
-    if (
-      !window.confirm(
-        `${label[action]} ${target} in configuration “${adapter.configuration}”${where}?`,
-      )
-    )
-      return;
     this.activeAction.set(target);
     this.notice.set('');
     const path =

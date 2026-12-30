@@ -126,9 +126,7 @@ test('known deep links keep their existing hash path', async ({ page }) => {
   await currentApi(page);
   await page.goto(path + '#/logging/console/test.log');
   await expect(page.getByRole('heading', { name: 'test.log' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
-    'Log File',
-  );
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Log File');
   await expect(page).toHaveURL(/#\/logging\/console\/test\.log$/);
 });
 
@@ -185,24 +183,23 @@ test('filters a large list by receiver and attention, bounds rendering, and reta
   await currentApi(page, options);
   await page.goto(path + '#/status');
   await expect(page.getByText('132 adapters found')).toBeVisible();
-  await expect(page.getByRole('article')).toHaveCount(50);
+  const rows = page.getByTestId('adapter-table').locator('tbody tr');
+  await expect(rows).toHaveCount(50);
   await page.getByRole('button', { name: 'Show more' }).click();
-  await expect(page.getByRole('article')).toHaveCount(100);
+  await expect(rows).toHaveCount(100);
   await page.getByLabel('Search adapter or receiver').fill('UniekeReceiver');
-  await expect(page.getByRole('heading', { name: 'Adapter-103' })).toBeVisible();
-  await expect(page.getByRole('article')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Details and warnings' }).click();
-  await expect(page.getByText('UniekeReceiver')).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'Adapters' }).getByText('Stopped', { exact: true }),
-  ).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole('button', { name: 'Adapter-103', exact: true }).click();
+  const detail = page.getByRole('region', { name: 'Adapter-103' });
+  await expect(detail.getByText('UniekeReceiver')).toBeVisible();
+  await expect(detail.getByText('Stopped', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start receiver' })).toHaveCount(0);
   await page.getByLabel('State', { exact: true }).selectOption('attention');
-  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   options.adaptersStatus = 502;
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('may be outdated');
-  await expect(page.getByRole('heading', { name: 'Adapter-103' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Adapter-103', exact: true })).toBeVisible();
   await page.getByLabel('Configuration', { exact: true }).selectOption('Leeg');
   await expect(page.getByText('No adapters found for this selection.')).toBeVisible();
 });
@@ -266,7 +263,7 @@ test('task: open an adapter in a specific configuration via normal navigation', 
     .getByRole('link', { name: /^Adapter Status/ })
     .click();
   await page.getByLabel('Configuration', { exact: true }).selectOption('PaymentsDemo');
-  await page.getByRole('button', { name: 'Details and warnings' }).click();
+  await page.getByRole('button', { name: 'Echo', exact: true }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=Echo/);
   await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
 });
@@ -319,4 +316,41 @@ test('search leaves out pages the role may not open', async ({ page }) => {
     page.getByRole('listbox', { name: 'Search results' }).getByRole('option'),
   ).toHaveCount(0);
   await expect(page.getByText('No results for “Log Files”.')).toBeVisible();
+});
+
+test('palette: Recent group after visiting pages; observer sees no mutating actions', async ({
+  page,
+}) => {
+  await currentApi(page, duplicates);
+  await page.goto(path + '#/status?configuration=PaymentsDemo&adapter=Echo');
+  await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main menu' })
+    .getByRole('link', { name: 'Logging' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Logging' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  const recent = page.getByRole('group', { name: 'Recent' }).getByRole('option');
+  await expect(recent.nth(0)).toContainText('Logging');
+  await expect(recent.nth(1)).toContainText('Echo');
+  await expect(recent.nth(1)).toContainText('PaymentsDemo');
+  const field = page.getByRole('combobox', { name: 'Search page, configuration or adapter' });
+  await field.fill('>');
+  const actions = page.getByRole('group', { name: 'Actions' }).getByRole('option');
+  await expect(actions.first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Recent' })).toHaveCount(0);
+  await expect(
+    actions.filter({ hasText: /Stop adapter|Start adapter|Reload configuration/ }),
+  ).toHaveCount(0);
+  await field.fill('>stop echo');
+  await expect(page.getByText('No results for “>stop echo”.')).toBeVisible();
+  // Uitzetten en wissen in Console Settings.
+  await field.fill('>settings');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Console Settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear recent items' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Recent items cleared.' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Recent' })).toHaveCount(0);
 });

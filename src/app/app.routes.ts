@@ -5,6 +5,7 @@ import { ConfigurationsManage } from './configurations-manage';
 import { MessageDetail } from './message-detail';
 import { MessageStoreList } from './message-store-list';
 import { Icon } from './wearefrank/icon';
+import { SettingsService } from './settings/settings.service';
 
 @Component({
   imports: [Icon, RouterLink],
@@ -34,7 +35,16 @@ export class ConsolePage {
 export class SessionRoute {}
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'status' },
+  // Startpagina uit Console Settings; een ongeldige waarde valt in het register al terug op /status.
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: () => inject(SettingsService).value('navigation.startPage')(),
+  },
+  {
+    path: 'settings',
+    loadComponent: () => import('./settings/settings-page').then((m) => m.SettingsPage),
+  },
   {
     path: 'status',
     component: AdapterStatus,
