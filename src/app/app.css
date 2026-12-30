@@ -20,19 +20,11 @@
   top: 0;
   height: 100vh;
 }
-/* Het gele '!'-blok: altijd vierkant, ook naast lange instantienamen. */
+/* Het logo (ff-app-logo, product frank): altijd vierkant, ook naast lange instantienamen. */
 .brand-mark {
-  display: grid;
+  display: inline-flex;
   flex: 0 0 auto;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  aspect-ratio: 1;
   border-radius: var(--radius-sm);
-  background: var(--color-accent);
-  color: #000;
-  font: 800 1.25rem/1 var(--font-heading);
 }
 a.brand-mark:hover {
   text-decoration: none;
@@ -104,16 +96,7 @@ a.brand-mark:hover {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.nav-list a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-  font: 600 0.8125rem/1.2 var(--font-heading);
-}
+/* Menu-items zijn ff-nav-item (stijl en aria-current uit de library). */
 .nav-list a wf-icon {
   flex: none;
 }
@@ -126,14 +109,7 @@ a.brand-mark:hover {
   font: 500 0.6875rem/1.3 var(--font-ui);
 }
 .nav-list a:hover {
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
   text-decoration: none;
-}
-.nav-list a.active {
-  background: var(--color-accent-tint);
-  color: var(--color-ink);
-  font-weight: 700;
 }
 
 /* Werkruimte */
@@ -150,25 +126,7 @@ a.brand-mark:hover {
   padding: 20px 32px 0;
 }
 .breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8125rem;
-}
-.breadcrumb a {
-  color: var(--color-muted);
-  font-weight: 500;
-}
-.breadcrumb a:hover,
-.breadcrumb a:focus-visible {
-  text-decoration: underline;
-}
-.breadcrumb-sep {
-  color: var(--color-muted);
-}
-.breadcrumb strong {
-  color: var(--color-ink);
+  min-width: 0;
 }
 .topbar-tools {
   display: flex;
@@ -186,8 +144,12 @@ a.brand-mark:hover {
   outline: none;
 }
 .content:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.shell-banner {
+  display: block;
+  margin-bottom: 12px;
 }
 .loading {
   display: grid;
@@ -219,12 +181,9 @@ a.brand-mark:hover {
   margin: 0 0 16px;
   color: var(--color-muted);
 }
-.state-card .banner {
+.state-card ff-page-banner {
   width: 100%;
-  grid-template-columns: auto 1fr;
-}
-.state-card .banner--danger {
-  color: var(--color-danger-text);
+  margin-bottom: 16px;
 }
 
 .skip-link {
@@ -255,7 +214,7 @@ a.brand-mark:hover {
     transition:
       transform 0.2s ease,
       visibility 0.2s;
-    box-shadow: 0 8px 24px rgb(23 25 29 / 18%);
+    box-shadow: var(--shadow-modal);
   }
   .sidebar.open {
     transform: none;
@@ -271,7 +230,7 @@ a.brand-mark:hover {
     position: fixed;
     z-index: 29;
     inset: 0;
-    background: rgb(23 25 29 / 40%);
+    background: var(--scrim);
   }
   .topbar-brand {
     display: flex;
@@ -293,14 +252,8 @@ a.brand-mark:hover {
     /* Eigen regel onder logo en Menu, zodat de kruimel niet wordt afgeknipt. */
     order: 3;
     flex: 1 0 100%;
-    flex-wrap: nowrap;
-    min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-  }
-  .breadcrumb strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .content {
     padding: 12px 16px 24px;

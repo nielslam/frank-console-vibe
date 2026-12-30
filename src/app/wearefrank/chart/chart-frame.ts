@@ -128,7 +128,7 @@ let next = 0;
       padding: 4px 8px;
       border-radius: var(--radius-sm);
       background: var(--color-black);
-      color: #fff;
+      color: var(--color-on-action);
       font: 600 0.75rem/1.3 var(--font-ui);
       white-space: nowrap;
       pointer-events: none;

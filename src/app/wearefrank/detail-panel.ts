@@ -10,6 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { FfIconButton } from '@frankframework/ui-angular';
 import { Icon } from './icon';
 
 let nextId = 0;
@@ -26,7 +27,7 @@ const DRAWER = '(max-width: 1099px)';
  */
 @Component({
   selector: 'wf-detail-panel',
-  imports: [Icon],
+  imports: [FfIconButton, Icon],
   host: {
     '[class.wf-detail-panel--open]': 'open()',
     '[class.wf-detail-panel--drawer]': 'drawer()',
@@ -50,9 +51,9 @@ const DRAWER = '(max-width: 1099px)';
         <div class="wf-detail-panel__head">
           <h2 [id]="panelId() + '-title'">{{ heading() }}</h2>
           <button
-            type="button"
-            class="btn btn--ghost wf-detail-panel__close"
-            [attr.aria-label]="'Close details of ' + heading()"
+            ff-icon-button
+            class="wf-detail-panel__close"
+            [label]="'Close details of ' + heading()"
             (click)="close()"
           >
             <wf-icon name="close" [size]="16" />
@@ -106,7 +107,7 @@ const DRAWER = '(max-width: 1099px)';
       position: fixed;
       inset: 0;
       z-index: 30;
-      background: rgb(23 25 29 / 32%);
+      background: var(--scrim);
     }
     :host(.wf-detail-panel--drawer) .wf-detail-panel__body {
       position: fixed;

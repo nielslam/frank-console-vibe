@@ -11,6 +11,13 @@ import {
   model,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import {
+  FfTable,
+  FfTableCell,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { ViewMode } from '../settings/view-mode';
 import { DetailPanel } from './detail-panel';
 
@@ -48,20 +55,29 @@ export class DetailTemplate {
  */
 @Component({
   selector: 'wf-data-table',
-  imports: [NgTemplateOutlet, DetailPanel],
+  imports: [
+    NgTemplateOutlet,
+    DetailPanel,
+    FfTable,
+    FfTableCell,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+  ],
   host: { '[class.wf-data-table--with-detail]': '!!selectedRow()' },
   template: `
     <div class="wf-data-table__scroll">
-      <table class="wf-data-table__table">
+      <table ff-table class="wf-data-table__table">
         <caption class="visually-hidden">
           {{
             caption()
           }}
         </caption>
         <thead>
-          <tr>
+          <tr ff-header-row>
             @for (column of shownColumns(); track column.key) {
               <th
+                ff-header-cell
                 scope="col"
                 [style.width]="column.width ?? null"
                 [class.wf-data-table__end]="column.align === 'end'"
@@ -74,11 +90,13 @@ export class DetailTemplate {
         <tbody>
           @for (row of rows(); track rowKey()(row); let first = $first) {
             <tr
+              ff-row
               [class.wf-data-table__row--selected]="rowKey()(row) === selected()"
               (click)="onRowClick($event, row)"
             >
               @for (column of shownColumns(); track column.key; let firstColumn = $first) {
                 <td
+                  ff-cell
                   [class.wf-data-table__end]="column.align === 'end'"
                   [class.wf-data-table__mono]="column.mono"
                   [attr.data-label]="column.label"
@@ -102,7 +120,7 @@ export class DetailTemplate {
             </tr>
           } @empty {
             <tr>
-              <td class="wf-data-table__empty" [attr.colspan]="shownColumns().length">
+              <td ff-cell class="wf-data-table__empty" [attr.colspan]="shownColumns().length">
                 {{ emptyText() }}
               </td>
             </tr>
@@ -149,31 +167,9 @@ export class DetailTemplate {
       border-radius: var(--radius);
       background: var(--color-surface);
     }
-    .wf-data-table__table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: var(--table-font-size, 0.8125rem);
-    }
-    th,
-    td {
-      padding: var(--row-pad-y, 10px) var(--row-pad-x, 12px);
-      border-bottom: 1px solid var(--color-border);
-      text-align: left;
-      vertical-align: middle;
-    }
-    th {
-      color: var(--color-muted);
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    tbody tr:last-child td {
-      border-bottom: 0;
-    }
+    /* Rijen, kop en cellen komen van ff-table; hier alleen wat de library niet kent. */
     tbody tr {
       cursor: pointer;
-    }
-    tbody tr:hover {
-      background: var(--color-surface-subtle);
     }
     .wf-data-table__row--selected,
     .wf-data-table__row--selected:hover {

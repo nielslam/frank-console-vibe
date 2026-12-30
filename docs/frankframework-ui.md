@@ -1,0 +1,229 @@
+# Frank!Console op de Frank!Framework UI-library
+
+De console stapt over van eigen componenten (`src/app/wearefrank/`, ZWART-tokens in `src/styles.css`) naar
+de WeAreFrank / Frank!Framework UI-library: `@frankframework/ui-angular` en `@frankframework/ui-styles`.
+Bron: branch `black-action-colour` van [nielslam/ui](https://github.com/nielslam/ui/tree/black-action-colour),
+commit `bda7b96` (zwarte in plaats van indigo actiekleur). Die staat niet op npm; de tarballs zijn
+gevendord in `vendor/frankframework-ui/` (zie de README daar voor herbouwen en terugzetten naar npm).
+
+Dit document beschrijft wat de library biedt, hoe onze componenten en klassen daarop afbeelden, wat
+in stap 1 al is omgezet, het plan per schermgroep en de **knelpunten** die we onderweg tegenkomen.
+
+## Stap 1: wat er nu staat
+
+- **Pakketten**: `@frankframework/ui-angular` en `@frankframework/ui-styles` (0.1.0-next.3 @ bda7b96) via
+  `file:vendor/…tgz`, plus peers `@angular/aria` en `@angular/cdk` (^22.2, zelfde lijn als Angular 22).
+  Een `overrides`-regel laat ui-angular ook onze gevendorde ui-styles gebruiken.
+- **Stijlen**: de precompiled `ui.css` en `fonts.css` van de library, geïmporteerd in `src/styles.css`
+  (geen Tailwind in onze build, zie _Keuze: ui.css_). Google Fonts is weg: Inter, JetBrains Mono en
+  Poppins komen self-hosted mee (`@fontsource`).
+- **Lagen**: `@layer properties, theme, base, console, components, utilities;`. Onze eigen globale
+  element- en klassestijlen staan in `console`: boven de preflight (`base`), onder de componentklassen
+  van de library (`utilities`). Een `button[ff-button]` krijgt dus altijd de library-stijl; scoped
+  componentstijlen (ongelaagd) winnen van alles.
+- **Tokens**: onze oude namen (`--color-surface`, `--color-ink`, `--color-black`, `--color-danger-text`,
+  `--radius`, `--font-ui` …) zijn nu aliassen naar `--ff-*`. Daardoor werken licht/donker en dichtheid
+  van de library meteen in alle schermen. Eigen tokens die de library niet heeft: rijpadding van onze
+  tabellen (`--row-pad-*`, `--space-card`), grafiekkleuren (`--chart-*`, nu ook op `--ff-*`) en `--scrim`.
+- **Thema en dichtheid**: Console Settings → _Theme_ (System/Light/Dark, nieuw) en _Density_
+  (Compact/Comfortable). `ViewMode` zet `data-theme` en `data-density` op `<html>`; een klein inline
+  script in `index.html` doet dat al vóór de eerste paint (geen witte flits in donker). Density mapt
+  1-op-1 op de library (`compact` = app-dichtheid uit Penpot, `comfortable` = grotere controls en
+  Poppins-koppen). De standaard is nu **Compact** (library-advies voor apps); was Comfortable.
+- **Shell** (`app.html/.css/.ts`): logo = `ff-app-logo product="frank"` (vierkant, geel "!"), menu-items
+  = `a[ff-nav-item]` met `[current]` (zet `aria-current="page"`), broodkruimel = `nav[ff-breadcrumb]`,
+  Menu-knop en Sign in/Try again = `ff-button`, meldingen = `ff-page-banner`, "Go to Adapter Status" =
+  `a[ff-button] variant=secondary`. Lade op mobiel, focusbeheer, inert, Escape, instantiewisselaar,
+  zoekpalet, rechten en clusterfuncties zijn ongewijzigd.
+- **Gedeelde componenten** (selectors en API's gelijk gebleven, schermen hoeven niets te doen):
+
+| Ons component        | Nu gebouwd op                                                                             | Opmerking                                                                                                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wf-page-header`     | `ff-page-header` (titel + `header-actions`)                                               | Contextregel blijft van ons (`.wf-page-header__context`): de library kent alleen een tekst-`description`, wij projecteren chips.                                                               |
+| `wf-action-menu`     | `ff-menu-trigger` + `ff-menu` + `ff-menu-item` (CDK-menu)                                 | Toetsenbord, typeahead en focus-terug van de CDK; `danger` → `destructive`, `disabledReason` → `disabled` + `title` + kleine tekst. Menu staat in een overlay (pas in de DOM als het open is). |
+| `wf-status-chip`     | `ff-tag` met tone + statusglyph (● ▲ ✕ ◐ ○)                                               | Niet `ff-status-badge`: die heeft alleen vaste labels, wij projecteren eigen tekst.                                                                                                            |
+| `wf-dtap-chip`       | `ff-env-chip` (dev/test/acc/prod)                                                         | Andere stages (LOC, …) als neutrale `ff-tag` met eigen naam.                                                                                                                                   |
+| `wf-data-table`      | `table[ff-table]`, `tr[ff-header-row]`, `th[ff-header-cell]`, `tr[ff-row]`, `td[ff-cell]` | Rijkeuze, detailpaneel, Simple/Advanced-kolommen en mobiele kaartweergave blijven van ons.                                                                                                     |
+| `wf-detail-panel`    | eigen paneel; sluitknop = `ff-icon-button`                                                | Library heeft geen paneel naast een lijst dat op smal scherm een lade wordt.                                                                                                                   |
+| `app-confirm-dialog` | `ff-modal layout="confirm"` + `ff-button` + `ff-page-banner`                              | Gevolg = `subtitle` (dus `aria-describedby`), focus start op Cancel, achtergrondklik sluit niet.                                                                                               |
+
+## Keuze: ui.css in plaats van Tailwind in de build
+
+De library raadt Tailwind 4 aan (`@import 'tailwindcss'` + `tailwind.css`). Dat kan in `@angular/build`
+via PostCSS, maar wij gebruiken (nog) geen enkele Tailwind-utility in eigen templates: alle eigen CSS is
+component-CSS op tokens. Tailwind toevoegen levert dan alleen bouwtijd en een extra devDependency op.
+De precompiled `ui.css` bevat precies de tokens, de preflight en de klassen die de library-componenten
+gebruiken (≈ 70 kB, ≈ 12 kB gzip). Als we later in templates utilities willen (`bg-surface`, `px-inset-md`),
+stappen we over op Tailwind met `tailwind.css`; de lagenvolgorde in `styles.css` blijft dan gelijk.
+
+## Wat de library heeft
+
+Alle componenten zijn standalone, prefix `Ff…`, selector `ff-…` of een attribuut op een native element.
+
+- **Knoppen en acties**: `button/a[ff-button]` (primary, secondary, ghost, danger, danger-outline; sm/md/lg;
+  `loading`), `button[ff-icon-button]`, `ff-copy-button`, `[ff-toolbar]`.
+- **Status en labels**: `ff-status-badge` (healthy, needs-attention, starting-up, failed, nothing-deployed,
+  not-ready, starting), `ff-tag` (neutral, success, warning, error, info, indigo, brand), `ff-count-badge`,
+  `ff-file-type-tag`, `ff-check-mark`, `ff-tag-group`.
+- **DTAP**: `ff-env-chip`, `ff-env-stripe`, `ff-env-switcher`, `[ff-env-summary]`, `[ff-env-version]`.
+- **Meldingen**: `ff-page-banner` (info, success, warning, error), `ff-page-banner-grouped`,
+  `ff-toaster` + `FfToasts`, `ff-empty-state`, `ff-skeleton`, `ff-spinner`, `ff-progress-bar`,
+  `ff-progress-meter`, `ol[ff-stepper]`, `ol[ff-timeline]`.
+- **Layout en shell**: `ff-app-layout`, `ff-app-rail` + `[ff-rail-item]`, `ff-sidebar` (+ `-back`, `-app`,
+  `-divider`, `-nav`, `-toggle`), `a[ff-nav-item]`, `nav[ff-breadcrumb]`, `ff-page-header`,
+  `ff-page-section`, `ff-card`, `[ff-panel]`, `[ff-stack]`, `[ff-grid]`, `[ff-container]`, `hr[ff-divider]`,
+  `ff-app-logo`, `ff-avatar`, `ff-pane-layout`, `ff-split-view`, `ff-document-tabs`, `ff-accordion`,
+  `ff-disclosure`.
+- **Data**: `table[ff-table]` (+ rijen met uitklapdetail, sorteerbare kopcellen), `ff-table-container`,
+  `ff-data-grid` (kolommen, selectie, sortering, getypte cellen), `ff-pagination`, `ff-filter-toolbar`,
+  `dl[ff-key-value-list]`, `ff-stat`, `ff-tree`, `ff-feed`, `ff-reorder-list`, `ff-file-row`,
+  `code[ff-code]`, `ff-code-block`, `kbd[ff-kbd]`.
+- **Formulieren**: `ff-form-field` (label, hint, fout, `aria-*`), `input[ff-input]`, `textarea[ff-textarea]`,
+  `ff-password-input`, `input[type=time][ff-time-field]`, `ff-number-field`, `ff-input-group`, `ff-select`,
+  `ff-multi-select`, `ff-combobox`, `ff-search`, `ff-checkbox`, `ff-radio-group`, `ff-toggle`,
+  `ff-segmented-control`, `ff-slider`, `ff-file-drop-area`, `ff-calendar`, `ff-date-picker`,
+  `ff-date-range-picker`, `ff-date-time-picker`. Werken met `formControlName`, `ngModel` en `[(value)]`.
+- **Overlays**: `ff-modal`, `ff-drawer`, `[ff-menu-trigger]`/`[ff-menu]`/`ff-menu-item`/`ff-menu-group`/
+  `ff-submenu`, `[ff-context-menu]`, `[ff-popover-trigger]`/`ff-popover-panel`, `[ff-tooltip]`,
+  `ff-command-palette`.
+- **Tabs**: `[ff-tabs]`, `[ff-tab-list]`, `[ff-tab]`, `[ff-tab-panel]`.
+- **Overig**: `FfTheme` (thema/dichtheid-store), `provideFfMessages` (eigen teksten), `announce()`,
+  `chartColors`/`readChartColors` (grafiekpalet), `themeScript`.
+
+## Afbeelding: ons → library
+
+| Bij ons                                 | Library                                                                     | Status                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `.btn`                                  | `button[ff-button] variant="secondary"`                                     | stap 2+ (154× in 39 bestanden); `.btn` is nu al op library-tokens |
+| `.btn--primary`                         | `ff-button` (standaard `primary`, zwart)                                    | stap 2+                                                           |
+| `.btn--danger`                          | `ff-button variant="danger"`                                                | stap 2+                                                           |
+| `.btn--ghost`                           | `ff-button variant="ghost"`, of `ff-icon-button` bij alleen een icoon       | stap 2+                                                           |
+| `wf-status-chip`                        | `ff-tag` + glyph (nu); waar het een echte appstatus is `ff-status-badge`    | gedaan / per scherm                                               |
+| `wf-dtap-chip`                          | `ff-env-chip`                                                               | gedaan                                                            |
+| `.banner--info/success/warn/danger`     | `ff-page-banner status="info/success/warning/error"`                        | shell en bevestiging gedaan; 80× in 34 bestanden open             |
+| `.empty-state`                          | `ff-empty-state`                                                            | stap 2+ (46×)                                                     |
+| `.skeleton`                             | `ff-skeleton`                                                               | stap 2+                                                           |
+| `.panel`                                | `ff-card` / `[ff-panel]`                                                    | stap 2+                                                           |
+| `.table`, `.table-scroll`               | `table[ff-table]` in `ff-table-container`                                   | stap 2+ (55×)                                                     |
+| `wf-data-table`                         | `ff-table` (nu); later eventueel `ff-data-grid`                             | gedaan                                                            |
+| `wf-page-header`, `.page-header`        | `ff-page-header`                                                            | component gedaan; losse `.page-header` in schermen open           |
+| `.section-header`                       | `ff-page-section`                                                           | stap 2+                                                           |
+| `wf-action-menu`                        | `ff-menu`                                                                   | gedaan                                                            |
+| `<dialog class="modal">` (berichtactie) | `ff-modal`                                                                  | stap 2+                                                           |
+| `app-confirm-dialog`                    | `ff-modal layout="confirm"`                                                 | gedaan                                                            |
+| `app-command-palette`                   | `ff-command-palette`                                                        | open, zie knelpunten                                              |
+| `select`, `input`, `textarea`           | `ff-form-field` + `ff-select` / `input[ff-input]` / `textarea[ff-textarea]` | stap 2+ (≈ 120 velden)                                            |
+| zoekvelden                              | `ff-search`                                                                 | stap 2+                                                           |
+| `role="tablist"` (1×)                   | `[ff-tabs]`                                                                 | stap 2+                                                           |
+| `.code-chip`, `<code>`                  | `code[ff-code]`                                                             | stap 2+                                                           |
+| `kbd`                                   | `kbd[ff-kbd]`                                                               | stap 2+                                                           |
+| detail `<dl>`                           | `dl[ff-key-value-list]`                                                     | stap 2+                                                           |
+| eigen toasts/`role=status`              | `ff-toaster` + `FfToasts`                                                   | stap 2+                                                           |
+| menu links, logo, kruimel               | `ff-nav-item`, `ff-app-logo`, `ff-breadcrumb`                               | gedaan                                                            |
+| `data-density`, (nieuw) `data-theme`    | library-attributen                                                          | gedaan                                                            |
+
+### Geen library-equivalent (blijft van ons, op library-tokens)
+
+- **`wf-detail-panel`**: paneel naast de lijst ≥ 1100px, lade daaronder. `ff-drawer` is alleen overlay.
+- **Instantiebadge en -wisselaar** (clusterleden met bereikbaarheid, "All instances"): `ff-env-switcher`
+  is voor DTAP-omgevingen, niet voor replica's/leden. `ff-menu` kan het menu worden (stap 2).
+- **Grafieken** (`wearefrank/chart`: staaf, gestapeld, sparkline, stat): de library heeft alleen
+  `chartColors` en `ff-stat`. Onze grafieken lezen nu `--chart-*` op `--ff-*`.
+- **`wf-icon`**: eigen SVG-paden; de library gebruikt `@lucide/angular`. Overstap per icoon kan, de set
+  is al Lucide-achtig.
+- **`*wfAdvancedOnly`/`*wfSimpleOnly`**: weergavelogica, geen stijl.
+- **Impactvoorbeeld, volglijst, foutgroepen, XML-editor (Monaco)**: domeincomponenten; alleen restylen.
+
+## Plan per schermgroep (volgende stappen)
+
+1. **Stap 2 – Status en statistiek** (`adapter-status`, `statistics-overview`, `instances`, `watchlist`,
+   `investigate-panel`, grafieken): knoppen → `ff-button`, banners → `ff-page-banner`, kaarten →
+   `ff-card`, filters → `ff-search`/`ff-segmented-control`/`ff-filter-toolbar`, waar het past
+   `ff-status-badge`. Instantiewisselaar → `ff-menu`.
+2. **Stap 3 – Configuraties** (`configurations*`, `configuration-versions`, `-upload`, `-xml`):
+   uploadformulier op `ff-form-field` + `ff-file-drop-area`, versietabel op `ff-table`.
+3. **Stap 4 – Berichten en opslag** (`message-store*`, `message-detail`, `message-action-dialog`,
+   `error-groups`): dialoog → `ff-modal`, lijst op `ff-table`/`ff-data-grid` met `ff-pagination`.
+4. **Stap 5 – Logging en planning** (`log-*`, `logging`, `scheduler`, `job-form`, `trigger-form`,
+   `monitors`): formulieren op `ff-form-field`, `ff-select`, `ff-date-time-picker`, `ff-toggle`.
+5. **Stap 6 – Testen en Geavanceerd** (`testing*`, `test-pipeline`, `jdbc-*`, `jms`, `liquibase`,
+   `security-items`, `webservices`, …): formulieren en resultaattabellen; `ff-code-block` voor uitvoer.
+6. **Stap 7 – Opruimen**: `.btn`, `.banner*`, `.panel`, `.table`, `.empty-state`, globale
+   `input/select`-regels en de token-aliassen weg; nieuwe code alleen `--ff-*`. Eventueel Tailwind met
+   `tailwind.css` (dan verdwijnen Tailwinds standaardkleuren en vallen restjes op).
+
+Per scherm controleren (library-advies): Tab door alles, elke overlay open/dicht, donker thema,
+Comfortable-dichtheid, tests op rollen en namen in plaats van klassen.
+
+## Knelpunten
+
+Lopende lijst; met concrete voorbeelden. Library-issues horen in
+[frankframework/ui#26](https://github.com/frankframework/ui/issues/26).
+
+1. **Niet op npm.** `black-action-colour` staat alleen in een fork-branch; npm heeft `0.1.0-next.3` van
+   master (indigo actiekleur) met **hetzelfde versienummer**. Daarom gevendorde tarballs plus een
+   `overrides`-regel; zonder die regel trekt npm de master-`ui-styles` binnen naast onze ui-angular.
+2. **Bundelgrootte.** Initial JS van 650 kB naar 915 kB (+265 kB, gzip 155 → 213 kB). Grootste posten:
+   `@angular/cdk` ≈ 119 kB (overlay, dialog, menu, a11y), `tailwind-variants` + tailwind-merge ≈ 100 kB
+   (alleen om klassen samen te voegen, ook in de precompiled-variant), `@lucide/angular` ≈ 52 kB,
+   ui-angular + ui-styles ≈ 51 kB. Budget in `angular.json` verhoogd (waarschuwing 1.1 MB, fout 1.5 MB).
+   tailwind-variants draait runtime terwijl wij ui.css al precompiled hebben: een "class-only" build
+   zonder tailwind-merge zou veel schelen.
+3. **Globale stijlen botsen met componenten zonder `@layer`.** Onze oude regel `button { border; padding;
+min-height }` raakt ook knoppen _binnen_ library-componenten (sluitknop van `ff-modal`, uitklapknop in
+   `tr[ff-row]`). Opgelost met lagen en door de regel te beperken tot `.btn` en `button:not([class])`;
+   `input`/`textarea` slaan `[ff-input]`/`[ff-textarea]` over. Gevolg: eigen knoppen met alleen een
+   eigen klasse (bijv. `.instance-badge`) krijgen geen basisstijl meer en moeten die zelf hebben.
+4. **Menu's in een overlay.** `ff-menu` rendert pas bij openen, in `.cdk-overlay-container`. Unittests
+   die menu-items in het component zochten, moeten nu eerst openen (aangepast in `data-table.spec.ts`).
+   Uitgeschakelde items slaat de CDK-toetsenbordnavigatie over (`skipPredicate`): de reden
+   (`disabledReason`) is dan alleen met de muis (title) of visueel bereikbaar, niet met pijltjes.
+   Voorheen konden toetsenbordgebruikers ook het uitgeschakelde item met reden bereiken.
+5. **`ff-modal` zet focus op de dialoog zelf** (`autoFocus: 'dialog'`). Onze regel "focus op Annuleren"
+   (veilige standaard bij mutaties) vergt een `setTimeout` en een `querySelector` in de overlay; er is
+   geen `initialFocus`-optie. `role="alertdialog"` maakt de achtergrond niet-sluitbaar, maar onze tests en
+   schermlezers kennen de bevestiging als `dialog`; daarom `role=dialog` + `[dismissable]="false"`.
+   Een `ff-modal` beschrijft zich alleen via `subtitle` (`aria-describedby`); rijke inhoud (doelkaart,
+   impact) valt erbuiten.
+6. **Inhoudsprojectie in `@if`.** `ff-modal` heeft een `[footer]`-slot; met body en footer in één `@if`
+   projecteert Angular de footer niet (NG8011). Oplossing: twee aparte `@if`-blokken.
+7. **`ff-page-header` kent alleen een tekst-`description`.** Wij hebben een contextregel met chips
+   (configuratie, instantie, aantallen). Die staat nu als eigen regel onder het library-blok, niet in
+   het library-blok zelf. Een `[header-description]`-slot zou dit oplossen.
+8. **`ff-status-badge` heeft vaste labels.** Alleen `label` als tekst, geen projectie, en de zeven
+   canonieke statussen. Onze chips tonen vaak eigen tekst ("Connected", "3 errors", "Running"). Daarom
+   `ff-tag` + glyph (via CSS, zodat `textContent` alleen het label is en tests op tekst blijven werken).
+9. **`ff-env-chip` kent alleen dev/test/acc/prod.** Frank-stages als `LOC` of klantspecifieke namen
+   vallen erbuiten; wij tonen die als neutrale `ff-tag`. Ook de `aria`-naam ("Test") wijkt af van
+   de stage in `dtap.stage` ("TST").
+10. **Dichtheid betekent iets anders.** Library-`comfortable` is bedoeld voor docs en landingspagina's
+    (44px-controls, Poppins-koppen); onze oude "Comfortable" was alleen ruimere tabelrijen. Daarom is
+    de standaard nu Compact. Wie Comfortable had opgeslagen, krijgt nu flink grotere controls.
+11. **Twee bronnen voor het thema.** `FfTheme` bewaart zijn eigen keuze (`ff-theme`/`ff-density` in
+    localStorage) en schrijft zelf `data-density` bij elke wijziging. Met Console Settings als bron
+    zouden die elkaar overschrijven; we gebruiken `FfTheme` daarom niet en zetten de attributen zelf
+    (plus een eigen pre-paint script i.p.v. `themeScript`). Een store-optie "geen opslag" zou helpen.
+    `createThemeStore` roept ook `matchMedia` aan zonder te controleren of die bestaat (jsdom-tests).
+12. **Geen paneel naast een lijst.** `ff-drawer` is altijd een overlay; ons detailpaneel (naast de
+    tabel ≥ 1100px, lade daaronder) blijft eigen code.
+13. **Instantiewisselaar.** `ff-env-switcher` is DTAP-specifiek (radiogroep van omgevingen); voor
+    clusterleden met bereikbaarheid en "All instances" is er niets. Blijft eigen code.
+14. **Hardgecodeerde kleuren in schermen.** Donker thema werkt via de aliassen, maar losse `#fff`/`rgb()`
+    in scherm-CSS (o.a. `configuration-upload.css` 4×, `investigate-panel.ts` 4×, `instances.ts` 3×,
+    `adapter-status.css` 3×, `impact-preview.ts` 2×) blijven licht. Opruimen per schermgroep.
+15. **Iconen.** De library gebruikt Lucide als Angular-componenten (`<svg lucideX>`), wij `wf-icon` met
+    eigen paden. Twee iconensets naast elkaar tot we overstappen.
+16. **Tailwind-namen niet bruikbaar in onze templates.** Met ui.css zitten alleen de klassen die de
+    library zelf gebruikt in de CSS; `class="gap-2"` in een eigen template werkt alleen toevallig. Wie
+    utilities wil, moet naar Tailwind in de build (zie _Keuze: ui.css_).
+17. **`class` is een input.** Op library-elementen is `class` een input (`hostClass`) die met
+    tailwind-merge wordt samengevoegd. Statische klassen werken, maar `[class]="…"` vervangt de
+    componentklassen niet zoals je zou verwachten; gebruik `[class.x]` of zet de klasse op een wrapper.
+18. **Template-referenties op library-knoppen.** `<button #menuButton ff-button>` is een component:
+    `viewChild<ElementRef>('menuButton')` geeft dan de `FfButton`-instantie, geen `ElementRef`. Focus
+    teruggeven aan de Menu-knop na Escape faalde daardoor stil (gevangen door `overview.spec.ts`);
+    oplossing `viewChild('menuButton', { read: ElementRef })`. Let hierop bij elke omgezette knop.
+19. **Knoppen met alleen een eigen klasse verloren hun basisstijl** (zie 3). Voorbeeld: de zoekknop
+    in de bovenbalk werd 22px hoog en faalde de axe-regel *target-size* (≥ 24px); nu `ff-button
+    variant="secondary"`. Nog te controleren: `.log-line__num`, `.investigate__item`, `.sort` in
+    statistiek; die krijgen alleen `cursor: pointer` uit de basislaag.

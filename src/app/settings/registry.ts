@@ -110,14 +110,26 @@ export const SETTINGS = [
     ],
   }),
   choice({
+    key: 'appearance.theme',
+    label: 'Theme',
+    description: 'Light or dark colours. System follows the setting of your operating system.',
+    section: 'appearance',
+    default: 'system',
+    options: [
+      { value: 'system', label: 'System' },
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' },
+    ],
+  }),
+  choice({
     key: 'appearance.density',
     label: 'Density',
-    description: 'Spacing of tables and lists.',
+    description: 'Size of controls and spacing of tables and lists.',
     section: 'appearance',
-    default: 'comfortable',
+    default: 'compact',
     options: [
-      { value: 'comfortable', label: 'Comfortable' },
-      { value: 'compact', label: 'Compact', description: 'More rows on screen.' },
+      { value: 'compact', label: 'Compact', description: 'More rows on screen; for daily use.' },
+      { value: 'comfortable', label: 'Comfortable', description: 'Larger controls and spacing.' },
     ],
   }),
   choice({

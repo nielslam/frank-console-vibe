@@ -101,11 +101,17 @@ describe('shared calm components', () => {
   });
 
   it('renders the page header with one primary action and an Actions menu', () => {
-    const { el } = render();
+    const { fixture, el } = render();
     expect(el.querySelector('h1')?.textContent).toBe('Adapters');
     expect(el.querySelector('.wf-page-header__context')?.textContent?.trim()).toBe('2 adapters');
     expect(el.querySelectorAll('.btn--primary').length).toBe(1);
-    const menu = [...el.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
+    // Het menu (ff-menu, CDK-overlay) staat pas in de DOM als het open is.
+    expect(document.querySelectorAll('[role="menuitem"]').length).toBe(0);
+    el.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!.click();
+    fixture.detectChanges();
+    const menu = [...document.querySelectorAll('[role="menuitem"]')].map((i) =>
+      i.textContent?.trim(),
+    );
     expect(menu).toEqual(['Reload']);
   });
 });

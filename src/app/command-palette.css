@@ -23,7 +23,7 @@
   box-shadow: var(--shadow-modal);
 }
 .palette::backdrop {
-  background: rgb(238 240 242 / 75%);
+  background: var(--scrim);
 }
 .field {
   position: relative;
@@ -166,6 +166,6 @@ input[type='search']::-webkit-search-cancel-button {
   padding: 10px 14px;
   border-radius: var(--radius);
   background: var(--color-ink);
-  color: var(--color-surface, #fff);
+  color: var(--color-surface);
   font-size: 0.8125rem;
 }

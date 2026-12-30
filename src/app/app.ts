@@ -35,6 +35,15 @@ import { RecentItems } from './recent-items';
 import { InstancePicker } from './instance-picker';
 import { NAVIGATION, menuItemFor, navLabel, navigation, permitted } from './search-index';
 import { Aggregator } from './aggregator';
+import {
+  FfAppLogo,
+  FfBreadcrumb,
+  FfBreadcrumbItem,
+  FfBreadcrumbLink,
+  FfButton,
+  FfNavItem,
+  FfPageBanner,
+} from '@frankframework/ui-angular';
 import { DtapChip } from './wearefrank/dtap-chip';
 import { Icon } from './wearefrank/icon';
 import { StatusChip } from './wearefrank/status-chip';
@@ -162,6 +171,13 @@ const ICONS: Record<string, string> = {
   imports: [
     CommandPalette,
     DtapChip,
+    FfAppLogo,
+    FfBreadcrumb,
+    FfBreadcrumbItem,
+    FfBreadcrumbLink,
+    FfButton,
+    FfNavItem,
+    FfPageBanner,
     Icon,
     InstancePicker,
     NgTemplateOutlet,
@@ -228,7 +244,7 @@ export class App implements OnInit {
   );
   /** Open lade: modaal; de rest van de pagina is inert zodat Tab in het menu blijft. */
   readonly drawerOpen = computed(() => this.menuOpen() && this.narrow());
-  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
+  private readonly menuButton = viewChild('menuButton', { read: ElementRef });
 
   private readonly palette = viewChild(CommandPalette);
   /** Ctrl/Cmd+K tijdens het laden gaat niet verloren: het zoekvenster opent zodra de shell klaar is. */
@@ -256,7 +272,12 @@ export class App implements OnInit {
       this.typedAhead = '';
       this.submitAhead = false;
       this.pendingPalette.set(!this.bare());
-    } else if (this.pendingPalette() && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+    } else if (
+      this.pendingPalette() &&
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
       // Typen vóór het zoekvenster er is: bewaren en straks invullen.
       event.preventDefault();
       this.typedAhead += event.key;
