@@ -1,6 +1,6 @@
-# Pariteitsrapport Frank!Console · #13
+# Pariteitsrapport
 
-Uitvoering van de [functionele baseline](console-parity.md) tegen **Frank!Framework 10.3.0** (`frankframework/frankframework:10.3.0@sha256:b0834456…`, `compose.issue4.yml`) met dezelfde synthetische testdata voor beide consoles:
+Uitvoering van de [functionele baseline](console-parity.md) tegen **Frank!Framework 10.3.0** (`frankframework/frankframework:10.3.0@sha256:b0834456…`, `compose.yml`) met dezelfde synthetische testdata voor beide consoles:
 
 - **Upstream-console**: de console uit het Frank-image, via `tools/serve.mjs` op `/iaf/gui-upstream/` (zelfde origin, zelfde sessie, zelfde API).
 - **Nieuwe console**: de productiebuild uit `dist/` op `/iaf/gui/`.
@@ -184,7 +184,7 @@ Vergeleken: schermafdrukken van de nieuwe console op 1440×900 (Status met uitge
 ## Opnieuw uitvoeren
 
 ```sh
-docker compose -p frank-console-issue4 -f compose.issue4.yml up -d
+npm run up   # docker compose up -d
 npm run check
 npm run test:live                      # inclusief parity.spec.ts en accessibility.spec.ts
 PARITY_OUT=/tmp npm run test:live -- parity.spec.ts   # schrijft parity-<rol>.json

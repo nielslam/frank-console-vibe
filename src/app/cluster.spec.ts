@@ -21,7 +21,7 @@ import { buildIndex, search } from './search-index';
 const replica = (n: number, extra: Partial<ClusterMember> = {}): ClusterMember => ({
   id: `uuid-${n}`,
   name: 'FrankCluster',
-  address: `frank-cluster-frank-${n}.frank-cluster_bus:5701`,
+  address: `frank-console-vibe-cluster-frank-${n}.frank-console-vibe-cluster_bus:5701`,
   type: 'worker',
   attributes: { name: `host${n}`, version: '10.3.0' },
   ...extra,
@@ -31,25 +31,28 @@ const replicas = [replica(1, { selectedMember: true }), replica(2)];
 describe('cluster member selection', () => {
   it('keeps duplicate instance names apart by host, with a stable key', () => {
     expect(replicas.map((m) => memberLabel(m, replicas))).toEqual([
-      'FrankCluster (frank-cluster-frank-1)',
-      'FrankCluster (frank-cluster-frank-2)',
+      'FrankCluster (frank-console-vibe-cluster-frank-1)',
+      'FrankCluster (frank-console-vibe-cluster-frank-2)',
     ]);
     expect(replicas.map((m) => memberKey(m, replicas))).toEqual([
-      'frank-cluster-frank-1',
-      'frank-cluster-frank-2',
+      'frank-console-vibe-cluster-frank-1',
+      'frank-console-vibe-cluster-frank-2',
     ]);
   });
 
   it('uses the name when unique and the UUID as last resort', () => {
     const named = [replica(1, { name: 'FrankA' }), replica(2, { name: 'FrankB' })];
     expect(memberKey(named[1], named)).toBe('FrankB');
-    const clash = [replica(1), replica(2, { address: 'frank-cluster-frank-1.other:5701' })];
+    const clash = [
+      replica(1),
+      replica(2, { address: 'frank-console-vibe-cluster-frank-1.other:5701' }),
+    ];
     expect(memberKey(clash[1], clash)).toBe('uuid-2');
   });
 
   it('resolves a deep link by id, key, address, container name or unique name', () => {
     expect(resolveMember(replicas, 'uuid-2')?.id).toBe('uuid-2');
-    expect(resolveMember(replicas, 'frank-cluster-frank-2')?.id).toBe('uuid-2');
+    expect(resolveMember(replicas, 'frank-console-vibe-cluster-frank-2')?.id).toBe('uuid-2');
     expect(resolveMember(replicas, replicas[1].address)?.id).toBe('uuid-2');
     expect(resolveMember(replicas, 'host2')?.id).toBe('uuid-2');
     // Ambigu: twee members heten FrankCluster.
@@ -68,12 +71,12 @@ describe('cluster member selection', () => {
     const parse = (url: string) => new DefaultUrlSerializer().parse(url);
     memberParam.key = '';
     expect(serializer.serialize(parse('/status'))).toBe('/status');
-    memberParam.key = 'frank-cluster-frank-2';
+    memberParam.key = 'frank-console-vibe-cluster-frank-2';
     expect(serializer.serialize(parse('/logging?x=1'))).toBe(
-      '/logging?x=1&member=frank-cluster-frank-2',
+      '/logging?x=1&member=frank-console-vibe-cluster-frank-2',
     );
     expect(serializer.serialize(parse('/status?member=other'))).toBe('/status?member=other');
-    expect(serializer.serialize(new UrlTree())).toBe('/?member=frank-cluster-frank-2');
+    expect(serializer.serialize(new UrlTree())).toBe('/?member=frank-console-vibe-cluster-frank-2');
     memberParam.key = '';
   });
 });
@@ -176,20 +179,20 @@ describe('ClusterService', () => {
   it('selects the requested member by posting it as the session target', () => {
     const { cluster, http } = setup();
     let done = false;
-    cluster.sync('frank-cluster-frank-2').subscribe(() => (done = true));
+    cluster.sync('frank-console-vibe-cluster-frank-2').subscribe(() => (done = true));
     http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
     const post = http.expectOne((r) => r.method === 'POST');
     expect(post.request.body).toEqual({ id: 'uuid-2' });
     post.flush('', { status: 202, statusText: 'Accepted' });
     expect(done).toBe(true);
     expect(cluster.selected()?.id).toBe('uuid-2');
-    expect(memberParam.key).toBe('frank-cluster-frank-2');
+    expect(memberParam.key).toBe('frank-console-vibe-cluster-frank-2');
     http.verify();
   });
 
   it('sets the target once per session, then only when the server reports another one', () => {
     const { cluster, http } = setup();
-    cluster.sync('frank-cluster-frank-1').subscribe();
+    cluster.sync('frank-console-vibe-cluster-frank-1').subscribe();
     http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
     // Een nieuwe sessie heeft nog geen echt doel: altijd één keer zetten.
     http.expectOne((r) => r.method === 'POST').flush('');
@@ -216,7 +219,7 @@ describe('ClusterService', () => {
     expect(cluster.aggregated()).toBe(true);
     expect(memberParam.key).toBe('all');
     // Een instantie kiezen zoomt in, ?member=all gaat terug.
-    cluster.sync('frank-cluster-frank-2').subscribe();
+    cluster.sync('frank-console-vibe-cluster-frank-2').subscribe();
     http.expectOne((r) => r.url.endsWith('cluster/members')).flush(replicas);
     http.expectOne((r) => r.method === 'POST').flush('');
     expect(cluster.aggregated()).toBe(false);
@@ -272,7 +275,7 @@ describe('search palette with instances', () => {
   it('finds instances and tags adapters with the instance', () => {
     const index = buildIndex({
       permissions: new Set(['getAdapters']),
-      environment: { stage: 'LOC', instance: 'FrankCluster (frank-cluster-frank-2)' },
+      environment: { stage: 'LOC', instance: 'FrankCluster (frank-console-vibe-cluster-frank-2)' },
       adapters: [{ configuration: 'Payments', name: 'Echo' }],
       instances: replicas.map((m) => ({
         key: memberKey(m, replicas),
@@ -285,11 +288,11 @@ describe('search palette with instances', () => {
     const found = search(index, 'host2');
     expect(found[0]).toMatchObject({
       group: 'Instances',
-      title: 'FrankCluster (frank-cluster-frank-2)',
-      url: '/status?member=frank-cluster-frank-2',
+      title: 'FrankCluster (frank-console-vibe-cluster-frank-2)',
+      url: '/status?member=frank-console-vibe-cluster-frank-2',
     });
     expect(search(index, 'echo')[0].context).toBe(
-      'Payments · FrankCluster (frank-cluster-frank-2) · LOC',
+      'Payments · FrankCluster (frank-console-vibe-cluster-frank-2) · LOC',
     );
   });
 });

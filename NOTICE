@@ -14,7 +14,7 @@ API-contracten, rechtenamen (discovery-linknamen) en menuteksten van:
   under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
   CONDITIONS OF ANY KIND, either express or implied.
 
-De lokale testinstantie (compose.issue4.yml) draait het ongewijzigde image
+De lokale testinstantie (compose.yml) draait het ongewijzigde image
 frankframework/frankframework:10.3.0; de upstream-console die tijdens de proefuitrol
 op /iaf/gui-upstream/ en in de terugvalstand op /iaf/gui/ verschijnt, wordt door die
 container geleverd onder de eigen LICENSE en NOTICE van het Frank!Framework.

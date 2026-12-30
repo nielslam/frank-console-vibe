@@ -14,7 +14,7 @@ import { buildIndex } from './search-index';
 const member = (n: number): ClusterMember => ({
   id: `uuid-${n}`,
   name: 'FrankCluster',
-  address: `frank-cluster-frank-${n}.bus:5701`,
+  address: `frank-console-vibe-cluster-frank-${n}.bus:5701`,
   type: 'worker',
 });
 const adapter = (name: string, extra: Partial<StatusAdapter> = {}): StatusAdapter => ({

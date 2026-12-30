@@ -36,7 +36,7 @@ export const MEMBER_TIMEOUT = 8000;
 /** Overzicht en ledenlijst verversen elke 30 seconden. */
 export const POLL_INTERVAL = 30000;
 
-/** Hostdeel van het Hazelcast-adres: `frank-cluster-frank-1.frank-cluster_bus:5701` → `frank-cluster-frank-1`. */
+/** Hostdeel van het Hazelcast-adres: `project-frank-1.project_bus:5701` → `project-frank-1`. */
 export function memberHost(member: Pick<ClusterMember, 'address'>): string {
   return member.address.replace(/:\d+$/, '').split('.')[0] || member.address;
 }

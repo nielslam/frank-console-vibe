@@ -46,3 +46,15 @@ Thumbs.db
 # Browser check output
 /playwright-report/
 /test-results/
+/blob-report/
+/playwright/.cache/
+
+# Losse hulpbestanden en screenshots
+.shot-tmp*
+*.tmp
+/*.png
+/*.mjs
+!/eslint.config.mjs
+.env
+.env.*
+*.local

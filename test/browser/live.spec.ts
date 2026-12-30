@@ -21,7 +21,7 @@ test.describe('signed-in Observer', () => {
     await expect(
       page
         .getByRole('complementary', { name: 'Primary navigation' })
-        .getByText('FrankConsoleIssue4', { exact: true }),
+        .getByText('FrankVibe', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('LOC', { exact: true })).toBeVisible();
     await expect(page.getByText('10.3.0', { exact: true })).toBeVisible();
@@ -300,7 +300,7 @@ test.describe('configuration management', () => {
     if (!(await loaded())) {
       const upload = await api.post('/iaf/api/configurations', {
         multipart: {
-          datasource: 'jdbc/frankconsoleissue4',
+          datasource: 'jdbc/frankvibe',
           multiple_configs: 'false',
           activate_config: 'true',
           automatic_reload: 'false',
@@ -338,7 +338,7 @@ test.describe('configuration management', () => {
       await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
       await page.getByRole('link', { name: 'Upload Configuration' }).click();
       await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText(
-        'jdbc/frankconsoleissue4',
+        'jdbc/frankvibe',
       );
 
       // Bestand zonder BuildInfo: concreet geweigerd vóór verzenden.
@@ -836,7 +836,7 @@ test.describe('testing section (#11)', () => {
       await page.getByLabel('Value 1').fill('console');
       await page.getByRole('button', { name: 'Run…' }).click();
       const dialog = page.getByRole('dialog', { name: 'Run pipeline' });
-      await expect(dialog).toContainText('FrankConsoleIssue4 · LOC');
+      await expect(dialog).toContainText('FrankVibe · LOC');
       const response = page.waitForResponse((r) => r.url().endsWith('/iaf/api/test-pipeline'));
       await dialog.getByRole('button', { name: 'Run' }).click();
       expect((await response).status()).toBe(200);
@@ -918,7 +918,7 @@ test.describe('testing section (#11)', () => {
       await page.goto(path + '#/testing/ladybug');
       await expect(page.locator('iframe')).toHaveAttribute(
         'src',
-        '/iaf/ladybug/?filter-application=FrankConsoleIssue4',
+        '/iaf/ladybug/?filter-application=FrankVibe',
       );
     });
   });
@@ -951,15 +951,13 @@ test.describe('advanced tools (#12)', () => {
         }),
       ).toBeVisible();
 
-      await page.goto(path + '#/ibisstore-summary?datasource=jdbc/frankconsoleissue4');
-      await expect(
-        page.getByRole('heading', { name: 'Summary · jdbc/frankconsoleissue4' }),
-      ).toBeVisible();
+      await page.goto(path + '#/ibisstore-summary?datasource=jdbc/frankvibe');
+      await expect(page.getByRole('heading', { name: 'Summary · jdbc/frankvibe' })).toBeVisible();
       await expect(page.getByRole('rowheader', { name: 'invoices' })).toBeVisible();
 
       await page.goto(path + '#/security-items');
       await expect(page.getByText('IbisObserver · your role')).toBeVisible();
-      await expect(page.getByRole('rowheader', { name: 'jdbc/frankconsoleissue4' })).toBeVisible();
+      await expect(page.getByRole('rowheader', { name: 'jdbc/frankvibe' })).toBeVisible();
 
       await page.goto(path + '#/webservices');
       await expect(page.getByRole('rowheader', { name: '/advanced/ping' })).toBeVisible();
@@ -974,7 +972,7 @@ test.describe('advanced tools (#12)', () => {
       // De server blijft beslissen, ook buiten de UI om.
       const denied = await page.request.post('/iaf/api/jdbc/query', {
         data: {
-          datasource: 'jdbc/frankconsoleissue4',
+          datasource: 'jdbc/frankvibe',
           query: 'select 1',
           queryType: 'AUTO',
           resultType: 'csv',
@@ -1004,7 +1002,7 @@ test.describe('advanced tools (#12)', () => {
     }) => {
       await page.goto(path + '#/jdbc/execute-query');
       await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText(
-        'jdbc/frankconsoleissue4',
+        'jdbc/frankvibe',
       );
       await chooseOption(page, 'Result format', 'json');
       await page.getByLabel('Query', { exact: true }).fill('select count(*) as N from IBISSTORE');
@@ -1016,12 +1014,12 @@ test.describe('advanced tools (#12)', () => {
         .fill('create table if not exists CONSOLE_PARITY_TMP (ID INT)');
       await page.getByRole('button', { name: 'Run…' }).click();
       const dialog = page.getByRole('dialog', { name: 'Execute Query' });
-      await expect(dialog).toContainText('FrankConsoleIssue4 · LOC');
+      await expect(dialog).toContainText('FrankVibe · LOC');
       await dialog.getByRole('button', { name: 'Execute Query' }).click();
       await expect(page.getByRole('heading', { name: 'Result' })).toBeVisible();
 
       await page.goto(
-        path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=CONSOLE_PARITY_TMP',
+        path + '#/jdbc/browse-tables?datasource=jdbc/frankvibe&table=CONSOLE_PARITY_TMP',
       );
       await expect(page.getByRole('heading', { name: '0 rows' })).toBeVisible();
     });
@@ -1032,7 +1030,7 @@ test.describe('advanced tools (#12)', () => {
 
     test('browses IBISSTORE and generates Liquibase SQL without running it', async ({ page }) => {
       await page.goto(
-        path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=IBISSTORE&maxRow=3',
+        path + '#/jdbc/browse-tables?datasource=jdbc/frankvibe&table=IBISSTORE&maxRow=3',
       );
       await expect(page.getByRole('heading', { name: '3 rows' })).toBeVisible();
       await page.goto(path + '#/liquibase');
@@ -1049,7 +1047,7 @@ test.describe('advanced tools (#12)', () => {
       );
       // Genereren voert de changelog niet uit: de tabel bestaat niet.
       await page.goto(
-        path + '#/jdbc/browse-tables?datasource=jdbc/frankconsoleissue4&table=CONSOLE_PARITY_DEMO',
+        path + '#/jdbc/browse-tables?datasource=jdbc/frankvibe&table=CONSOLE_PARITY_DEMO',
       );
       await expect(page.getByRole('alert')).toBeVisible();
     });

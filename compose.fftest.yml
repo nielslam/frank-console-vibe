@@ -6,9 +6,12 @@
 # Vereist: docker login private.docker.nexus.frankframework.org
 # Het image bestaat alleen voor amd64; op Apple Silicon draait het via emulatie.
 #
-#   docker compose -p frank-fftest -f compose.fftest.yml up -d
+#   npm run up:fftest   (= docker compose -f compose.fftest.yml up -d)
+#
+# Zwaar: twee volledige FF!Test-webapps onder amd64-emulatie; reken op minuten opstarttijd
+# en enkele GB geheugen. Optioneel, de standaardtests hebben dit niet nodig.
 #   open http://127.0.0.1:18095/  (admin / admin)
-name: frank-fftest
+name: frank-console-vibe-fftest
 services:
   console:
     image: frankframework/frank-console:10.3.0

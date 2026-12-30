@@ -143,7 +143,7 @@ async function mockApi(
           data: [
             {
               domain: 'JDBC',
-              destination: 'jdbc:h2:mem:issue4',
+              destination: 'jdbc:h2:mem:frankvibe',
               adapterName: 'PaymentEcho',
               componentName: 'Query-sender',
               direction: 'Outbound',
