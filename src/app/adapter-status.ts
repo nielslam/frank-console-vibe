@@ -52,6 +52,25 @@ import {
   compact,
   formatValue,
 } from './wearefrank/chart';
+import {
+  FfButton,
+  FfCode,
+  FfCountBadge,
+  FfEmptyState,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSearch,
+  FfSegmentedControl,
+  FfSelect,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
+import type { SelectOption } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
 import { MenuItem } from './wearefrank/action-menu';
 import { PageHeader } from './wearefrank/page-header';
@@ -138,6 +157,22 @@ type Filter = '' | 'attention' | 'started' | 'stopped';
     DetailTemplate,
     SimpleOnly,
     DatePipe,
+    FfButton,
+    FfCode,
+    FfCountBadge,
+    FfEmptyState,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSearch,
+    FfSegmentedControl,
+    FfSelect,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
     Icon,
     InvestigatePanel,
     NgTemplateOutlet,
@@ -361,6 +396,32 @@ export class AdapterStatus implements OnInit {
   readonly knownConfiguration = computed(() =>
     this.configurations().some((config) => config.name === this.configuration()),
   );
+  /** Keuzes van het filter Configuration; een onbekende uit de URL blijft kiesbaar. */
+  readonly configurationOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All configurations' },
+    ...(this.configuration() && !this.knownConfiguration()
+      ? [{ value: this.configuration(), label: this.configuration() }]
+      : []),
+    ...this.configurations().map((config) => ({ value: config.name, label: config.name })),
+  ]);
+  readonly instanceOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All instances' },
+    ...this.perInstance().map((row) => ({ value: row.key, label: row.label })),
+  ]);
+  readonly stateOptions: SelectOption[] = [
+    { value: '', label: 'All states' },
+    { value: 'attention', label: 'Needs attention' },
+    { value: 'started', label: 'Started' },
+    { value: 'stopped', label: 'Stopped' },
+  ];
+  readonly replicaOptions: SelectOption[] = [
+    { value: 'grouped', label: 'Grouped' },
+    { value: 'flat', label: 'Per instance' },
+  ];
+  readonly orderOptions: SelectOption[] = [
+    { value: 'pipeline', label: 'Pipeline' },
+    { value: 'slowest', label: 'Slowest first' },
+  ];
   readonly filteredAdapters = computed(() => {
     const query = this.search().trim().toLocaleLowerCase();
     return this.adapters().filter((adapter) => {

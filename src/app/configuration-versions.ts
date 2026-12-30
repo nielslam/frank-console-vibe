@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, forkJoin, from, switchMap, timer } from 'rxjs';
@@ -8,6 +16,7 @@ import {
   ConfigurationVersion,
   DiffLine,
   FileComparison,
+  bannerStatus,
   compareArchives,
   matches,
   readCompare,
@@ -20,7 +29,26 @@ import { FrankApi } from './frank-api';
 import { Impact, versionImpact, withStage } from './impact';
 import { failureText, isDenied } from './message-store-api';
 import { ActionMenu, MenuItem } from './wearefrank/action-menu';
+import {
+  FfButton,
+  FfEmptyState,
+  FfFormField,
+  FfPageBanner,
+  FfPageSection,
+  FfPanel,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
+import type { SelectOption } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Pending =
@@ -30,7 +58,29 @@ type Pending =
 
 @Component({
   selector: 'app-configuration-versions',
-  imports: [ActionMenu, ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ActionMenu,
+    ConfirmDialog,
+    FfButton,
+    FfEmptyState,
+    FfFormField,
+    FfPageBanner,
+    FfPageSection,
+    FfPanel,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './configuration-versions.html',
   styleUrls: ['./configurations.css', './configuration-versions.css'],
 })
@@ -51,6 +101,16 @@ export class ConfigurationVersions implements OnInit {
   readonly missing = signal(false);
   readonly query = signal('');
   readonly compare = signal<[string, string] | null>(null);
+  /** Keuze in het vergelijkformulier; volgt de URL tot de gebruiker zelf kiest. */
+  readonly compareLeft = linkedSignal<string | null>(() => this.compare()?.[0] ?? null);
+  readonly compareRight = linkedSignal<string | null>(() => this.compare()?.[1] ?? null);
+  readonly versionOptions = computed<SelectOption[]>(() =>
+    (this.versions() ?? []).map((version) => ({
+      value: version.version,
+      label: version.version + (version.loaded ? ' (running)' : ''),
+    })),
+  );
+  protected readonly bannerStatus = bannerStatus;
   readonly comparison = signal<FileComparison[] | null>(null);
   readonly compareError = signal('');
   readonly compareLoading = signal(false);

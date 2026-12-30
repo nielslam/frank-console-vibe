@@ -14,7 +14,9 @@ import {
   flagEnabled,
   servletUrl,
 } from './testing';
+import { FfCode, FfPageBanner, FfPanel } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /**
@@ -24,9 +26,9 @@ import { StatusChip } from './wearefrank/status-chip';
  */
 @Component({
   selector: 'app-testing-hub',
-  imports: [Icon, RouterLink, StatusChip],
+  imports: [FfCode, FfPageBanner, FfPanel, Icon, PageHeader, RouterLink, StatusChip],
   templateUrl: './testing-hub.html',
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css'],
+  styleUrls: ['./scheduling.css', './testing.css'],
 })
 export class TestingHub implements OnInit {
   private readonly api = inject(TestingApi);

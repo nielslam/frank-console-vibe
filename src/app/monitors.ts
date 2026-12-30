@@ -12,6 +12,26 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfCheckbox,
+  FfEmptyState,
+  FfFormField,
+  FfIconButton,
+  FfPageBanner,
+  FfPanel,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTextInput,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { Subscription } from 'rxjs';
 import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { FrankApi } from './frank-api';
@@ -25,11 +45,14 @@ import {
   MonitorsResponse,
   TRIGGER_TYPE_LABELS,
   filterSummary,
+  focusFieldById,
   formatInZone,
+  toOptions,
   triggerSummary,
   zoneLabel,
 } from './scheduling';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 type Pending =
@@ -50,9 +73,32 @@ interface Draft {
  */
 @Component({
   selector: 'app-monitors',
-  imports: [ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfCheckbox,
+    FfEmptyState,
+    FfFormField,
+    FfIconButton,
+    FfPageBanner,
+    FfPanel,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './monitors.html',
-  styleUrls: ['./logging.css', './scheduling.css'],
+  styleUrls: ['./scheduling.css'],
 })
 export class Monitors implements OnInit {
   private readonly scheduling = inject(SchedulingApi);
@@ -70,6 +116,13 @@ export class Monitors implements OnInit {
   readonly configuration = signal('');
   readonly query = signal('');
   readonly data = signal<MonitorsResponse | null>(null);
+  /** De gekozen configuratie blijft zichtbaar, ook als hij (nog) niet in de lijst staat. */
+  readonly configurationOptions = computed<SelectOption[]>(() => {
+    const names = this.configurations();
+    const current = this.configuration();
+    return toOptions(current && !names.includes(current) ? [...names, current] : names);
+  });
+  readonly typeOptions = computed<SelectOption[]>(() => toOptions(this.data()?.eventTypes ?? []));
   readonly context = signal<ServerContext>({});
   readonly error = signal('');
   readonly notice = signal('');
@@ -293,7 +346,7 @@ export class Monitors implements OnInit {
   }
 
   private focusName(index: number): void {
-    afterNextRender(() => document.getElementById(`monitor-name-${index}`)?.focus(), {
+    afterNextRender(() => focusFieldById(`monitor-name-${index}`), {
       injector: this.injector,
     });
   }

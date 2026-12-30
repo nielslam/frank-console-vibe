@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { configurationZip } from './zip';
+import { chooseOption, pick, setChecked } from './ff';
 
 const path = '/iaf/gui/';
 
@@ -336,18 +337,20 @@ test.describe('configuration management', () => {
       await page.goto(path + '#/configurations/manage?q=parity');
       await expect(page.getByRole('link', { name: DB_CONFIG })).toBeVisible();
       await page.getByRole('link', { name: 'Upload Configuration' }).click();
-      await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
+      await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText(
+        'jdbc/frankconsoleissue4',
+      );
 
       // Bestand zonder BuildInfo: concreet geweigerd vóór verzenden.
-      await page.getByLabel('choose a file').setInputFiles({
+      await page.locator('ff-file-drop-area input[type=file]').setInputFiles({
         name: 'without-buildinfo.zip',
         mimeType: 'application/zip',
         buffer: configurationZip(DB_CONFIG, 'x').subarray(0, 10),
       });
       await expect(page.getByRole('alert')).toContainText('not a valid zip archive');
 
-      await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
-      await page.getByLabel('choose a file').setInputFiles(file);
+      await setChecked(page.getByRole('checkbox', { name: /^Active version/ }), false);
+      await page.locator('ff-file-drop-area input[type=file]').setInputFiles(file);
       await expect(page.getByText(`${DB_CONFIG} ${version}`)).toBeVisible();
       await page.getByRole('button', { name: 'Check and upload' }).click();
       const dialog = page.getByRole('dialog', { name: 'Upload configuration?' });
@@ -361,8 +364,8 @@ test.describe('configuration management', () => {
 
       // Hetzelfde bestand opnieuw: de bestaande versie wordt als conflict herkend.
       await page.getByRole('button', { name: 'Upload another file' }).click();
-      await page.getByRole('checkbox', { name: /^Active version/ }).uncheck();
-      await page.getByLabel('choose a file').setInputFiles(file);
+      await setChecked(page.getByRole('checkbox', { name: /^Active version/ }), false);
+      await page.locator('ff-file-drop-area input[type=file]').setInputFiles(file);
       await expect(page.getByText('Version already exists')).toBeVisible();
       await page.getByRole('button', { name: 'Check and upload' }).click();
       await expect(page.getByRole('alert')).toContainText(
@@ -486,7 +489,7 @@ test.describe('logs, log settings and runtime information (#9)', () => {
       await page.getByRole('link', { name: 'parity-demo.log', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'parity-demo.log' })).toBeVisible();
       await expect(page.getByText(/10 of 10 lines/)).toBeVisible();
-      await page.getByLabel('Level').selectOption('ERROR');
+      await chooseOption(page, 'Level', 'ERROR only');
       await expect(page.getByText('4 of 4 matching lines (10 in total)')).toBeVisible();
       await expect(page.getByText('PipeRunException: synthetic failure')).toBeVisible();
       await page
@@ -523,7 +526,7 @@ test.describe('logs, log settings and runtime information (#9)', () => {
 
     test('reads settings without edit controls; the server refuses changes', async ({ page }) => {
       await page.goto(path + '#/logging/settings');
-      await expect(page.getByLabel('Root log level')).toBeDisabled();
+      await expect(page.getByRole('combobox', { name: /Root log level$/ })).toBeDisabled();
       await expect(page.getByRole('button', { name: 'Reconfigure' })).toBeDisabled();
       await expect(page.getByRole('link', { name: 'Add Logger' })).toHaveCount(0);
       await expect(
@@ -562,7 +565,7 @@ test.describe('logs, log settings and runtime information (#9)', () => {
       await page.goto(path + '#/logging/settings/add');
       await expect(page.getByRole('heading', { name: 'Add Logger', level: 1 })).toBeVisible();
       await page.getByLabel('Logger name').fill(logger);
-      await page.getByLabel('Level').selectOption('DEBUG');
+      await chooseOption(page, 'Level', 'DEBUG');
       await page.getByRole('button', { name: 'Add' }).click();
       const added = page.waitForResponse(
         (r) => r.url().endsWith('/server/logging/settings') && r.request().method() === 'POST',
@@ -574,16 +577,16 @@ test.describe('logs, log settings and runtime information (#9)', () => {
         .click();
       expect((await added).status()).toBeLessThan(300);
       await expect(page).toHaveURL(/#\/logging\/settings\?q=org\.parity\.live$/);
-      const level = page.getByLabel(`Level of ${logger}`);
-      await expect(level).toHaveValue('DEBUG');
+      const level = page.getByRole('combobox', { name: `Level of ${logger}` });
+      await expect(level).toContainText('DEBUG');
 
-      await level.selectOption('WARN');
+      await chooseOption(page, `Level of ${logger}`, 'WARN');
       await page
         .getByRole('dialog', { name: 'Change log definition' })
         .getByRole('button', { name: 'Change level' })
         .click();
       await expect(page.getByText(`Logger ${logger} is now set to WARN.`)).toBeVisible();
-      await expect(level).toHaveValue('WARN');
+      await expect(level).toContainText('WARN');
 
       await page.getByRole('button', { name: 'Reconfigure' }).click();
       await page
@@ -591,7 +594,7 @@ test.describe('logs, log settings and runtime information (#9)', () => {
         .getByRole('button', { name: 'Reconfigure' })
         .click();
       await expect(page.getByText('Log definitions reloaded.')).toBeVisible();
-      await expect(page.getByLabel(`Level of ${logger}`)).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: `Level of ${logger}` })).toHaveCount(0);
     });
   });
 });
@@ -680,9 +683,11 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
         await page.getByRole('link', { name: 'Add Job' }).click();
         await page.getByLabel('Name', { exact: true }).fill(JOB);
         await page.getByLabel('Job group', { exact: true }).fill('ParityLive');
-        await page.getByLabel('Configuration', { exact: true }).selectOption('SchedulerDemo');
-        await page.getByLabel('Adapter', { exact: true }).selectOption('ScheduledPing');
-        await expect(page.getByLabel('Listener', { exact: true })).toHaveValue('SchedulerDemoPing');
+        await chooseOption(page, 'Configuration', 'SchedulerDemo');
+        await chooseOption(page, 'Adapter', 'ScheduledPing');
+        await expect(page.getByRole('combobox', { name: /Listener$/ })).toContainText(
+          'SchedulerDemoPing',
+        );
         await page.getByLabel('Cron expression', { exact: true }).fill('0 30 5 * * ?');
         await page.getByLabel('Message', { exact: true }).fill('parity-live');
         await page.getByRole('button', { name: 'Add' }).click();
@@ -772,9 +777,9 @@ test.describe('scheduler, monitors and triggers (#10)', () => {
         await expect(card).toContainText('This monitor has no triggers.');
 
         await card.getByRole('link', { name: `Add trigger to ${MONITOR}` }).click();
-        await page.getByRole('checkbox', { name: 'Receiver Shutdown' }).check();
-        await page.getByRole('radio', { name: 'By source' }).check();
-        await page.getByRole('checkbox', { name: 'ScheduledPing / ScheduledPingReceiver' }).check();
+        await pick(page.getByRole('checkbox', { name: 'Receiver Shutdown' }));
+        await pick(page.getByRole('radio', { name: 'By source' }));
+        await pick(page.getByRole('checkbox', { name: 'ScheduledPing / ScheduledPingReceiver' }));
         await page.getByRole('button', { name: 'Add' }).click();
         await page
           .getByRole('dialog', { name: 'Add Trigger' })
@@ -824,7 +829,7 @@ test.describe('testing section (#11)', () => {
       page,
     }) => {
       await page.goto(path + '#/test-pipeline?configuration=TestingDemo&adapter=GreetingEcho');
-      await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('GreetingEcho');
+      await expect(page.getByRole('combobox', { name: /Adapter$/ })).toContainText('GreetingEcho');
       await page.getByLabel('Text', { exact: true }).fill('<person><name>Ada</name></person>');
       await page.getByRole('button', { name: 'Add session key' }).click();
       await page.getByLabel('Name 1').fill('kanaal');
@@ -856,7 +861,7 @@ test.describe('testing section (#11)', () => {
 
     test('calls the synthetic web service listener', async ({ page }) => {
       await page.goto(path + '#/test-service-listener?service=urn:testingdemo:greeting');
-      await expect(page.getByLabel('Service', { exact: true })).toHaveValue(
+      await expect(page.getByRole('combobox', { name: /Service$/ })).toContainText(
         'urn:testingdemo:greeting',
       );
       await page.getByLabel('Text', { exact: true }).fill('<person><name>Bo</name></person>');
@@ -998,8 +1003,10 @@ test.describe('advanced tools (#12)', () => {
       page,
     }) => {
       await page.goto(path + '#/jdbc/execute-query');
-      await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/frankconsoleissue4');
-      await page.getByLabel('Result format').selectOption('json');
+      await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText(
+        'jdbc/frankconsoleissue4',
+      );
+      await chooseOption(page, 'Result format', 'json');
       await page.getByLabel('Query', { exact: true }).fill('select count(*) as N from IBISSTORE');
       await page.getByRole('button', { name: 'Run', exact: true }).click();
       await expect(page.getByRole('columnheader', { name: 'N' })).toBeVisible();
@@ -1029,9 +1036,11 @@ test.describe('advanced tools (#12)', () => {
       );
       await expect(page.getByRole('heading', { name: '3 rows' })).toBeVisible();
       await page.goto(path + '#/liquibase');
-      await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('IAF_Util');
+      await expect(page.getByRole('combobox', { name: /Configuration$/ })).toContainText(
+        'IAF_Util',
+      );
       await page
-        .getByLabel('Changelog', { exact: true })
+        .locator('ff-file-drop-area input[type=file]')
         .setInputFiles('test/liquibase/IAF_DatabaseChangelog.xml');
       await page.getByRole('button', { name: 'Generate SQL' }).click();
       await expect(page.getByRole('region', { name: 'Generated SQL' })).toContainText(

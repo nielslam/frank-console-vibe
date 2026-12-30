@@ -1,18 +1,8 @@
-import {
-  Component,
-  ElementRef,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { FfButton, FfModal, FfPageBanner } from '@frankframework/ui-angular';
 import { ClusterService, memberHost } from './cluster';
 import { Impact } from './impact';
 import { ImpactPreview } from './impact-preview';
-import { Icon } from './wearefrank/icon';
 
 export interface Confirmation {
   title: string;
@@ -28,93 +18,77 @@ export interface Confirmation {
   impact?: Impact | null;
 }
 
-/** Bevestiging vóór elke configuratiemutatie, naar het Penpot-model (doelkaart, waarschuwing, knoppen rechts). */
+/**
+ * Bevestiging vóór elke configuratiemutatie, naar het Penpot-model (doelkaart, waarschuwing, knoppen
+ * rechts), op `ff-modal` (CDK-dialoog: focus blijft binnen, Escape sluit, focus terug naar de opener).
+ * Rol `dialog` en niet `alertdialog`: een klik op de achtergrond sluit niet (dismissable=false).
+ */
 @Component({
   selector: 'app-confirm-dialog',
-  imports: [Icon, ImpactPreview],
+  imports: [FfButton, FfModal, FfPageBanner, ImpactPreview],
   template: `
-    <dialog
-      #dialog
-      class="modal confirm-dialog"
-      aria-labelledby="confirm-title"
-      aria-describedby="confirm-consequence"
-      (cancel)="$event.preventDefault(); cancelled.emit()"
+    <ff-modal
+      layout="confirm"
+      panelClass="confirm-dialog"
+      [title]="confirmation()?.title ?? ''"
+      [subtitle]="confirmation()?.consequence"
+      [dismissable]="false"
+      [open]="!!confirmation()"
+      (openChange)="$event || cancelled.emit()"
     >
       @if (confirmation(); as current) {
-        <div class="confirm-dialog__head">
-          <h2 id="confirm-title">{{ current.title }}</h2>
-          <button
-            type="button"
-            class="btn btn--ghost confirm-dialog__close"
-            aria-label="Close"
-            (click)="cancelled.emit()"
-          >
-            <wf-icon name="close" [size]="18" />
-          </button>
+        <div class="confirm-dialog__body">
+          <dl class="confirm-target">
+            @if (instance(); as target) {
+              <dt>Instance</dt>
+              <dd class="mono" data-testid="confirm-instance">{{ target }}</dd>
+            }
+            @for (row of current.target; track row.label) {
+              <dt>{{ row.label }}</dt>
+              <dd class="mono">{{ row.value }}</dd>
+            }
+          </dl>
+          @if (current.warning) {
+            <ff-page-banner class="confirm-warning" status="warning" [title]="current.warning" />
+          }
+          <app-impact-preview [impact]="current.impact" />
+          @if (current.impact?.typeToConfirm; as name) {
+            <label class="confirm-type">
+              <span
+                >Type <strong class="mono">{{ name }}</strong> to confirm</span
+              >
+              <input
+                class="input mono"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [value]="typed()"
+                (input)="typed.set($any($event.target).value)"
+              />
+            </label>
+          }
         </div>
-        <p id="confirm-consequence" class="modal__description">{{ current.consequence }}</p>
-        <dl class="confirm-target">
-          @if (instance(); as target) {
-            <dt>Instance</dt>
-            <dd class="mono" data-testid="confirm-instance">{{ target }}</dd>
-          }
-          @for (row of current.target; track row.label) {
-            <dt>{{ row.label }}</dt>
-            <dd class="mono">{{ row.value }}</dd>
-          }
-        </dl>
-        @if (current.warning) {
-          <p class="banner banner--warn confirm-warning">
-            <span class="banner__icon" aria-hidden="true">▲</span><span>{{ current.warning }}</span>
-          </p>
-        }
-        <app-impact-preview [impact]="current.impact" />
-        @if (current.impact?.typeToConfirm; as name) {
-          <label class="confirm-type">
-            <span
-              >Type <strong class="mono">{{ name }}</strong> to confirm</span
-            >
-            <input
-              class="input mono"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              [value]="typed()"
-              (input)="typed.set($any($event.target).value)"
-            />
-          </label>
-        }
-        <div class="modal__footer">
-          <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
+      }
+      @if (confirmation(); as current) {
+        <ng-container footer>
+          <button ff-button variant="secondary" class="confirm-cancel" (click)="cancelled.emit()">
+            Cancel
+          </button>
           <button
-            type="button"
-            class="btn btn--primary"
-            [class.btn--danger]="current.danger"
+            ff-button
+            [variant]="current.danger ? 'danger' : 'primary'"
             [disabled]="blocked()"
             (click)="confirmed.emit()"
           >
             {{ current.confirmLabel }}
           </button>
-        </div>
+        </ng-container>
       }
-    </dialog>
+    </ff-modal>
   `,
   styles: `
-    .confirm-dialog {
+    ::ng-deep .confirm-dialog {
       width: min(34rem, calc(100vw - 32px));
-    }
-    .confirm-dialog__head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .confirm-dialog__head h2 {
-      margin: 0;
-    }
-    .confirm-dialog__close {
-      margin: -6px -8px 0 0;
-      padding: 4px;
     }
     .confirm-target {
       display: grid;
@@ -124,7 +98,6 @@ export interface Confirmation {
       padding: 12px 16px;
       border-radius: var(--radius);
       background: var(--color-surface-subtle);
-      font-size: 0.8125rem;
     }
     .confirm-target dt {
       color: var(--color-muted);
@@ -137,9 +110,9 @@ export interface Confirmation {
       display: grid;
       gap: 6px;
       margin: 0 0 16px;
-      font-size: 0.8125rem;
     }
     .confirm-warning {
+      display: block;
       margin-bottom: 16px;
     }
     .mono {
@@ -174,23 +147,17 @@ export class ConfirmDialog {
   });
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-
   constructor() {
     effect(() => {
-      const element = this.dialog().nativeElement;
-      if (this.confirmation()) {
-        if (!element.open) {
-          this.typed.set('');
-          element.showModal();
-        }
-        // Veilige standaard: focus op Annuleren, niet op de mutatie.
-        queueMicrotask(() =>
-          element.querySelector<HTMLButtonElement>('.modal__footer .btn')?.focus(),
-        );
-      } else if (element.open) {
-        element.close();
-      }
+      if (!this.confirmation()) return;
+      this.typed.set('');
+      // Veilige standaard: focus op Annuleren, niet op de mutatie. De CDK zet de focus eerst op de
+      // dialoog zelf; daarna (volgende taak) naar Annuleren.
+      setTimeout(() =>
+        document
+          .querySelector<HTMLButtonElement>('.cdk-overlay-container .confirm-cancel')
+          ?.focus(),
+      );
     });
   }
 }

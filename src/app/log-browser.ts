@@ -23,7 +23,25 @@ import {
   windowParams,
 } from './investigate';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfCode,
+  FfEmptyState,
+  FfIconButton,
+  FfPageBanner,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  SelectOption,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 const SORTS: ReadonlyArray<{ value: string; label: string }> = [
@@ -40,7 +58,27 @@ const SORTS: ReadonlyArray<{ value: string; label: string }> = [
  */
 @Component({
   selector: 'app-log-browser',
-  imports: [DatePipe, Icon, RouterLink, StatusChip],
+  imports: [
+    DatePipe,
+    FfButton,
+    FfCode,
+    FfEmptyState,
+    FfIconButton,
+    FfPageBanner,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './log-browser.html',
   styleUrl: './logging.css',
 })
@@ -54,7 +92,7 @@ export class LogBrowser implements OnInit {
   /** Bestandsnaam uit het fragment: na “Terug naar map” springt de lijst daarheen. */
   private returnTo = '';
 
-  protected readonly sorts = SORTS;
+  protected readonly sortOptions: SelectOption[] = [...SORTS];
   readonly directoryParam = signal('');
   readonly query = signal('');
   readonly wildcard = signal('');

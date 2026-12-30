@@ -1,19 +1,16 @@
-<header class="page-header">
-  <div>
-    <h1>Logging</h1>
-    <p>Log files of this instance. Search term, pattern and sort order are kept in the URL.</p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-    @if (can('getLogDefinitions') || can('getLogConfiguration')) {
-      <a class="btn" routerLink="/logging/settings"
-        ><wf-icon name="settings" [size]="16" />Log Settings</a
-      >
-    }
-  </div>
-</header>
+<wf-page-header heading="Logging">
+  <span context
+    >Log files of this instance. Search term, pattern and sort order are kept in the URL.</span
+  >
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+  @if (can('getLogDefinitions') || can('getLogConfiguration')) {
+    <a secondary ff-button variant="secondary" routerLink="/logging/settings"
+      ><wf-icon name="settings" [size]="16" />Log Settings</a
+    >
+  }
+</wf-page-header>
 
 @if (related().length) {
   <nav class="related" aria-label="Runtime information">
@@ -25,25 +22,25 @@
 }
 
 @if (window(); as win) {
-  <div class="banner banner--info" role="status" data-testid="log-window">
-    <span class="banner__icon" aria-hidden="true">i</span>
-    <span>
-      <strong class="banner__title"
-        >Choose a log file to see {{ windowLabel(win.seconds) }} around
-        {{ win.around | date: 'd MMM yyyy, HH:mm:ss' }}</strong
-      >
-      @if (suggested(); as file) {
-        <span class="form-actions">
-          <a
-            class="btn btn--small btn--primary"
-            [routerLink]="entryLink(file)"
-            [queryParams]="fileQuery()"
-            >Open {{ file.name }}</a
-          >
-        </span>
-      }
-    </span>
-  </div>
+  <ff-page-banner
+    class="gap"
+    status="info"
+    data-testid="log-window"
+    [title]="
+      'Choose a log file to see ' +
+      windowLabel(win.seconds) +
+      ' around ' +
+      (win.around | date: 'd MMM yyyy, HH:mm:ss')
+    "
+  >
+    @if (suggested(); as file) {
+      <span class="form-actions">
+        <a ff-button size="sm" [routerLink]="entryLink(file)" [queryParams]="fileQuery()"
+          >Open {{ file.name }}</a
+        >
+      </span>
+    }
+  </ff-page-banner>
 }
 @if (data(); as current) {
   <nav class="path-crumbs" aria-label="Directory">
@@ -60,11 +57,12 @@
       }
     </ol>
     <button
-      type="button"
-      class="btn btn--ghost btn--icon"
-      (click)="copyPath(current.directory)"
-      aria-label="Copy path of this directory"
+      ff-icon-button
+      variant="ghost"
+      size="sm"
+      label="Copy path of this directory"
       title="Copy path"
+      (click)="copyPath(current.directory)"
     >
       <wf-icon name="copy" [size]="16" />
     </button>
@@ -73,40 +71,30 @@
 <p class="visually-hidden" role="status">{{ copied() }}</p>
 
 <div class="log-toolbar" role="search">
-  <div class="log-toolbar__field">
-    <wf-icon name="search" [size]="16" />
-    <label class="visually-hidden" for="log-search">Search file or directory</label>
-    <input
-      id="log-search"
-      type="search"
-      placeholder="Search file or directory…"
-      autocomplete="off"
-      [value]="query()"
-      (input)="search($any($event.target).value)"
-      (keydown.enter)="truncated() && searchOnServer()"
-    />
-  </div>
-  <label class="visually-hidden" for="log-sort">Sort</label>
-  <select
-    id="log-sort"
+  <ff-search
+    class="log-toolbar__search"
+    aria-label="Search file or directory"
+    placeholder="Search file or directory…"
+    [value]="query()"
+    (valueChange)="search($event)"
+    (keydown.enter)="truncated() && searchOnServer()"
+  />
+  <ff-select
     class="log-toolbar__select"
+    aria-label="Sort"
+    [options]="sortOptions"
     [value]="sort()"
-    (change)="setSort($any($event.target).value)"
-  >
-    @for (option of sorts; track option.value) {
-      <option [value]="option.value" [selected]="option.value === sort()">
-        {{ option.label }}
-      </option>
-    }
-  </select>
+    (valueChange)="setSort($event ?? 'name')"
+  />
   @if (wildcard()) {
     <span class="filter-chip">
-      Pattern <code>{{ wildcard() }}</code>
+      Pattern <code ff-code>{{ wildcard() }}</code>
       <button
-        type="button"
-        class="btn btn--ghost btn--icon"
+        ff-icon-button
+        variant="ghost"
+        size="sm"
+        label="Clear pattern"
         (click)="clearWildcard()"
-        aria-label="Clear pattern"
       >
         <wf-icon name="close" [size]="14" />
       </button>
@@ -116,9 +104,14 @@
 
 @if (data(); as current) {
   <p class="log-caption" aria-live="polite">
-    {{ matches().length }} of @if (fileCount() === 1) {1 item} @else { {{ fileCount() }} items}
+    {{ matches().length }} of
+    @if (fileCount() === 1) {
+      1 item
+    } @else {
+      {{ fileCount() }} items
+    }
     @if (wildcard()) {
-      with pattern <code>{{ wildcard() }}</code>
+      with pattern <code ff-code>{{ wildcard() }}</code>
     }
     · fetched {{ ageText() }}
     @if (stale()) {
@@ -128,59 +121,53 @@
 }
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>
-      {{ error() }}
-      @if (data()) {
-        You are seeing the list from {{ fetchedAt() | date: 'HH:mm:ss' }}.
-      }
-    </span>
-  </div>
+  <ff-page-banner class="gap" status="error" [title]="error()">
+    @if (data()) {
+      You are seeing the list from {{ fetchedAt() | date: 'HH:mm:ss' }}.
+    }
+  </ff-page-banner>
 }
 @if (truncated(); as count) {
-  <div class="banner banner--warn" role="status">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>
-      <strong class="banner__title">List truncated</strong>
-      This directory contains @if (count === 1) {1 item} @else { {{ count }} items}; Frank shows {{ fileCount() }} of them (setting
-      <code>log.viewer.maxitems</code>). Search on the server with a pattern to find the rest.
-      @if (query()) {
-        <button type="button" class="btn btn--small" (click)="searchOnServer()">
+  <ff-page-banner class="gap" status="warning" title="List truncated">
+    This directory contains {{ count === 1 ? '1 item' : count + ' items' }}; Frank shows
+    {{ fileCount() }} of them (setting <code ff-code>log.viewer.maxitems</code>). Search on the
+    server with a pattern to find the rest.
+    @if (query()) {
+      <span class="form-actions">
+        <button ff-button variant="secondary" size="sm" (click)="searchOnServer()">
           Search “{{ query() }}” on the server
         </button>
-      }
-    </span>
-  </div>
+      </span>
+    }
+  </ff-page-banner>
 }
 
 @if (!data()) {
   @if (loading()) {
-    <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading log directory"></div>
+    <div class="loading" role="status" aria-label="Loading log directory" aria-busy="true">
+      <ff-skeleton shape="block" />
+    </div>
   }
 } @else if (!matches().length) {
-  <section class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-    <h2>No files found</h2>
-    <p>
-      @if (query()) {
-        Nothing in this directory matches “{{ query() }}”.
-      } @else {
-        This directory is empty or the pattern returns nothing.
-      }
-    </p>
-    <div class="actions">
-      @if (query()) {
-        <button type="button" class="btn" (click)="search('')">Clear search term</button>
-      }
-      @if (wildcard()) {
-        <button type="button" class="btn" (click)="clearWildcard()">Clear pattern</button>
-      }
-    </div>
-  </section>
+  <ff-empty-state
+    [level]="2"
+    title="No files found"
+    [description]="
+      query()
+        ? 'Nothing in this directory matches “' + query() + '”.'
+        : 'This directory is empty or the pattern returns nothing.'
+    "
+  >
+    @if (query()) {
+      <button ff-button variant="secondary" (click)="search('')">Clear search term</button>
+    }
+    @if (wildcard()) {
+      <button ff-button variant="secondary" (click)="clearWildcard()">Clear pattern</button>
+    }
+  </ff-empty-state>
 } @else {
-  <div class="table-scroll">
-    <table class="table log-table">
+  <ff-table-container>
+    <table ff-table class="log-table">
       <caption class="visually-hidden">
         Files and directories in
         {{
@@ -188,16 +175,16 @@
         }}
       </caption>
       <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col" class="num">Size</th>
-          <th scope="col" class="col-optional">Modified</th>
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        <tr ff-header-row>
+          <th ff-header-cell>Name</th>
+          <th ff-header-cell class="num">Size</th>
+          <th ff-header-cell class="col-optional">Modified</th>
+          <th ff-header-cell><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         @for (entry of visible(); track entry.path + entry.name) {
-          <tr [attr.data-file-name]="entry.name">
+          <tr ff-row [attr.data-file-name]="entry.name">
             <th scope="row">
               <a
                 [routerLink]="entryLink(entry)"
@@ -208,12 +195,16 @@
                 <span>{{ entry.name === '..' ? '.. (parent directory)' : entry.name }}</span>
               </a>
             </th>
-            <td class="num">{{ entry.type === 'file' ? entry.sizeDisplay : '' }}</td>
-            <td class="col-optional">{{ entry.lastModified | date: 'd MMM yyyy, HH:mm:ss' }}</td>
-            <td class="cell-actions">
+            <td ff-cell class="num">{{ entry.type === 'file' ? entry.sizeDisplay : '' }}</td>
+            <td ff-cell kind="muted" class="col-optional">
+              {{ entry.lastModified | date: 'd MMM yyyy, HH:mm:ss' }}
+            </td>
+            <td ff-cell kind="actions">
               @if (entry.type === 'file') {
                 <a
-                  class="btn btn--ghost btn--small"
+                  ff-button
+                  variant="ghost"
+                  size="sm"
                   [href]="downloadUrl(entry)"
                   download
                   [attr.aria-label]="'Download ' + entry.name"
@@ -222,8 +213,10 @@
                   ></a
                 >
                 <button
-                  type="button"
-                  class="btn btn--ghost btn--small col-optional"
+                  ff-button
+                  variant="ghost"
+                  size="sm"
+                  class="col-optional"
                   (click)="popout(entry)"
                   [attr.aria-label]="'Open ' + entry.name + ' as text in a new tab'"
                 >
@@ -235,5 +228,5 @@
         }
       </tbody>
     </table>
-  </div>
+  </ff-table-container>
 }

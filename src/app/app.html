@@ -17,8 +17,8 @@
               routerLink="/status"
               aria-label="Frank!Console home"
               title="Frank!Console"
-              >!</a
-            >
+              ><ff-app-logo product="frank"
+            /></a>
             <div class="context-text">
               <strong class="context-name">{{ instance()?.label ?? server.instance.name }}</strong>
               <span class="context-sub"
@@ -45,17 +45,7 @@
           <nav class="nav-list nav-footer" aria-label="Console">
             <ul>
               <li>
-                <a
-                  routerLink="/settings"
-                  [class.active]="inSection('/settings')"
-                  [attr.aria-current]="inSection('/settings') ? 'page' : null"
-                  ><wf-icon name="advanced" [size]="18" /><span class="nav-text"
-                    >Console Settings</span
-                  ></a
-                >
-              </li>
-              <li>
-                <a routerLink="/logout"
+                <a ff-nav-item routerLink="/logout"
                   ><wf-icon name="logout" [size]="18" /><span class="nav-text">Sign out</span></a
                 >
               </li>
@@ -65,11 +55,7 @@
             <ul>
               @for (item of items; track item.path) {
                 <li>
-                  <a
-                    [routerLink]="item.path"
-                    [class.active]="inSection(item.path)"
-                    [attr.aria-current]="inSection(item.path) ? 'page' : null"
-                  >
+                  <a ff-nav-item [routerLink]="item.path" [current]="inSection(item.path)">
                     <wf-icon [name]="iconFor(item.path)" [size]="18" />
                     <span class="nav-text"
                       >{{ navLabel(item) }}
@@ -85,9 +71,9 @@
         </div>
       } @else if (state() === 'loading') {
         <div class="context-panel" aria-hidden="true">
-          <div class="skeleton" style="height: 40px"></div>
-          <div class="skeleton" style="height: 28px; width: 80%"></div>
-          <div class="skeleton" style="height: 28px; width: 70%"></div>
+          <ff-skeleton shape="block" style="display: block; height: 40px" />
+          <ff-skeleton shape="block" style="display: block; height: 28px; width: 80%" />
+          <ff-skeleton shape="block" style="display: block; height: 28px; width: 70%" />
         </div>
       }
     </aside>
@@ -102,21 +88,23 @@
           <div class="topbar-brand">
             <button
               #menuButton
-              type="button"
-              class="btn btn--ghost menu-button"
+              ff-button
+              variant="ghost"
+              class="menu-button"
               aria-controls="sidebar"
               [attr.aria-expanded]="menuOpen()"
               (click)="toggleMenu()"
             >
               <wf-icon [name]="menuOpen() ? 'close' : 'grid'" [size]="18" /><span>Menu</span>
             </button>
-            <a class="brand-mark" routerLink="/status" aria-label="Frank!Console home">!</a>
+            <a class="brand-mark" routerLink="/status" aria-label="Frank!Console home"
+              ><ff-app-logo product="frank"
+            /></a>
           </div>
         }
-        <nav class="breadcrumb" aria-label="Breadcrumb">
-          <a routerLink="/status">Frank!Console</a>
-          <span class="breadcrumb-sep" aria-hidden="true">›</span>
-          <strong aria-current="page">{{ pageTitle() }}</strong>
+        <nav ff-breadcrumb class="breadcrumb">
+          <li ff-breadcrumb-item><a ff-breadcrumb-link routerLink="/status">Frank!Console</a></li>
+          <li ff-breadcrumb-item current>{{ pageTitle() }}</li>
         </nav>
         @if (instance(); as current) {
           <div
@@ -223,70 +211,72 @@
     }
     <main id="main-content" class="content" tabindex="-1" #main>
       @if (cluster.unknownKey(); as unknown) {
-        <p class="banner banner--warn" role="status">
-          <span class="banner__icon" aria-hidden="true">▲</span>
-          <span
-            >Instance “{{ unknown }}” is not part of the cluster (anymore). Showing
-            {{ instance()?.label }} instead.</span
-          >
-        </p>
+        <ff-page-banner
+          class="shell-banner"
+          status="warning"
+          [title]="
+            'Instance “' +
+            unknown +
+            '” is not part of the cluster (anymore). Showing ' +
+            instance()?.label +
+            ' instead.'
+          "
+        />
       }
       @switch (state()) {
         @case ('loading') {
           <p role="status" class="visually-hidden">Loading Frank!Console…</p>
           <div class="loading" aria-hidden="true">
-            <div class="skeleton" style="height: 28px; width: 220px"></div>
-            <div class="skeleton" style="height: 88px"></div>
+            <ff-skeleton shape="block" style="display: block; height: 28px; width: 220px" />
+            <ff-skeleton shape="block" style="display: block; height: 88px" />
             @for (card of [1, 2, 3, 4]; track card) {
-              <div class="skeleton" style="height: 72px"></div>
+              <ff-skeleton shape="block" style="display: block; height: 72px" />
             }
           </div>
         }
         @case ('signing-out') {
           <div class="state-card">
-            <span class="brand-mark" aria-hidden="true">!</span>
+            <ff-app-logo product="frank" />
             <p role="status">Signing out…</p>
           </div>
         }
         @case ('login') {
           <section class="state-card">
-            <span class="brand-mark" aria-hidden="true">!</span>
+            <ff-app-logo product="frank" />
             <h1>Sign in to Frank!Console</h1>
             <p>{{ incident() || 'Sign in using the existing Frank!Framework authentication.' }}</p>
-            <button type="button" class="btn btn--primary" (click)="returnFromLogin()">
-              Sign in
-            </button>
+            <button ff-button (click)="returnFromLogin()">Sign in</button>
           </section>
         }
         @case ('offline') {
           <section class="state-card" role="alert">
-            <span class="brand-mark" aria-hidden="true">!</span>
+            <ff-app-logo product="frank" />
             <h1>Connection lost</h1>
-            <p class="banner banner--danger">
-              <span class="banner__icon" aria-hidden="true">!</span>
-              <span>The Frank!Framework instance cannot be reached.</span>
-            </p>
-            <button type="button" class="btn btn--primary" (click)="retry()">
+            <ff-page-banner
+              status="error"
+              title="The Frank!Framework instance cannot be reached."
+            />
+            <button ff-button (click)="retry()">
               <wf-icon name="refresh" [size]="16" />Try again
             </button>
           </section>
         }
         @case ('error') {
           <section class="state-card" role="alert">
-            <span class="brand-mark" aria-hidden="true">!</span>
+            <ff-app-logo product="frank" />
             <h1>Server error</h1>
-            <p class="banner banner--danger">
-              <span class="banner__icon" aria-hidden="true">!</span>
-              <span>The server could not load the console overview.</span>
-            </p>
-            <button type="button" class="btn btn--primary" (click)="retry()">
+            <ff-page-banner
+              status="error"
+              title="The server could not load the console overview."
+            />
+            <button ff-button (click)="retry()">
               <wf-icon name="refresh" [size]="16" />Try again
             </button>
           </section>
         }
         @case ('forbidden') {
           <section class="state-card" role="alert">
-            <span class="brand-mark" aria-hidden="true">!</span>
+            <ff-app-logo product="frank" />
             <h1>No access</h1>
             <p>This role has no access to the console.</p>
           </section>
@@ -297,13 +287,15 @@
           } @else if (allowed()) {
             <router-outlet />
           } @else {
-            <section class="empty-state" role="alert">
-              <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-              <h1>No access</h1>
-              <p>This role has no access to {{ pageTitle() }}.</p>
-              <div class="actions">
-                <a class="btn" routerLink="/status">Go to Adapter Status</a>
-              </div>
+            <section role="alert">
+              <wf-page-header heading="No access" />
+              <ff-empty-state
+                [level]="2"
+                [title]="pageTitle() + ' is not available for your role'"
+                [description]="'This role has no access to ' + pageTitle() + '.'"
+              >
+                <a ff-button variant="secondary" routerLink="/status">Go to Adapter Status</a>
+              </ff-empty-state>
             </section>
           }
         }

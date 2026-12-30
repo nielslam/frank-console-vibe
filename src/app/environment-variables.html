@@ -1,105 +1,104 @@
-<header class="page-header">
-  <div>
-    <h1>Environment Variables</h1>
-    <p>
-      Read-only. Frank masks the properties from <code>properties.hide</code> on the server; the
-      console shows the values as Frank sends them and never includes them in search.
-    </p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-  </div>
-</header>
+<wf-page-header heading="Environment Variables">
+  <span context>
+    Read-only. Frank masks the properties from <code ff-code>properties.hide</code> on the server;
+    the console shows the values as Frank sends them and never includes them in search.
+  </span>
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+</wf-page-header>
 
 <p class="back">
   <a routerLink="/logging"><wf-icon name="back" [size]="16" />To log files</a>
 </p>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner class="gap" status="error" [title]="error()" />
 }
 
 @if (data()) {
-  <div class="tabs" role="group" aria-label="Application constants of configuration">
-    @for (name of configurations(); track name) {
-      <button
-        type="button"
-        [attr.aria-pressed]="
-          name === configuration() ||
-          (name === 'Global' && !configurations().includes(configuration()))
-        "
-        (click)="choose(name)"
-      >
-        {{ name === 'Global' ? 'Global' : name }}
-      </button>
+  <div ff-tabs [selected]="activeTab()" (selectedChange)="choose($event ?? 'Global')">
+    <div ff-tab-list class="tabs" aria-label="Application constants of configuration">
+      @for (name of configurations(); track name) {
+        <button ff-tab [value]="name">{{ name }}</button>
+      }
+    </div>
+
+    <div class="log-toolbar" role="search">
+      <ff-search
+        class="log-toolbar__search"
+        aria-label="Search by name or value"
+        placeholder="Search by name or value…"
+        [value]="query()"
+        (valueChange)="search($event)"
+      />
+      <span class="muted" aria-live="polite">
+        @if (matches() === 1) {
+          1 property
+        } @else {
+          {{ matches() }} properties
+        }
+      </span>
+    </div>
+
+    @for (section of sections(); track section.id) {
+      @if (section.id === 'constants') {
+        <section ff-tab-panel [value]="activeTab()">
+          <ng-container *ngTemplateOutlet="block; context: { $implicit: section }" />
+        </section>
+      } @else {
+        <section [attr.aria-labelledby]="'env-' + section.id">
+          <ng-container *ngTemplateOutlet="block; context: { $implicit: section }" />
+        </section>
+      }
     }
   </div>
-
-  <div class="log-toolbar" role="search">
-    <div class="log-toolbar__field">
-      <wf-icon name="search" [size]="16" />
-      <label class="visually-hidden" for="env-search">Search by name or value</label>
-      <input
-        id="env-search"
-        type="search"
-        placeholder="Search by name or value…"
-        autocomplete="off"
-        [value]="query()"
-        (input)="search($any($event.target).value)"
-      />
-    </div>
-    <span class="muted" aria-live="polite">@if (matches() === 1) {1 property} @else { {{ matches() }} properties}</span>
-  </div>
-
-  @for (section of sections(); track section.id) {
-    <section [attr.aria-labelledby]="'env-' + section.id">
-      <h2 class="section-title" [id]="'env-' + section.id">
-        {{ section.title }}
-        <span class="muted"
-          >· {{ section.context }} · {{ section.rows.length }} of {{ section.total }}</span
-        >
-      </h2>
-      @if (section.rows.length) {
-        <div class="table-scroll">
-          <table class="table">
-            <caption class="visually-hidden">
-              {{
-                section.title
-              }}
-              ({{
-                section.context
-              }})
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Value</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of section.rows; track row.key) {
-                <tr>
-                  <th scope="row">{{ row.key }}</th>
-                  <td class="value">{{ row.value }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <p class="muted">No properties{{ query() ? ' found for “' + query() + '”' : '' }}.</p>
-      }
-    </section>
-  }
 } @else if (loading()) {
   <div
-    class="skeleton"
-    style="height: 16rem"
+    class="loading loading--tall"
     role="status"
     aria-label="Loading environment variables"
-  ></div>
+    aria-busy="true"
+  >
+    <ff-skeleton shape="block" />
+  </div>
 }
+
+<ng-template #block let-section>
+  <h2 class="section-title" [id]="'env-' + section.id">
+    {{ section.title }}
+    <span class="muted"
+      >· {{ section.context }} · {{ section.rows.length }} of {{ section.total }}</span
+    >
+  </h2>
+  @if (section.rows.length) {
+    <ff-table-container>
+      <table ff-table class="settings-table">
+        <caption class="visually-hidden">
+          {{
+            section.title
+          }}
+          ({{
+            section.context
+          }})
+        </caption>
+        <thead>
+          <tr ff-header-row>
+            <th ff-header-cell>Name</th>
+            <th ff-header-cell>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of section.rows; track row.key) {
+            <tr ff-row>
+              <th scope="row">{{ row.key }}</th>
+              <td ff-cell class="value">{{ row.value }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ff-table-container>
+  } @else {
+    <p class="muted">No properties{{ query() ? ' found for “' + query() + '”' : '' }}.</p>
+  }
+</ng-template>

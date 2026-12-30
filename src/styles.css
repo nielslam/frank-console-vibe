@@ -1,528 +1,363 @@
-/* Frank!Console — ZWART-vertaling (Penpot '06 · Voorbeeldschermen - portal ZWART'). Zie docs/design-system.md. */
+/*
+ * Frank!Console — op de WeAreFrank / Frank!Framework UI-library (docs/frankframework-ui.md).
+ *
+ * Lagen: de library (precompiled ui.css: Tailwind-preflight in `base`, componentklassen in `utilities`)
+ * en daartussen `console` met onze eigen element- en klassestijlen. Zo wint een library-component
+ * (`button[ff-button]`) altijd van onze algemene `button`-regel, en wint onze regel van de preflight.
+ * Scoped componentstijlen (ongelaagd) winnen van alles.
+ */
+@layer properties, theme, base, console, components, utilities;
+@import '@frankframework/ui-styles/fonts.css';
+@import '@frankframework/ui-styles/ui.css';
+
+/*
+ * Aliassen: onze oude tokennamen wijzen naar de library-tokens (--ff-*), zodat licht/donker en
+ * dichtheid van de library overal doorwerken. Nieuwe code gebruikt de --ff-*-namen direct; de
+ * aliassen verdwijnen per schermgroep in de volgende stappen.
+ */
 :root {
-  color-scheme: light;
-  /* Oppervlakken en tekst */
-  --color-surface: #fff;
-  --color-workspace: #f8f9fa;
-  --color-surface-subtle: #f1f3f5;
-  --color-ink: #17191d;
-  --color-black: #1e1e1e;
-  --color-black-hover: #33363b;
-  --color-muted: #525963;
-  --color-muted-2: #6b7280;
-  --color-border: #e7eaee;
-  --color-control-border: #8a919b; /* ≥3:1 op wit voor formuliervelden en secundaire knoppen */
-  /* Merk */
-  --color-accent: #fdc300;
-  --color-accent-tint: #fff6d6;
-  --color-focus: #174ea6;
-  /* Indigo (hover/info) */
-  --color-indigo: #4338ca;
-  --color-indigo-tint: #eef0ff;
-  --color-indigo-border: #c7cbf5;
-  /* Status — tekstkleuren zijn donkerder dan de Penpot-waarden voor AA op tint */
-  --color-success: #16a333;
-  --color-success-text: #15803d;
-  --color-success-tint: #dcfce2;
-  --color-success-soft: #e7f7ec;
-  --color-warn: #ea7a0c;
-  --color-warn-text: #9a3412;
-  --color-warn-tint: #fdf0e1;
-  --color-danger: #dc2626;
-  --color-danger-text: #b91c1c;
-  --color-danger-tint: #fee2e2;
-  /* DTAP */
-  --color-dtap-test: #0f766e;
-  --color-dtap-test-tint: #ccfbf1;
-  --color-dtap-acc: #6d28d9;
-  --color-dtap-acc-tint: #ede9fe;
-  /* Vorm */
-  /* Grafieken (dataviz): elke merkkleur ≥3:1 op wit, gevalideerd met validate_palette.js */
-  --chart-1: #4338ca;
-  --chart-1-strong: #312e81;
-  --chart-ok: #15803d;
-  --chart-neutral: #6b7280;
-  --chart-warn: #c2410c;
-  --chart-error: #b91c1c;
-  --chart-grid: #eceef1;
-  --chart-axis: #8a919b;
-
-  --radius-sm: 5px;
-  --radius: 6px;
-  --radius-lg: 8px;
-  --shadow-modal: 0 12px 32px rgb(23 25 29 / 12%), 0 2px 6px rgb(23 25 29 / 6%);
-  /* Typografie */
-  /* Dichtheid (Console Settings → Density); compact via :root[data-density='compact']. */
-  --row-pad-y: 10px;
-  --row-pad-x: 12px;
-  --table-font-size: 0.8125rem;
-  --space-card: 20px;
-  --space-section: 24px;
-
-  --font-ui: Inter, system-ui, sans-serif;
-  --font-heading: 'Inter Tight', Inter, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
-  color: var(--color-ink);
-  background-color: var(--color-workspace);
-}
-:root[data-density='compact'] {
-  --row-pad-y: 5px;
+  --color-surface: var(--ff-color-bg-surface);
+  --color-workspace: var(--ff-color-bg-canvas);
+  --color-surface-subtle: var(--ff-color-bg-subtle);
+  --color-hover: var(--ff-color-bg-hover);
+  --color-ink: var(--ff-color-text-primary);
+  --color-black: var(--ff-color-action-primary);
+  --color-on-action: var(--ff-color-text-onAction);
+  --color-muted: var(--ff-color-text-secondary);
+  --color-muted-2: var(--ff-color-text-muted);
+  --color-border: var(--ff-color-border-default);
+  --color-control-border: var(--ff-color-border-control);
+  --color-accent: var(--ff-color-brand-yellow-default);
+  --color-accent-tint: var(--ff-color-nav-selected-bg);
+  --color-focus: var(--ff-color-focus-ring);
+  --color-success: var(--ff-color-status-success-solid);
+  --color-success-text: var(--ff-color-status-success-fg);
+  --color-warn: var(--ff-color-status-warning-solid);
+  --color-warn-text: var(--ff-color-status-warning-fg);
+  --color-danger: var(--ff-color-status-error-solid);
+  --color-danger-text: var(--ff-color-status-error-fg);
+  --color-danger-tint: var(--ff-color-status-error-bg);
+  /* Grafieken: de library heeft chartColors (JS); onze CSS-grafieken lezen deze tokens. */
+  --chart-1: var(--ff-color-status-info-solid);
+  --chart-1-strong: var(--ff-color-info-800);
+  --chart-ok: var(--ff-color-status-success-fg);
+  --chart-neutral: var(--ff-color-text-muted);
+  --chart-warn: var(--ff-color-status-warning-fg);
+  --chart-error: var(--ff-color-status-error-fg);
+  --chart-grid: var(--ff-color-border-default);
+  --chart-axis: var(--ff-color-border-control);
+  --radius-sm: var(--ff-radius-sm);
+  --radius: var(--ff-radius-control);
+  --radius-lg: var(--ff-radius-card);
+  --shadow-modal: var(--ff-shadow-overlay);
+  --scrim: var(--ff-color-overlay-scrim);
+  --font-ui: var(--ff-font-family-sans);
+  --font-heading: var(--ff-font-heading);
+  --font-mono: var(--ff-font-family-mono);
+  /* Wat de library niet heeft: celpadding van eigen lijsten per dichtheid. */
   --row-pad-x: 10px;
-  --table-font-size: 0.78125rem;
-  --space-card: 14px;
-  --space-section: 16px;
+  --space-section: var(--ff-gap-section);
 }
-* {
-  box-sizing: border-box;
+:root[data-density='comfortable'] {
+  --row-pad-x: 14px;
 }
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--color-workspace);
-  /* 13px basistekst; rem-waarden blijven op de 16px-browserbasis. */
-  font: 0.8125rem/1.5 var(--font-ui);
-}
-h1,
-h2,
-h3 {
-  font-family: var(--font-heading);
-  line-height: 1.25;
-  color: var(--color-ink);
-}
-h1 {
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-h2 {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-h3 {
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-a {
-  color: var(--color-ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-a:hover {
-  text-decoration: underline;
-}
-p a,
-.text-link {
-  text-decoration: underline;
-}
-code {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
-.code-chip {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--color-surface-subtle);
-  color: var(--color-muted);
-  font: 0.75rem var(--font-mono);
-}
-:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.muted {
-  color: var(--color-muted);
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --chart-1-strong: var(--ff-color-info-200);
 }
 
-/* Knoppen — standaard is secundair, .btn--primary is de zwarte ZWART-actie */
-button,
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-  padding: 5px 12px;
-  color: var(--color-ink);
-  background: var(--color-surface);
-  font: 600 0.8125rem/1.2 var(--font-heading);
-  text-decoration: none;
-  cursor: pointer;
-}
-button:hover,
-.btn:hover {
-  background: var(--color-surface-subtle);
-  text-decoration: none;
-}
-.btn--primary {
-  border-color: var(--color-black);
-  background: var(--color-black);
-  color: #fff;
-}
-.btn--primary:hover {
-  background: var(--color-black-hover);
-}
-.btn--danger,
-.btn--primary.btn--danger {
-  border-color: var(--color-danger-text);
-  background: var(--color-danger-text);
-  color: #fff;
-}
-.btn--danger:hover {
-  background: #991b1b;
-}
-.btn--ghost {
-  border-color: transparent;
-  background: transparent;
-}
-.btn--ghost:hover {
-  background: var(--color-surface-subtle);
-}
-button:disabled,
-.btn:disabled {
-  border-color: var(--color-border);
-  background: var(--color-surface-subtle);
-  color: var(--color-muted-2);
-  cursor: not-allowed;
-}
-.btn svg {
-  flex: none;
+@layer console {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-workspace);
+    color: var(--color-ink);
+    font: var(--ff-text-size-body) / 1.5 var(--font-ui);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    line-height: 1.25;
+    color: var(--color-ink);
+  }
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  h3 {
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+  a {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  /* Niet op library-knoppen: ff-button ghost heeft zelf de utility-klasse `text-link`. */
+  p a:not([ff-button]),
+  .text-link:not([ff-button]) {
+    text-decoration: underline;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .code-chip {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--color-surface-subtle);
+    color: var(--color-muted);
+    font: 0.75rem var(--font-mono);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .muted {
+    color: var(--color-muted);
+  }
+
+  /*
+   * Kale <button>s zonder klasse (weinig over) krijgen een secundaire basisstijl; knoppen binnen
+   * library-componenten (modal, rij, zoekveld) blijven vrij. Nieuwe code: <button ff-button>.
+   */
+  /* Elke knop: aanwijzer (Tailwind-preflight zet cursor: default). */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  button:not([class]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--ff-control-height-md);
+    border: 1px solid var(--ff-color-border-strong);
+    border-radius: var(--radius);
+    padding: 5px 12px;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    font: 600 var(--ff-text-size-body) / 1.2 var(--font-ui);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  button:not([class]):hover {
+    background: var(--color-hover);
+    text-decoration: none;
+  }
+  button:not([class]):disabled {
+    border-color: var(--color-border);
+    background: var(--color-surface-subtle);
+    color: var(--color-muted-2);
+    cursor: not-allowed;
+  }
+
+  /* Formuliervelden */
+  /* Alleen eigen velden: inputs binnen library-componenten (ff-search, ff-number-field …) niet. */
+  select,
+  input:not([ff-input]):not([type='checkbox']):not([type='radio']):not(
+      :is(
+          ff-search,
+          ff-combobox,
+          ff-number-field,
+          ff-password-input,
+          ff-multi-select,
+          ff-input-group,
+          ff-date-picker,
+          ff-date-range-picker,
+          ff-date-time-picker,
+          ff-slider,
+          ff-file-drop-area
+        )
+        *
+    ),
+  textarea:not([ff-textarea]) {
+    min-width: 0;
+    min-height: var(--ff-control-height-md);
+    padding: 5px 10px;
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    font: inherit;
+  }
+  /* Vinkjes en keuzerondjes in ZWART-inkt in plaats van browserblauw. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-height: 0;
+    padding: 0;
+    accent-color: var(--color-ink);
+  }
+  label {
+    font-weight: 600;
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 20px;
+    padding: 0 5px;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-surface-subtle);
+    color: var(--color-muted);
+    font: 0.6875rem/18px var(--font-mono);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* Instantiebadge en -wisselaar (A7): welke Frank!Framework-instantie levert deze data? */
+  .instance-switch {
+    position: relative;
+  }
+  .instance-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 4px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .instance-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-success);
+  }
+  .instance-badge--timeout .instance-dot,
+  .instance-badge--error .instance-dot,
+  .instance-badge--gone .instance-dot,
+  .instance-dot--timeout,
+  .instance-dot--error,
+  .instance-dot--gone {
+    background: var(--color-danger);
+  }
+  .instance-dot--loading {
+    background: var(--color-muted);
+  }
+  .instance-text {
+    display: grid;
+    min-width: 0;
+    line-height: 1.25;
+  }
+  .instance-kicker {
+    color: var(--color-muted);
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .instance-meta {
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .instance-menu {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 18rem;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-modal);
+  }
+  .instance-menu button,
+  .instance-menu a {
+    display: grid;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .instance-menu button:hover,
+  .instance-menu a:hover,
+  .instance-menu [aria-current='true'] {
+    background: var(--color-surface-subtle);
+  }
+  .instance-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
 }
 
-/* Formuliervelden */
-select,
-input,
-textarea {
-  min-width: 0;
-  min-height: 34px;
-  padding: 5px 10px;
-  border: 1px solid var(--color-control-border);
-  border-radius: var(--radius);
-  color: var(--color-ink);
-  background: var(--color-surface);
-  font: inherit;
-}
-/* Vinkjes en keuzerondjes in ZWART-inkt in plaats van browserblauw. */
-input[type='checkbox'],
-input[type='radio'] {
-  min-height: 0;
-  padding: 0;
-  accent-color: var(--color-ink);
-}
-label {
-  font-weight: 600;
-}
-
-/* Kaarten */
-.panel {
-  padding: 20px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-.panel > :first-child {
-  margin-top: 0;
-}
-.panel > :last-child {
-  margin-bottom: 0;
-}
-.panel dt {
-  font-weight: 600;
-}
-.panel dd {
-  margin: 0 0 1rem;
-}
-
-/* Paginakop */
-.page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-bottom: 24px;
-}
-.page-header h1 {
-  margin: 0;
-}
-.page-header p {
-  margin: 4px 0 0;
-  color: var(--color-muted);
-}
-.section-header h2 {
-  margin: 0;
-}
-.section-header p {
-  margin: 2px 0 12px;
-  color: var(--color-muted);
-}
-
-/* Banners */
-.banner {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  margin: 0 0 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
-}
-.banner__icon {
-  grid-row: span 2;
-  font-weight: 700;
-  line-height: 1.5;
-}
-.banner__title {
-  font-weight: 700;
-}
-.banner--info {
-  border-color: var(--color-indigo-border);
-  background: var(--color-indigo-tint);
-  color: var(--color-indigo);
-}
-.banner--success {
-  border-color: #b7e4c4;
-  background: var(--color-success-soft);
-  color: var(--color-success-text);
-}
-.banner--warn {
-  border-color: #f5c99a;
-  background: var(--color-warn-tint);
-  color: var(--color-warn-text);
-}
-.banner--danger {
-  border-color: #fbbcbc;
-  background: var(--color-danger-tint);
-  color: var(--color-danger-text);
-}
-
-/* Tabellen */
-.table-scroll {
-  position: relative; /* houdt .visually-hidden binnen de scrollcontainer */
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-.table th {
-  padding: 8px 12px;
-  background: var(--color-surface-subtle);
-  color: var(--color-muted);
+/*
+ * Aanvullingen op ff-table die de library niet heeft (docs/frankframework-ui.md, knelpunten).
+ * Bewust buiten een laag: de kopcelklasse `text-left` van de library staat in `utilities`.
+ * - rijkoppen (`<th scope="row">`): de library kent alleen `td[ff-cell]`;
+ * - getallen rechts uitlijnen (`.num`), ook in de kop.
+ */
+table[ff-table] tbody th[scope='row'] {
+  height: var(--ff-table-row, 3.25rem);
+  padding: 0 16px;
+  color: var(--ff-color-text-primary);
   font-weight: 600;
   text-align: left;
-  white-space: nowrap;
-}
-.table td {
-  padding: 8px 12px;
-  border-top: 1px solid var(--color-border);
   vertical-align: middle;
 }
-.table .mono {
-  font: 0.75rem var(--font-mono);
-}
-.table .num {
+table[ff-table] :is(th, td).num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-
-/* Lege toestanden */
-.empty-state {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 40px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  text-align: center;
+/*
+ * Doelgrootte (WCAG 2.5.8): de library vergroot sorteerknoppen in kopcellen en "browse files" met een
+ * pseudo-element, maar het element zelf is 18-20px hoog. Wij maken het element zelf 24px.
+ */
+table[ff-table] th[ff-header-cell] > button,
+ff-file-drop-area button {
+  min-height: 24px;
 }
-.empty-state__icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-subtle);
-  color: var(--color-muted);
-}
-.empty-state h1,
-.empty-state h2 {
-  margin: 4px 0 0;
-  font-size: 1.125rem;
-}
-.empty-state p {
-  max-width: 36rem;
-  margin: 0;
-  color: var(--color-muted);
-}
-.empty-state .actions {
-  margin-top: 8px;
-}
-
-/* Laden */
-.skeleton {
-  border-radius: var(--radius);
-  background: linear-gradient(90deg, #eceef1 0%, #f5f6f8 50%, #eceef1 100%) 0 0 / 200% 100%;
-  animation: skeleton 1.4s ease-in-out infinite;
-}
-@keyframes skeleton {
-  to {
-    background-position: -200% 0;
-  }
-}
-
-/* Dialogen */
-.modal {
-  width: min(30rem, calc(100vw - 32px));
-  padding: 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-modal);
-}
-.modal::backdrop {
-  background: rgb(238 240 242 / 75%);
-}
-.modal h2 {
-  margin: 0 0 4px;
-}
-.modal__description {
-  margin: 0 0 20px;
-  color: var(--color-muted);
-}
-.modal__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-kbd {
-  display: inline-block;
-  min-width: 20px;
-  padding: 0 5px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  background: var(--color-surface-subtle);
-  color: var(--color-muted);
-  font: 0.6875rem/18px var(--font-mono);
-  text-align: center;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* Instantiebadge en -wisselaar (A7): welke Frank!Framework-instantie levert deze data? */
-.instance-switch {
-  position: relative;
-}
-.instance-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/*
+ * Brede tabellen scrollen binnen hun container, nooit de pagina (390px). `ff-table-container` is alleen
+ * een blok met rand; zonder overflow duwt een tabel met acties de pagina breder (knelpunt 52).
+ */
+ff-table-container {
+  position: relative; /* houdt .visually-hidden (absoluut) binnen de scrollcontainer */
   max-width: 100%;
-  padding: 4px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.instance-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-success, #2e7d32);
-}
-.instance-badge--timeout .instance-dot,
-.instance-badge--error .instance-dot,
-.instance-badge--gone .instance-dot,
-.instance-dot--timeout,
-.instance-dot--error,
-.instance-dot--gone {
-  background: var(--color-danger, #c62828);
-}
-.instance-dot--loading {
-  background: var(--color-muted);
-}
-.instance-text {
-  display: grid;
   min-width: 0;
-  line-height: 1.25;
-}
-.instance-kicker {
-  color: var(--color-muted);
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.instance-meta {
-  overflow: hidden;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.instance-menu {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 4px);
-  left: 0;
-  min-width: 18rem;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
-}
-.instance-menu button,
-.instance-menu a {
-  display: grid;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.instance-menu button:hover,
-.instance-menu a:hover,
-.instance-menu [aria-current='true'] {
-  background: var(--color-surface-subtle);
-}
-.instance-menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  overflow-x: auto;
 }

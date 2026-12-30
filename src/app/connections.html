@@ -1,122 +1,99 @@
-<header class="page-header">
-  <div>
-    <h1>Connection Overview</h1>
-    <p>Inbound and outbound connections of all adapters. Filters are kept in the URL.</p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-  </div>
-</header>
+<wf-page-header heading="Connection Overview">
+  <span context
+    >Inbound and outbound connections of all adapters. Filters are kept in the URL.</span
+  >
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+</wf-page-header>
 
 <p class="back">
   <a routerLink="/logging"><wf-icon name="back" [size]="16" />To log files</a>
 </p>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner class="gap" status="error" [title]="error()" />
 }
 
 @if (rows(); as all) {
   <div class="log-toolbar" role="search">
-    <div class="log-toolbar__field">
-      <wf-icon name="search" [size]="16" />
-      <label class="visually-hidden" for="connection-search"
-        >Search adapter, component or destination</label
-      >
-      <input
-        id="connection-search"
-        type="search"
-        placeholder="Search adapter, component or destination…"
-        autocomplete="off"
-        [value]="query()"
-        (input)="set('q', $any($event.target).value)"
-      />
-    </div>
-    <label class="visually-hidden" for="connection-direction">Direction</label>
-    <select
-      id="connection-direction"
+    <ff-search
+      class="log-toolbar__search"
+      aria-label="Search adapter, component or destination"
+      placeholder="Search adapter, component or destination…"
+      [value]="query()"
+      (valueChange)="set('q', $event)"
+    />
+    <ff-select
       class="log-toolbar__select"
+      aria-label="Direction"
+      [options]="directionOptions()"
       [value]="direction()"
-      (change)="set('direction', $any($event.target).value)"
-    >
-      <option value="" [selected]="!direction()">All directions</option>
-      @for (option of directions(); track option) {
-        <option [value]="option" [selected]="option === direction()">
-          {{ directionLabel(option) }}
-        </option>
-      }
-    </select>
-    <label class="visually-hidden" for="connection-domain">Domain</label>
-    <select
-      id="connection-domain"
+      (valueChange)="set('direction', $event ?? '')"
+    />
+    <ff-select
       class="log-toolbar__select"
+      aria-label="Domain"
+      [options]="domainOptions()"
       [value]="domain()"
-      (change)="set('domain', $any($event.target).value)"
-    >
-      <option value="" [selected]="!domain()">All domains</option>
-      @for (option of domains(); track option) {
-        <option [value]="option" [selected]="option === domain()">{{ option }}</option>
-      }
-    </select>
+      (valueChange)="set('domain', $event ?? '')"
+    />
   </div>
   <p class="log-caption" aria-live="polite">
     {{ visible().length }} of {{ all.length }} connections
   </p>
 
   @if (!visible().length) {
-    <section class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-      <h2>{{ all.length ? 'No connection found' : 'No connections' }}</h2>
+    <ff-empty-state
+      [level]="2"
+      [title]="all.length ? 'No connection found' : 'No connections'"
+      [description]="
+        all.length ? 'Nothing matches the filters.' : 'No loaded adapter reports a connection.'
+      "
+    >
       @if (all.length) {
-        <p>Nothing matches the filters.</p>
-        <div class="actions">
-          <button type="button" class="btn" (click)="clear()">Clear filters</button>
-        </div>
-      } @else {
-        <p>No loaded adapter reports a connection.</p>
+        <button ff-button variant="secondary" (click)="clear()">Clear filters</button>
       }
-    </section>
+    </ff-empty-state>
   } @else {
-    <div class="table-scroll">
-      <table class="table">
+    <ff-table-container>
+      <table ff-table>
         <caption class="visually-hidden">
           Connections per adapter
         </caption>
         <thead>
-          <tr>
-            <th scope="col">Adapter</th>
-            <th scope="col">Listener/sender</th>
-            <th scope="col">Domain</th>
-            <th scope="col" class="col-optional">Destination</th>
-            <th scope="col">Direction</th>
+          <tr ff-header-row>
+            <th ff-header-cell>Adapter</th>
+            <th ff-header-cell>Listener/sender</th>
+            <th ff-header-cell>Domain</th>
+            <th ff-header-cell class="col-optional">Destination</th>
+            <th ff-header-cell>Direction</th>
           </tr>
         </thead>
         <tbody>
           @for (row of visible(); track $index) {
-            <tr>
-              <td>
+            <tr ff-row>
+              <td ff-cell>
                 @if (statusLink(row.adapterName); as params) {
                   <a routerLink="/status" [queryParams]="params">{{ row.adapterName }}</a>
                 } @else {
                   {{ row.adapterName }}
                 }
               </td>
-              <td class="value">{{ row.componentName }}</td>
-              <td>
-                <code>{{ row.domain }}</code>
+              <td ff-cell class="value">{{ row.componentName }}</td>
+              <td ff-cell>
+                <code ff-code>{{ row.domain }}</code>
               </td>
-              <td class="value col-optional">{{ row.destination }}</td>
-              <td>{{ directionLabel(row.direction) }}</td>
+              <td ff-cell class="value col-optional">{{ row.destination }}</td>
+              <td ff-cell>{{ directionLabel(row.direction) }}</td>
             </tr>
           }
         </tbody>
       </table>
-    </div>
+    </ff-table-container>
   }
 } @else if (loading()) {
-  <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading connections"></div>
+  <div class="loading" role="status" aria-label="Loading connections" aria-busy="true">
+    <ff-skeleton shape="block" />
+  </div>
 }

@@ -7,7 +7,20 @@ import { AdvancedApi } from './advanced-api';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
 import { storeTitle } from './message-store';
+import {
+  FfButton,
+  FfPageBanner,
+  FfPanel,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/inlinestores/overview` (InlineStore Overview): receivers met berichten in een inline store,
@@ -16,46 +29,56 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-inline-stores',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfPageBanner,
+    FfPanel,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Messaging</p>
-        <h1>Inline Stores</h1>
-        <p>Receivers with messages in an inline store, per status. Counts only.</p>
-      </div>
-      <div class="header-actions">
-        <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-          <wf-icon name="refresh" [size]="16" />Refresh
-        </button>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Inline Stores"
+      context="Receivers with messages in an inline store, per status. Counts only."
+    >
+      <button primary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+        <wf-icon name="refresh" [size]="16" />Refresh
+      </button>
+    </wf-page-header>
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (loading() && !data()) {
-      <div
-        class="skeleton"
-        role="status"
-        aria-label="Loading inline stores"
-        style="height: 8rem"
-      ></div>
+      <div class="loading" role="status" aria-label="Loading inline stores" aria-busy="true">
+        <ff-skeleton shape="block" />
+      </div>
     }
     @if (data()) {
       @for (state of states(); track state.state) {
-        <section class="card result-card" [attr.aria-labelledby]="'inline-' + state.state">
+        <section
+          ff-panel
+          padding="lg"
+          class="result-card"
+          [attr.aria-labelledby]="'inline-' + state.state"
+        >
           <div class="result-card__head">
             <h2 [id]="'inline-' + state.state">{{ state.label }}</h2>
             <span class="hint">{{ state.total }} messages</span>
           </div>
           @if (state.items.length) {
-            <div class="table-scroll">
-              <table class="table">
+            <ff-table-container>
+              <table ff-table>
                 <caption class="visually-hidden">
                   Receivers with status
                   {{
@@ -63,11 +86,11 @@ import { Icon } from './wearefrank/icon';
                   }}
                 </caption>
                 <thead>
-                  <tr>
-                    <th scope="col">Configuration</th>
-                    <th scope="col">Adapter</th>
-                    <th scope="col">Receiver</th>
-                    <th scope="col" class="num">Messages</th>
+                  <tr ff-header-row>
+                    <th ff-header-cell scope="col">Configuration</th>
+                    <th ff-header-cell scope="col">Adapter</th>
+                    <th ff-header-cell scope="col">Receiver</th>
+                    <th ff-header-cell scope="col" class="num">Messages</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -75,11 +98,11 @@ import { Icon } from './wearefrank/icon';
                     item of state.items;
                     track item.configurationName + item.adapterName + item.receiverName
                   ) {
-                    <tr>
-                      <td>{{ item.configurationName }}</td>
-                      <td>{{ item.adapterName }}</td>
+                    <tr ff-row>
+                      <td ff-cell>{{ item.configurationName }}</td>
+                      <td ff-cell>{{ item.adapterName }}</td>
                       <th scope="row">{{ item.receiverName }}</th>
-                      <td class="num">
+                      <td ff-cell class="num">
                         @if (canBrowse()) {
                           <a [routerLink]="link(state.state, item)"
                             >{{ item.messageCount
@@ -93,7 +116,7 @@ import { Icon } from './wearefrank/icon';
                   }
                 </tbody>
               </table>
-            </div>
+            </ff-table-container>
           } @else {
             <p class="hint">No receivers with this status.</p>
           }
@@ -101,7 +124,7 @@ import { Icon } from './wearefrank/icon';
       }
     }
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class InlineStores implements OnInit {
   private readonly api = inject(AdvancedApi);

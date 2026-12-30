@@ -6,7 +6,24 @@ import { FrankApi } from './frank-api';
 import { LoggingApi } from './logging-api';
 import { Connection, filterConnections } from './logging';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfCode,
+  FfEmptyState,
+  FfPageBanner,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  SelectOption,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/connections` (Connection Overview): inkomende en uitgaande verbindingen per adapter.
@@ -14,7 +31,24 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-connections',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfCode,
+    FfEmptyState,
+    FfPageBanner,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   templateUrl: './connections.html',
   styleUrl: './logging.css',
 })
@@ -40,6 +74,14 @@ export class Connections implements OnInit {
   readonly directions = computed(() =>
     [...new Set((this.rows() ?? []).map((row) => row.direction))].sort(),
   );
+  readonly directionOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All directions' },
+    ...this.directions().map((value) => ({ value, label: this.directionLabel(value) })),
+  ]);
+  readonly domainOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All domains' },
+    ...this.domains().map((value) => ({ value, label: value })),
+  ]);
   readonly visible = computed(() =>
     filterConnections(this.rows() ?? [], this.query(), this.direction(), this.domain()),
   );

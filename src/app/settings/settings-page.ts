@@ -1,6 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FrankApi } from '../frank-api';
 import { RecentItems } from '../recent-items';
+import {
+  FfButton,
+  FfFormField,
+  FfRadioGroup,
+  FfSelect,
+  FfTextInput,
+  FfToggle,
+} from '@frankframework/ui-angular';
+import type { SelectOption } from '@frankframework/ui-angular';
 import { Icon } from '../wearefrank/icon';
 import { PageHeader } from '../wearefrank/page-header';
 import { MenuItem } from '../wearefrank/action-menu';
@@ -14,7 +23,7 @@ import { ViewMode } from './view-mode';
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Icon, PageHeader],
+  imports: [FfButton, FfFormField, FfRadioGroup, FfSelect, FfTextInput, FfToggle, Icon, PageHeader],
   template: `
     <wf-page-header
       heading="Console Settings"
@@ -22,7 +31,7 @@ import { ViewMode } from './view-mode';
       [actions]="actions"
       (action)="onAction($event)"
     >
-      <button primary type="button" class="btn" (click)="exportFile()">
+      <button primary ff-button variant="secondary" (click)="exportFile()">
         <wf-icon name="download" [size]="16" />Export
       </button>
     </wf-page-header>
@@ -48,7 +57,8 @@ import { ViewMode } from './view-mode';
             <div class="setting" [attr.data-setting]="setting.key">
               @switch (setting.type) {
                 @case ('choice') {
-                  @if (setting.options.length <= 4) {
+                  @if (hasDescriptions(setting)) {
+                    <!-- ff-radio-group kent geen uitleg per keuze: deze keuzes blijven eigen radio's. -->
                     <fieldset class="setting__control">
                       <legend class="setting__label">{{ setting.label }}</legend>
                       <p class="setting__help" [id]="'help-' + setting.key">
@@ -74,49 +84,49 @@ import { ViewMode } from './view-mode';
                         }
                       </div>
                     </fieldset>
+                  } @else if (setting.options.length <= 4) {
+                    <ff-form-field
+                      class="setting__control"
+                      [label]="setting.label"
+                      [help]="setting.description"
+                    >
+                      <ff-radio-group
+                        [options]="optionsOf(setting)"
+                        [value]="$any(current(setting.key))"
+                        (valueChange)="update(setting, $event)"
+                      />
+                    </ff-form-field>
                   } @else {
-                    <div class="setting__control">
-                      <label class="setting__label" [for]="'input-' + setting.key">{{
-                        setting.label
-                      }}</label>
-                      <p class="setting__help" [id]="'help-' + setting.key">
-                        {{ setting.description }}
-                      </p>
-                      <select
-                        [id]="'input-' + setting.key"
-                        [attr.aria-describedby]="'help-' + setting.key"
-                        (change)="update(setting, $any($event.target).value)"
-                      >
-                        @for (option of setting.options; track option.value) {
-                          <option
-                            [value]="option.value"
-                            [selected]="current(setting.key) === option.value"
-                          >
-                            {{ option.label }}
-                          </option>
-                        }
-                      </select>
-                    </div>
+                    <ff-form-field
+                      class="setting__control"
+                      [label]="setting.label"
+                      [help]="setting.description"
+                    >
+                      <ff-select
+                        [options]="optionsOf(setting)"
+                        [value]="$any(current(setting.key))"
+                        (valueChange)="update(setting, $event)"
+                      />
+                    </ff-form-field>
                   }
                 }
                 @case ('boolean') {
                   <div class="setting__control">
-                    <label class="setting__option">
-                      <input
-                        type="checkbox"
-                        [checked]="current(setting.key) === true"
-                        [attr.aria-describedby]="'help-' + setting.key"
-                        (change)="update(setting, $any($event.target).checked)"
-                      />
-                      <span class="setting__label">{{ setting.label }}</span>
-                    </label>
+                    <ff-toggle
+                      [checked]="current(setting.key) === true"
+                      [aria-describedby]="'help-' + setting.key"
+                      (checkedChange)="update(setting, $event)"
+                      ><span class="setting__label">{{ setting.label }}</span></ff-toggle
+                    >
                     <p class="setting__help" [id]="'help-' + setting.key">
                       {{ setting.description }}
                     </p>
                     @if (setting.key === 'navigation.rememberRecent') {
                       <button
-                        type="button"
-                        class="btn setting__clear"
+                        ff-button
+                        variant="secondary"
+                        size="sm"
+                        class="setting__clear"
                         [disabled]="!recent.visits().length"
                         (click)="clearRecent()"
                       >
@@ -126,44 +136,36 @@ import { ViewMode } from './view-mode';
                   </div>
                 }
                 @default {
-                  <div class="setting__control">
-                    <label class="setting__label" [for]="'input-' + setting.key">{{
-                      setting.label
-                    }}</label>
-                    <p class="setting__help" [id]="'help-' + setting.key">
-                      {{ setting.description }}
-                    </p>
+                  <ff-form-field
+                    class="setting__control"
+                    [label]="setting.label"
+                    [help]="setting.description"
+                    [error]="errors()[setting.key]"
+                  >
                     <span class="setting__input">
                       <input
-                        [id]="'input-' + setting.key"
+                        ff-input
                         [type]="setting.type === 'number' ? 'number' : 'text'"
                         [attr.min]="$any(setting).min ?? null"
                         [attr.max]="$any(setting).max ?? null"
                         [attr.step]="$any(setting).step ?? null"
                         [attr.maxlength]="$any(setting).maxLength ?? null"
                         [value]="current(setting.key)"
-                        [attr.aria-invalid]="errors()[setting.key] ? true : null"
-                        [attr.aria-describedby]="
-                          'help-' +
-                          setting.key +
-                          (errors()[setting.key] ? ' error-' + setting.key : '')
-                        "
                         (change)="updateInput(setting, $any($event.target).value)"
                       />
                       @if ($any(setting).unit) {
                         <span class="muted">{{ $any(setting).unit }}</span>
                       }
                     </span>
-                    @if (errors()[setting.key]; as error) {
-                      <p class="setting__error" [id]="'error-' + setting.key">{{ error }}</p>
-                    }
-                  </div>
+                  </ff-form-field>
                 }
               }
               @if (!isDefault(setting.key)) {
                 <button
-                  type="button"
-                  class="btn btn--ghost setting__reset"
+                  ff-button
+                  variant="ghost"
+                  size="sm"
+                  class="setting__reset"
                   [attr.aria-label]="'Reset ' + setting.label + ' to default'"
                   (click)="reset(setting.key)"
                 >
@@ -188,14 +190,14 @@ import { ViewMode } from './view-mode';
     }
     .settings-status {
       margin: -12px 0 16px;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
     }
     .settings-section {
       display: grid;
       grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
       gap: 8px 32px;
-      padding: var(--space-section, 24px) 0;
-      border-top: 1px solid var(--color-border);
+      padding: var(--ff-gap-section) 0;
+      border-top: 1px solid var(--ff-color-border-default);
     }
     .settings-section__head h2 {
       margin: 0;
@@ -203,7 +205,7 @@ import { ViewMode } from './view-mode';
     }
     .settings-section__head p {
       margin: 4px 0 0;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
       font-size: 0.8125rem;
     }
     .settings-section__body {
@@ -230,7 +232,7 @@ import { ViewMode } from './view-mode';
     }
     .setting__help {
       margin: 2px 0 8px;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
       font-size: 0.8125rem;
     }
     .setting__options {
@@ -245,10 +247,11 @@ import { ViewMode } from './view-mode';
     }
     .setting__option input {
       margin-top: 3px;
+      accent-color: var(--ff-color-action-primary);
     }
     .setting__option small {
       display: block;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
       font-weight: 400;
     }
     .setting__input {
@@ -258,11 +261,6 @@ import { ViewMode } from './view-mode';
     }
     .setting__input input {
       width: 8rem;
-    }
-    .setting__error {
-      margin: 6px 0 0;
-      color: var(--color-danger-text);
-      font-size: 0.8125rem;
     }
     .setting__clear {
       margin-top: 8px;
@@ -305,6 +303,25 @@ export class SettingsPage {
       ),
     })).filter((section) => section.settings.length),
   );
+
+  hasDescriptions(setting: SettingDefinition): boolean {
+    return setting.type === 'choice' && setting.options.some((option) => !!option.description);
+  }
+
+  private readonly optionCache = new Map<string, SelectOption[]>();
+
+  /** Vaste array per instelling: een nieuwe array per weergave zou de library-select steeds herbouwen. */
+  optionsOf(setting: SettingDefinition): SelectOption[] {
+    let options = this.optionCache.get(setting.key);
+    if (!options) {
+      options =
+        setting.type === 'choice'
+          ? setting.options.map((option) => ({ value: String(option.value), label: option.label }))
+          : [];
+      this.optionCache.set(setting.key, options);
+    }
+    return options;
+  }
 
   current(key: string): unknown {
     return this.settings.values()[key as SettingKey];

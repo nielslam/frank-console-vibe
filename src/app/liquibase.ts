@@ -1,11 +1,31 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  afterEveryRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AdvancedApi } from './advanced-api';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfCodeBlock,
+  FfFileDropArea,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+} from '@frankframework/ui-angular';
+import { nameFileInput } from './jms';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/liquibase` (Liquibase Script). Download bundelt de changelogs van de configuraties met een
@@ -14,73 +34,88 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-liquibase',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfCodeBlock,
+    FfFileDropArea,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Database</p>
-        <h1>Liquibase</h1>
-        <p>Download the changelogs or generate the SQL for a changelog, without running it.</p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Liquibase"
+      context="Download the changelogs or generate the SQL for a changelog, without running it."
+    />
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (loadError()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="loadError()" />
     }
-    <section class="card" aria-labelledby="liquibase-download">
+    <section ff-panel padding="lg" class="tool-form" aria-labelledby="liquibase-download">
       <h2 id="liquibase-download" class="section-title">Download changelogs</h2>
       <p class="hint">
         A ZIP with the changelogs of all configurations with a jdbcMigrator, or of the chosen
         configuration.
       </p>
       <div class="inline-actions">
-        <a class="btn" [href]="downloadUrl('')" download
+        <a ff-button variant="secondary" [href]="downloadUrl('')" download
           ><wf-icon name="download" [size]="16" />All changelogs</a
         >
         @if (configuration()) {
-          <a class="btn btn--ghost" [href]="downloadUrl(configuration())" download
+          <a ff-button variant="ghost" [href]="downloadUrl(configuration())" download
             ><wf-icon name="download" [size]="16" />Only {{ configuration() }}</a
           >
         }
       </div>
     </section>
 
-    <form class="card" novalidate (submit)="$event.preventDefault(); generate(fileInput)">
+    <form
+      ff-panel
+      padding="lg"
+      class="tool-form"
+      novalidate
+      (submit)="$event.preventDefault(); generate()"
+    >
       <fieldset class="form-section">
         <legend>Generate SQL</legend>
-        <div class="settings-grid">
-          <div class="field">
-            <label for="liquibase-configuration">Configuration</label>
-            <select
-              id="liquibase-configuration"
-              [attr.aria-describedby]="configurations().length ? null : 'liquibase-none'"
-              (change)="choose($any($event.target).value)"
-            >
-              @for (name of configurations(); track name) {
-                <option [value]="name" [selected]="name === configuration()">{{ name }}</option>
-              }
-            </select>
-            @if (!loading() && !configurations().length) {
-              <p class="hint" id="liquibase-none">No configuration with a jdbcMigrator.</p>
-            }
-          </div>
-          <div class="field">
-            <label for="liquibase-file">Changelog</label>
-            <input
-              #fileInput
-              id="liquibase-file"
-              type="file"
+        <div class="form-grid">
+          <ff-form-field
+            label="Configuration"
+            [help]="
+              !loading() && !configurations().length ? 'No configuration with a jdbcMigrator.' : ''
+            "
+          >
+            <ff-select
+              placeholder="No configuration"
+              [options]="configurationOptions()"
+              [value]="configuration() || null"
+              (valueChange)="choose($event ?? '')"
+            />
+          </ff-form-field>
+          <div class="file-field">
+            <span class="file-field__label" id="liquibase-file-label">Changelog</span>
+            <ff-file-drop-area
+              size="compact"
+              role="group"
+              aria-labelledby="liquibase-file-label"
               accept=".xml,.yaml,.yml,.json,.sql"
-              [attr.aria-invalid]="submitted() && !file()"
+              hint=".xml, .yaml, .json or .sql"
               [attr.aria-describedby]="
                 submitted() && !file() ? 'liquibase-file-error' : 'liquibase-file-hint'
               "
-              (change)="file.set(fileInput.files?.[0] ?? null)"
+              (files)="file.set($event[0] ?? null)"
             />
+            @if (file(); as chosen) {
+              <p class="hint">
+                Chosen: <span class="mono">{{ chosen.name }}</span>
+              </p>
+            }
             @if (submitted() && !file()) {
               <p class="field-error" id="liquibase-file-error">Choose a changelog file.</p>
             } @else {
@@ -94,8 +129,8 @@ import { Icon } from './wearefrank/icon';
       </fieldset>
       <div class="form-actions">
         <button
+          ff-button
           type="submit"
-          class="btn btn--primary"
           [disabled]="running() || !canGenerate() || !configuration()"
         >
           <wf-icon name="code" [size]="16" />{{ running() ? 'Running…' : 'Generate SQL' }}
@@ -106,22 +141,23 @@ import { Icon } from './wearefrank/icon';
       {{ running() ? 'Generating SQL' : result() !== null ? 'SQL generated' : '' }}
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (result() !== null) {
-      <section class="card result-card" aria-labelledby="liquibase-result">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="liquibase-result">
         <div class="result-card__head">
           <h2 id="liquibase-result" tabindex="-1">Generated SQL</h2>
         </div>
-        <pre class="result-output" tabindex="0" aria-label="Generated SQL">{{
-          result() || '(no SQL needed)'
-        }}</pre>
+        <ff-code-block
+          class="result-output"
+          aria-label="SQL statements"
+          wrap
+          [code]="result() || '(no SQL needed)'"
+        />
       </section>
     }
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class Liquibase implements OnInit {
   private readonly api = inject(AdvancedApi);
@@ -129,8 +165,12 @@ export class Liquibase implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly configurations = signal<string[]>([]);
+  readonly configurationOptions = computed(() =>
+    this.configurations().map((name) => ({ value: name, label: name })),
+  );
   readonly configuration = signal(this.route.snapshot.queryParamMap.get('configuration') ?? '');
   readonly file = signal<File | null>(null);
   readonly loading = signal(true);
@@ -140,6 +180,11 @@ export class Liquibase implements OnInit {
   readonly error = signal('');
   readonly result = signal<string | null>(null);
   readonly canGenerate = computed(() => this.frank.permissions().has('generateSQL'));
+
+  constructor() {
+    // ff-file-drop-area heeft een verborgen <input type=file> zonder naam (knelpunt 28); geef hem die.
+    afterEveryRender(() => nameFileInput(this.host.nativeElement, 'Changelog'));
+  }
 
   ngOnInit(): void {
     this.api
@@ -171,11 +216,12 @@ export class Liquibase implements OnInit {
     });
   }
 
-  generate(input: HTMLInputElement): void {
+  generate(): void {
     this.submitted.set(true);
     const file = this.file();
     if (!file) {
-      input.focus();
+      // De bestandsinput is verborgen; focus op de knop "browse files" van de drop area.
+      this.host.nativeElement.querySelector<HTMLElement>('ff-file-drop-area button')?.focus();
       return;
     }
     this.running.set(true);
@@ -188,7 +234,9 @@ export class Liquibase implements OnInit {
         next: (sql) => {
           this.running.set(false);
           this.result.set(sql);
-          queueMicrotask(() => document.querySelector<HTMLElement>('#liquibase-result')?.focus());
+          queueMicrotask(() =>
+            this.host.nativeElement.querySelector<HTMLElement>('#liquibase-result')?.focus(),
+          );
         },
         error: (error: HttpErrorResponse) => {
           this.running.set(false);

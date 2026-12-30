@@ -1,24 +1,18 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Configuration · database</p>
-    <h1>Versions of {{ name() }}</h1>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
+<wf-page-header [heading]="'Versions of ' + name()" context="Configuration · database">
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+  @if (canReload()) {
+    <button secondary ff-button variant="secondary" (click)="askReload()" [disabled]="busy()">
+      <wf-icon name="refresh" [size]="16" />{{ running() ? 'Reload' : 'Load now' }}
     </button>
-    @if (canReload()) {
-      <button type="button" class="btn" (click)="askReload()" [disabled]="busy()">
-        <wf-icon name="refresh" [size]="16" />{{ running() ? 'Reload' : 'Load now' }}
-      </button>
-    }
-    @if (can('uploadConfiguration')) {
-      <a class="btn btn--primary" routerLink="/configurations/upload">
-        <wf-icon name="upload" [size]="16" />Upload new version
-      </a>
-    }
-  </div>
-</header>
+  }
+  @if (can('uploadConfiguration')) {
+    <a primary ff-button routerLink="/configurations/upload">
+      <wf-icon name="upload" [size]="16" />Upload new version
+    </a>
+  }
+</wf-page-header>
 
 <p class="back">
   <a routerLink="/configurations/manage"
@@ -27,33 +21,27 @@
 </p>
 
 @if (notice(); as note) {
-  <div
-    class="banner banner--{{ note.tone }}"
-    [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
-  >
-    <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
-    <span>
-      {{ note.text }}
-      @if (note.reload) {
-        <button type="button" class="btn btn--ghost" (click)="askReload()">
-          {{ running() ? 'Reload now' : 'Load now' }}
-        </button>
-      }
-    </span>
-  </div>
+  <ff-page-banner class="gap" [status]="bannerStatus(note.tone)" [title]="note.text">
+    @if (note.reload) {
+      <button ff-button variant="secondary" size="sm" (click)="askReload()">
+        {{ running() ? 'Reload now' : 'Load now' }}
+      </button>
+    }
+  </ff-page-banner>
 }
 
 @if (error()) {
-  <section class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-    <h2>{{ missing() ? 'Configuration not found' : 'Versions not available' }}</h2>
-    <p role="alert">{{ error() }}</p>
-    <div class="actions">
-      <a class="btn" routerLink="/configurations/manage">To Manage Configurations</a>
-    </div>
-  </section>
+  <ff-empty-state
+    [level]="2"
+    [title]="missing() ? 'Configuration not found' : 'Versions not available'"
+  >
+    <p role="alert" class="empty-message">{{ error() }}</p>
+    <a ff-button variant="secondary" routerLink="/configurations/manage"
+      >To Manage Configurations</a
+    >
+  </ff-empty-state>
 } @else if (versions(); as all) {
-  <dl class="version-legend" aria-label="Version status">
+  <dl ff-panel class="version-legend" aria-label="Version status">
     <div>
       <dt>Running now</dt>
       <dd class="mono">{{ running()?.version ?? 'none' }}</dd>
@@ -71,37 +59,41 @@
     </div>
   </dl>
   @if (drift()) {
-    <div class="banner banner--warn" role="status">
-      <span class="banner__icon" aria-hidden="true">▲</span>
-      <span>
-        Active version {{ startup()!.version }} is not running yet; {{ running()!.version }} is running now.
-        Reload the configuration to load the active version.
-      </span>
-    </div>
+    <ff-page-banner
+      class="gap"
+      status="warning"
+      [title]="
+        'Active version ' +
+        startup()!.version +
+        ' is not running yet; ' +
+        running()!.version +
+        ' is running now.'
+      "
+    >
+      Reload the configuration to load the active version.
+    </ff-page-banner>
   }
 
   @if (!all.length) {
-    <section class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-      <h2>No versions yet</h2>
-      <p>There is no version of {{ name() }} in the configuration database yet.</p>
-    </section>
+    <ff-empty-state
+      [level]="2"
+      title="No versions yet"
+      [description]="'There is no version of ' + name() + ' in the configuration database yet.'"
+    />
   } @else {
     <div class="toolbar">
-      <label class="visually-hidden" for="version-search">Search version</label>
-      <input
-        id="version-search"
-        type="search"
+      <ff-search
+        class="toolbar__search"
+        aria-label="Search version"
         placeholder="Search by version, file or user"
-        autocomplete="off"
         [value]="query()"
-        (input)="search($any($event.target).value)"
+        (valueChange)="search($event)"
       />
       <span class="muted" aria-live="polite">{{ visible().length }} of {{ all.length }}</span>
     </div>
 
-    <div class="table-scroll">
-      <table class="table config-table">
+    <ff-table-container>
+      <table ff-table class="config-table">
         <caption class="visually-hidden">
           Versions of
           {{
@@ -109,19 +101,19 @@
           }}, newest first
         </caption>
         <thead>
-          <tr>
-            <th scope="col">Version</th>
-            <th scope="col">Status</th>
-            <th scope="col" class="col-optional">File</th>
-            <th scope="col" class="col-optional">Uploaded</th>
-            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          <tr ff-header-row>
+            <th ff-header-cell>Version</th>
+            <th ff-header-cell>Status</th>
+            <th ff-header-cell class="col-optional">File</th>
+            <th ff-header-cell class="col-optional">Uploaded</th>
+            <th ff-header-cell><span class="visually-hidden">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           @for (version of visible(); track version.version) {
-            <tr>
+            <tr ff-row>
               <th scope="row" class="mono">{{ version.version }}</th>
-              <td>
+              <td ff-cell>
                 <span class="flags">
                   @if (version.loaded) {
                     <wf-status-chip tone="good">Running</wf-status-chip>
@@ -137,14 +129,14 @@
                   }
                 </span>
               </td>
-              <td class="mono col-optional">{{ version.filename || '–' }}</td>
-              <td class="col-optional">
+              <td ff-cell kind="mono" class="col-optional">{{ version.filename || '–' }}</td>
+              <td ff-cell class="col-optional">
                 <span class="mono">{{ (version.created ?? '').slice(0, 16) || '–' }}</span>
                 @if (version.user) {
                   <span class="muted"> · {{ version.user }}</span>
                 }
               </td>
-              <td class="cell-actions">
+              <td ff-cell kind="actions">
                 <wf-action-menu
                   [ariaLabel]="'Actions for version ' + version.version"
                   [items]="rowActions(version)"
@@ -153,52 +145,47 @@
               </td>
             </tr>
           } @empty {
-            <tr>
-              <td colspan="5" class="muted">No version matches “{{ query() }}”.</td>
+            <tr ff-row>
+              <td ff-cell kind="muted" colspan="5">No version matches “{{ query() }}”.</td>
             </tr>
           }
         </tbody>
       </table>
-    </div>
+    </ff-table-container>
 
     @if (all.length > 1) {
-      <section class="compare" aria-labelledby="compare-title">
-        <div class="section-header">
-          <h2 id="compare-title">Compare versions</h2>
-          <p>
-            Compares the files in both archives line by line. The choice is kept in the URL and can be
-            shared.
-          </p>
-        </div>
+      <section
+        ff-page-section
+        class="compare"
+        title="Compare versions"
+        description="Compares the files in both archives line by line. The choice is kept in the URL and can be shared."
+      >
         <form
+          ff-panel
+          background="subtle"
+          padding="sm"
           class="compare-bar"
-          (submit)="$event.preventDefault(); chooseCompare(left.value, right.value)"
+          (submit)="
+            $event.preventDefault(); chooseCompare(compareLeft() ?? '', compareRight() ?? '')
+          "
         >
-          <label for="compare-left">From</label>
-          <select id="compare-left" #left [value]="compare()?.[0] ?? ''">
-            <option value="">Choose version</option>
-            @for (version of all; track version.version) {
-              <option [value]="version.version" [selected]="compare()?.[0] === version.version">
-                {{ version.version }}{{ version.loaded ? ' (running)' : '' }}
-              </option>
-            }
-          </select>
-          <label for="compare-right">to</label>
-          <select id="compare-right" #right [value]="compare()?.[1] ?? ''">
-            <option value="">Choose version</option>
-            @for (version of all; track version.version) {
-              <option [value]="version.version" [selected]="compare()?.[1] === version.version">
-                {{ version.version }}{{ version.loaded ? ' (running)' : '' }}
-              </option>
-            }
-          </select>
-          <button type="submit" class="btn btn--primary">
-            <wf-icon name="compare" [size]="16" />Compare
-          </button>
+          <ff-form-field label="From">
+            <ff-select
+              placeholder="Choose version"
+              [options]="versionOptions()"
+              [(value)]="compareLeft"
+            />
+          </ff-form-field>
+          <ff-form-field label="To">
+            <ff-select
+              placeholder="Choose version"
+              [options]="versionOptions()"
+              [(value)]="compareRight"
+            />
+          </ff-form-field>
+          <button ff-button type="submit"><wf-icon name="compare" [size]="16" />Compare</button>
           @if (compare()) {
-            <button type="button" class="btn btn--ghost" (click)="chooseCompare('', '')">
-              Close
-            </button>
+            <button ff-button variant="ghost" (click)="chooseCompare('', '')">Close</button>
           }
         </form>
 
@@ -206,9 +193,7 @@
           <p class="muted" role="status">Fetching and comparing versions…</p>
         }
         @if (compareError()) {
-          <div class="banner banner--danger" role="alert">
-            <span class="banner__icon" aria-hidden="true">▲</span><span>{{ compareError() }}</span>
-          </div>
+          <ff-page-banner class="gap" status="error" [title]="compareError()" />
         }
         @if (comparison(); as files) {
           <p role="status">
@@ -274,7 +259,9 @@
     }
   }
 } @else {
-  <div class="skeleton" style="height: 12rem" aria-label="Loading versions" role="status"></div>
+  <div role="status" aria-label="Loading versions" aria-busy="true" class="loading">
+    <ff-skeleton shape="block" />
+  </div>
 }
 
 <app-confirm-dialog

@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { a11yViolations } from './a11y';
+import { pick } from './ff';
 
 const path = '/iaf/gui/';
 
@@ -127,7 +128,7 @@ test('grouped menu: Testing, Troubleshooting and Management are one click away, 
   await expect(page.getByRole('navigation', { name: 'Shortcuts', exact: true })).toHaveCount(0);
   await expect(page.locator('.rail')).toHaveCount(0);
   const footer = page.getByRole('navigation', { name: 'Console', exact: true });
-  await expect(footer.getByRole('link')).toHaveText(['Console Settings', 'Sign out']);
+  await expect(footer.getByRole('link')).toHaveText(['Sign out']);
   // The yellow logo tile stays square.
   const tile = await page.locator('.sidebar .brand-mark').boundingBox();
   expect(Math.round(tile!.width)).toBe(Math.round(tile!.height));
@@ -212,7 +213,7 @@ test('adapter statistics: charts with captions, tooltips by keyboard and table t
   await expect(durations.getByRole('img')).toHaveCount(2);
   await durations.getByRole('img').first().focus();
   await expect(durations.locator('.wf-chart__tip')).toHaveText(/Validate: 4 ms/);
-  await page.getByRole('button', { name: 'Slowest first' }).click();
+  await pick(page.getByRole('radio', { name: 'Slowest first' }));
   await expect(durations.getByRole('img').first()).toHaveAttribute('aria-label', /^Store/);
   await durations.getByRole('button', { name: 'Show as table' }).click();
   await expect(durations.getByRole('table')).toContainText('100 ms');
@@ -246,7 +247,7 @@ test('/statistics compares all adapters without per-adapter calls', async ({ pag
   await expect(page.getByRole('heading', { name: 'Statistics', level: 1 })).toBeVisible();
   const rows = page.getByRole('table').getByRole('row');
   await expect(rows.nth(1)).toContainText('Invoice');
-  await page.getByRole('button', { name: 'Most processed' }).click();
+  await pick(page.getByRole('radio', { name: 'Most processed' }));
   await expect(page).toHaveURL(/sort=processed/);
   await expect(rows.nth(1)).toContainText('Echo');
   await page.getByRole('link', { name: 'Echo' }).click();
@@ -265,8 +266,8 @@ test('test pipeline is prefilled from the URL and remembers recent targets', asy
     ),
   );
   await page.goto(path + '#/test-pipeline?configuration=Payments&adapter=Echo');
-  await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('Payments');
-  await expect(page.getByLabel('Adapter', { exact: true })).toHaveValue('Echo');
+  await expect(page.getByRole('combobox', { name: /Configuration$/ })).toContainText('Payments');
+  await expect(page.getByRole('combobox', { name: /Adapter$/ })).toContainText('Echo');
   const recent = page.getByRole('navigation', { name: 'Recently tested' });
   await recent.getByRole('link', { name: /Invoice/ }).click();
   await expect(page).toHaveURL(/configuration=Payments&adapter=Invoice/);

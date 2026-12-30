@@ -1,33 +1,27 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Testing</p>
-    <h1>Test a PipeLine</h1>
-    <p>Send a message directly to the pipeline of an adapter, bypassing the receiver.</p>
-  </div>
-</header>
+<wf-page-header
+  heading="Test a PipeLine"
+  context="Send a message directly to the pipeline of an adapter, bypassing the receiver."
+/>
 <p class="back">
   <a routerLink="/testing"><wf-icon name="back" [size]="16" />To Testing</a>
 </p>
 
 @if (!allowed()) {
-  <div class="banner banner--warn" role="status">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>Your role may not test a pipeline; Frank requires IbisTester for this.</span>
-  </div>
+  <ff-page-banner
+    status="warning"
+    title="Your role may not test a pipeline; Frank requires IbisTester for this."
+  />
 }
 @if (allowed() && preloaded()) {
-  <div class="banner banner--info" role="status" data-testid="preloaded-notice">
-    <span class="banner__icon" aria-hidden="true">i</span>
-    <span
-      >The failed message is preloaded below. Nothing runs until you confirm; check the target
-      and environment first.</span
-    >
-  </div>
+  <ff-page-banner
+    status="info"
+    data-testid="preloaded-notice"
+    title="The failed message is preloaded below."
+    >Nothing runs until you confirm; check the target and environment first.</ff-page-banner
+  >
 }
 @if (loadError()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ loadError() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="loadError()" />
 }
 
 @if (allowed() && recent().length) {
@@ -54,84 +48,64 @@
   </nav>
 }
 
-<form class="card" novalidate (submit)="$event.preventDefault(); ask()">
+<form ff-panel class="test-form" novalidate (submit)="$event.preventDefault(); ask()">
   <fieldset class="form-section">
     <legend>Target</legend>
     <div class="settings-grid">
-      <div class="field">
-        <label for="pipeline-configuration">Configuration</label>
-        <select
-          id="pipeline-configuration"
+      <ff-form-field
+        id="pipeline-configuration"
+        label="Configuration"
+        [error]="shown().configuration || null"
+      >
+        <ff-select
+          placeholder="Choose a configuration"
           [disabled]="loading()"
-          [attr.aria-invalid]="!!shown().configuration"
-          [attr.aria-describedby]="shown().configuration ? 'pipeline-configuration-error' : null"
-          (change)="chooseConfiguration($any($event.target).value)"
-        >
-          <option value="" [selected]="!configuration()">Choose a configuration</option>
-          @for (name of configurations(); track name) {
-            <option [value]="name" [selected]="name === configuration()">{{ name }}</option>
-          }
-          @if (configuration() && !loading() && !configurations().includes(configuration())) {
-            <option [value]="configuration()" selected>{{ configuration() }} (unknown)</option>
-          }
-        </select>
-        @if (shown().configuration; as message) {
-          <p class="field-error" id="pipeline-configuration-error">{{ message }}</p>
-        }
-      </div>
-      <div class="field">
-        <label for="pipeline-adapter">Adapter</label>
-        <select
-          id="pipeline-adapter"
+          [options]="configurationOptions()"
+          [value]="configuration() || null"
+          (valueChange)="chooseConfiguration($event ?? '')"
+        />
+      </ff-form-field>
+      <ff-form-field
+        id="pipeline-adapter"
+        label="Adapter"
+        [help]="selected()?.description || undefined"
+        [error]="shown().adapter || null"
+      >
+        <ff-select
+          placeholder="Choose an adapter"
           [disabled]="!configuration()"
-          [attr.aria-invalid]="!!shown().adapter"
-          [attr.aria-describedby]="
-            shown().adapter ? 'pipeline-adapter-error' : selected() ? 'pipeline-adapter-hint' : null
-          "
-          (change)="chooseAdapter($any($event.target).value)"
-        >
-          <option value="" [selected]="!adapter()">Choose an adapter</option>
-          @for (choice of choices(); track choice.name) {
-            <option [value]="choice.name" [selected]="choice.name === adapter()">
-              {{ choice.name }}
-            </option>
-          }
-          @if (adapter() && !loading() && !selected()) {
-            <option [value]="adapter()" selected>{{ adapter() }} (unknown)</option>
-          }
-        </select>
-        @if (shown().adapter; as message) {
-          <p class="field-error" id="pipeline-adapter-error">{{ message }}</p>
-        } @else if (selected()?.description; as description) {
-          <p class="hint" id="pipeline-adapter-hint">{{ description }}</p>
-        }
-      </div>
+          [options]="adapterOptions()"
+          [value]="adapter() || null"
+          (valueChange)="chooseAdapter($event ?? '')"
+        />
+      </ff-form-field>
     </div>
   </fieldset>
 
   <fieldset class="form-section">
     <legend>Message</legend>
     <div class="settings-grid">
-      <div class="field field--wide">
-        <label for="pipeline-message">Text</label>
+      <ff-form-field
+        id="pipeline-message"
+        class="field--wide"
+        label="Text"
+        [help]="
+          file() ? 'The chosen file replaces the text. Remove the file to send text.' : undefined
+        "
+      >
         <textarea
-          id="pipeline-message"
+          ff-textarea
           class="message-input"
           rows="8"
           spellcheck="false"
           [disabled]="!!file()"
-          [attr.aria-describedby]="file() ? 'pipeline-message-hint' : null"
           [value]="message()"
           (input)="message.set($any($event.target).value)"
           (keydown.control.enter)="ask()"
           (keydown.meta.enter)="ask()"
         ></textarea>
-        @if (file()) {
-          <p class="hint" id="pipeline-message-hint">
-            The chosen file replaces the text. Remove the file to send text.
-          </p>
-        }
-      </div>
+      </ff-form-field>
+      <!-- Native bestandskiezer: ff-file-drop-area is een groot sleepvlak zonder eigen label (knelpunt 28). -->
       <div class="field">
         <label for="pipeline-file">Or a file</label>
         <input
@@ -145,65 +119,59 @@
           A ZIP file runs each file in it separately and shows the status per file.
         </p>
         @if (file()) {
-          <button type="button" class="btn btn--ghost" (click)="clearFile(fileInput)">
+          <button ff-button variant="ghost" size="sm" (click)="clearFile(fileInput)">
             <wf-icon name="close" [size]="16" />Remove file
           </button>
         }
       </div>
-      <div class="field">
-        <label for="pipeline-encoding">Character set</label>
+      <ff-form-field label="Character set" help="Leave empty for Frank's default.">
         <input
-          id="pipeline-encoding"
+          ff-input
           type="text"
           autocomplete="off"
           placeholder="UTF-8"
-          aria-describedby="pipeline-encoding-hint"
           [value]="encoding()"
           (input)="encoding.set($any($event.target).value)"
         />
-        <p class="hint" id="pipeline-encoding-hint">Leave empty for Frank's default.</p>
-      </div>
+      </ff-form-field>
     </div>
   </fieldset>
 
   <fieldset class="form-section" aria-describedby="session-keys-hint">
     <legend>Session keys</legend>
     <p class="hint" id="session-keys-hint">
-      Optional. The pipeline reads these values as session keys, as a receiver would pass
-      them.
+      Optional. The pipeline reads these values as session keys, as a receiver would pass them.
     </p>
     @if (sessionKeys().length) {
       <ul class="session-keys" role="list">
         @for (row of sessionKeys(); track $index) {
           <li>
-            <div class="field">
-              <label [for]="'session-key-' + $index">Name {{ $index + 1 }}</label>
+            <ff-form-field [id]="'session-key-' + $index" [label]="'Name ' + ($index + 1)">
               <input
+                ff-input
                 type="text"
                 autocomplete="off"
-                [id]="'session-key-' + $index"
-                [attr.aria-invalid]="!!shown().sessionKeys && (!row.key.trim() || !row.value)"
-                [attr.aria-describedby]="shown().sessionKeys ? 'session-keys-error' : null"
+                [aria-invalid]="!!shown().sessionKeys && (!row.key.trim() || !row.value)"
+                [aria-describedby]="shown().sessionKeys ? 'session-keys-error' : undefined"
                 [value]="row.key"
                 (input)="updateSessionKey($index, 'key', $any($event.target).value)"
               />
-            </div>
-            <div class="field">
-              <label [for]="'session-value-' + $index">Value {{ $index + 1 }}</label>
+            </ff-form-field>
+            <ff-form-field [id]="'session-value-' + $index" [label]="'Value ' + ($index + 1)">
               <input
+                ff-input
                 type="text"
                 autocomplete="off"
-                [id]="'session-value-' + $index"
-                [attr.aria-invalid]="!!shown().sessionKeys && !row.value"
-                [attr.aria-describedby]="shown().sessionKeys ? 'session-keys-error' : null"
+                [aria-invalid]="!!shown().sessionKeys && !row.value"
+                [aria-describedby]="shown().sessionKeys ? 'session-keys-error' : undefined"
                 [value]="row.value"
                 (input)="updateSessionKey($index, 'value', $any($event.target).value)"
               />
-            </div>
+            </ff-form-field>
             <button
-              type="button"
-              class="btn btn--ghost"
-              [attr.aria-label]="'Remove session key ' + ($index + 1)"
+              ff-icon-button
+              variant="ghost"
+              [label]="'Remove session key ' + ($index + 1)"
               (click)="removeSessionKey($index)"
             >
               <wf-icon name="trash" [size]="16" />
@@ -215,14 +183,14 @@
     @if (shown().sessionKeys; as message) {
       <p class="field-error" id="session-keys-error">{{ message }}</p>
     }
-    <button type="button" class="btn" id="session-key-add" (click)="addSessionKey()">
+    <button ff-button variant="secondary" id="session-key-add" (click)="addSessionKey()">
       <wf-icon name="plus" [size]="16" />Add session key
     </button>
   </fieldset>
 
   <div class="form-actions">
-    <button type="button" class="btn" (click)="reset(fileInput)">Clear</button>
-    <button type="submit" class="btn btn--primary" [disabled]="running() || !allowed()">
+    <button ff-button variant="secondary" (click)="reset(fileInput)">Clear</button>
+    <button ff-button type="submit" [disabled]="running() || !allowed()">
       <wf-icon name="play" [size]="16" />{{ running() ? 'Running…' : 'Run…' }}
     </button>
   </div>
@@ -233,13 +201,11 @@
 </p>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="error()" />
 }
 
 @if (run(); as current) {
-  <section class="card result-card" aria-labelledby="pipeline-result">
+  <section ff-panel class="result-card" aria-labelledby="pipeline-result">
     <div class="result-card__head">
       <h2 id="pipeline-result" tabindex="-1">Result</h2>
       <wf-status-chip [tone]="tone(current.result.state)">{{
@@ -258,22 +224,22 @@
       >
     </p>
     @if (zip(); as rows) {
-      <div class="table-scroll">
-        <table class="table">
+      <ff-table-container>
+        <table ff-table>
           <caption class="visually-hidden">
             Status per file in the ZIP file
           </caption>
           <thead>
-            <tr>
-              <th scope="col">File</th>
-              <th scope="col">Status</th>
+            <tr ff-header-row>
+              <th ff-header-cell scope="col">File</th>
+              <th ff-header-cell scope="col">Status</th>
             </tr>
           </thead>
           <tbody>
             @for (row of rows; track $index) {
-              <tr>
+              <tr ff-row>
                 <th scope="row">{{ row.name }}</th>
-                <td>
+                <td ff-cell>
                   <wf-status-chip [tone]="tone(row.state)">{{
                     stateText[row.state] ?? row.state
                   }}</wf-status-chip>
@@ -282,26 +248,27 @@
             }
           </tbody>
         </table>
-      </div>
+      </ff-table-container>
     } @else {
       <pre class="result-output" tabindex="0" aria-label="Pipeline output">{{
         current.result.result || '(empty output)'
       }}</pre>
     }
     <div class="form-actions form-actions--start">
-      <button type="button" class="btn" (click)="copy(current.result.result ?? '')">
+      <button ff-button variant="secondary" (click)="copy(current.result.result ?? '')">
         <wf-icon name="copy" [size]="16" />{{ copied() ? 'Copied' : 'Copy' }}
       </button>
-      <button type="button" class="btn" (click)="download(current)">
+      <button ff-button variant="secondary" (click)="download(current)">
         <wf-icon name="download" [size]="16" />Download
       </button>
       <a
-        class="btn btn--ghost"
+        ff-button
+        variant="ghost"
         routerLink="/status"
         [queryParams]="{ configuration: current.configuration, adapter: current.adapter }"
         ><wf-icon name="status" [size]="16" />Adapter in Adapter Status</a
       >
-      <a class="btn btn--ghost" routerLink="/testing/ladybug"
+      <a ff-button variant="ghost" routerLink="/testing/ladybug"
         ><wf-icon name="external" [size]="16" />Reports in Ladybug</a
       >
     </div>

@@ -1,4 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
+import { chooseOption } from './ff';
 
 const path = '/iaf/gui/';
 const DIR = '/usr/local/tomcat/logs';
@@ -177,7 +178,7 @@ test('task: find a log file, read it focused, and return to the adapter (keyboar
   await searchbox.fill('parity');
   await expect(page).toHaveURL(/#\/logging\?q=parity$/);
   await expect(page.getByText('1 of 4 items')).toBeVisible();
-  await page.getByLabel('Sort').selectOption('-lastModified');
+  await chooseOption(page, 'Sort', 'Newest first');
   await expect(page).toHaveURL(/sort=-lastModified/);
   await expect(page.getByRole('link', { name: 'Download parity-demo.log' })).toHaveAttribute(
     'href',
@@ -188,7 +189,7 @@ test('task: find a log file, read it focused, and return to the adapter (keyboar
   await expect(page).toHaveURL(/#\/logging\/%2Fusr%2Flocal%2Ftomcat%2Flogs\/parity-demo\.log$/);
   await expect(page.getByText('6 of 6 lines')).toBeVisible();
 
-  await page.getByLabel('Level').selectOption('ERROR');
+  await chooseOption(page, 'Level', 'ERROR only');
   await expect(page).toHaveURL(/level=ERROR/);
   // De stacktrace erft het niveau van de foutregel.
   await expect(page.getByText('2 of 2 matching lines (6 in total)')).toBeVisible();
@@ -199,7 +200,7 @@ test('task: find a log file, read it focused, and return to the adapter (keyboar
 
   // Gedeelde URL opent dezelfde weergave.
   await page.reload();
-  await expect(page.getByLabel('Level')).toHaveValue('ERROR');
+  await expect(page.getByRole('combobox', { name: /Level$/ })).toContainText('ERROR only');
   await expect(page.locator('#log-line-4')).toHaveClass(/log-line--selected/);
 
   await mentions.getByRole('link', { name: /OrderProcessor/ }).click();
@@ -289,7 +290,7 @@ test('log settings: changes are confirmed with target and consequence before sen
 }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/logging/settings');
-  await page.getByLabel('Root log level').selectOption('DEBUG');
+  await chooseOption(page, 'Root log level', 'DEBUG');
   await page.getByLabel('Maximum log message length').fill('500');
   await page.getByRole('button', { name: 'Save (2)' }).click();
   const dialog = page.getByRole('dialog', { name: 'Change log settings' });
@@ -307,14 +308,16 @@ test('log settings: changes are confirmed with target and consequence before sen
     maxMessageLength: 500,
   });
 
-  await page.getByLabel('Level of org.frankframework.jdbc').selectOption('DEBUG');
+  await chooseOption(page, 'Level of org.frankframework.jdbc', 'DEBUG');
   const logger = page.getByRole('dialog', { name: 'Change logger log level' });
   await expect(logger).toContainText('org.frankframework.jdbc');
   await expect(logger).toContainText('WARN → DEBUG');
   await logger.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByLabel('Level of org.frankframework.jdbc')).toHaveValue('WARN');
+  await expect(
+    page.getByRole('combobox', { name: 'Level of org.frankframework.jdbc' }),
+  ).toContainText('WARN');
   expect(sent).toHaveLength(1);
-  await page.getByLabel('Level of org.frankframework.http').selectOption('ERROR');
+  await chooseOption(page, 'Level of org.frankframework.http', 'ERROR');
   await page
     .getByRole('dialog', { name: 'Change log definition' })
     .getByRole('button', { name: 'Change level' })
@@ -344,7 +347,7 @@ test('add logger: validates, confirms and posts multipart', async ({ page }) => 
   await page.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText('Use a package or class name')).toBeVisible();
   await page.getByLabel('Logger name').fill('org.parity.mock');
-  await page.getByLabel('Level').selectOption('WARN');
+  await chooseOption(page, 'Level', 'WARN');
   await page.getByRole('button', { name: 'Add' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add Logger' });
   await expect(dialog).toContainText('org.parity.mock');
@@ -360,10 +363,8 @@ test('a read-only role sees settings but cannot change them, and runtime pages f
 }) => {
   await mockApi(page, { links: READ.filter((name) => name !== 'getConnections') });
   await page.goto(path + '#/logging/settings');
-  await expect(
-    page.getByText('Read-only: your role may not change these settings.'),
-  ).toBeVisible();
-  await expect(page.getByLabel('Root log level')).toBeDisabled();
+  await expect(page.getByText('Read-only: your role may not change these settings.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: /Root log level$/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: /Level of/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reconfigure' })).toBeDisabled();
@@ -382,8 +383,10 @@ test('environment variables: configuration tabs and search in the URL, values ne
 }) => {
   await mockApi(page);
   await page.goto(path + '#/environment-variables');
-  await expect(page.getByRole('heading', { name: 'Environment Variables', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: 'PaymentsDemo' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Environment Variables', level: 1 }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'PaymentsDemo' }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo/);
   await expect(page.getByRole('row', { name: /^parity\.secret\.password/ })).toContainText('*****');
   await page.getByRole('searchbox', { name: 'Search by name or value' }).fill('java');
@@ -400,8 +403,8 @@ test('connections: filters in the URL and adapters link back to status', async (
   await mockApi(page);
   await page.goto(path + '#/connections?direction=Inbound');
   await expect(page.getByText('1 of 2 connections')).toBeVisible();
-  await page.getByLabel('Direction').selectOption('');
-  await page.getByLabel('Domain').selectOption('JDBC');
+  await chooseOption(page, 'Direction', 'All directions');
+  await chooseOption(page, 'Domain', 'JDBC');
   await expect(page).toHaveURL(/domain=JDBC/);
   await page.getByRole('link', { name: 'PaymentEcho' }).click();
   await expect(page).toHaveURL(/#\/status\?configuration=PaymentsDemo&adapter=PaymentEcho$/);

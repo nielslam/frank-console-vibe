@@ -1,30 +1,28 @@
-<header class="page-header">
-  <div>
-    <h1>Monitors</h1>
-    <p>Alarms and triggers per configuration. Times are in server time ({{ zoneText() }}).</p>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-    @if (configuration()) {
-      <a class="btn" target="_blank" rel="noopener" [href]="xmlUrl()">
-        <wf-icon name="external" [size]="16" />Export XML<span class="visually-hidden">
-          (opens in new tab)</span
-        >
-      </a>
-    }
-    @if (can('addMonitor') && configuration()) {
-      <a
-        class="btn btn--primary"
-        routerLink="/monitors/new"
-        [queryParams]="{ configuration: configuration() }"
+<wf-page-header heading="Monitors">
+  <span context
+    >Alarms and triggers per configuration. Times are in server time ({{ zoneText() }}).</span
+  >
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+  @if (configuration()) {
+    <a secondary ff-button variant="secondary" target="_blank" rel="noopener" [href]="xmlUrl()">
+      <wf-icon name="external" [size]="16" />Export XML<span class="visually-hidden">
+        (opens in new tab)</span
       >
-        <wf-icon name="plus" [size]="16" />Add Monitor
-      </a>
-    }
-  </div>
-</header>
+    </a>
+  }
+  @if (can('addMonitor') && configuration()) {
+    <a
+      primary
+      ff-button
+      routerLink="/monitors/new"
+      [queryParams]="{ configuration: configuration() }"
+    >
+      <wf-icon name="plus" [size]="16" />Add Monitor
+    </a>
+  }
+</wf-page-header>
 
 <nav class="related" aria-label="Related">
   <span class="muted">Also:</span>
@@ -39,50 +37,41 @@
 </nav>
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-  </div>
+  <ff-page-banner status="error" [title]="error()" />
 }
 <div aria-live="polite">
   @if (notice()) {
-    <div class="banner banner--success">
-      <span class="banner__icon" aria-hidden="true">✓</span><span>{{ notice() }}</span>
-    </div>
+    <ff-page-banner status="success" [title]="notice()" />
   }
 </div>
 
-<div class="log-toolbar" role="search">
-  <label class="visually-hidden" for="monitor-configuration">Configuration</label>
-  <select
-    id="monitor-configuration"
-    class="log-toolbar__select"
-    [value]="configuration()"
-    (change)="set('configuration', $any($event.target).value)"
-  >
-    @for (option of configurations(); track option) {
-      <option [value]="option" [selected]="option === configuration()">{{ option }}</option>
-    }
-    @if (configuration() && !configurations().includes(configuration())) {
-      <option [value]="configuration()" selected>{{ configuration() }}</option>
-    }
-  </select>
-  <div class="log-toolbar__field">
-    <wf-icon name="search" [size]="16" />
-    <label class="visually-hidden" for="monitor-search">Search monitor or event</label>
-    <input
-      id="monitor-search"
-      type="search"
-      placeholder="Search monitor or event…"
-      autocomplete="off"
-      [value]="query()"
-      (input)="set('q', $any($event.target).value)"
-    />
-  </div>
+<div class="toolbar" role="search">
+  <ff-select
+    class="toolbar__select"
+    aria-label="Configuration"
+    placeholder="Choose a configuration"
+    [options]="configurationOptions()"
+    [value]="configuration() || null"
+    (valueChange)="set('configuration', $event ?? '')"
+  />
+  <ff-search
+    class="toolbar__search"
+    aria-label="Search monitor or event"
+    placeholder="Search monitor or event…"
+    [value]="query()"
+    (valueChange)="set('q', $event)"
+  />
 </div>
 
 @if (data(); as current) {
-  <p class="log-caption" aria-live="polite">
-    {{ visible().length }} of @if (current.monitors.length === 1) {1 monitor} @else { {{ current.monitors.length }} monitors} in
+  <p class="caption" aria-live="polite">
+    {{ visible().length }} of
+    @if (current.monitors.length === 1) {
+      1 monitor
+    } @else {
+      {{ current.monitors.length }} monitors
+    }
+    in
     <strong>{{ configuration() }}</strong>
     @if (raised()) {
       <wf-status-chip tone="error">{{ raised() }} in alarm</wf-status-chip>
@@ -90,23 +79,21 @@
   </p>
 
   @if (!visible().length) {
-    <section class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="monitors" /></span>
-      <h2>{{ current.monitors.length ? 'No monitor found' : 'No monitors' }}</h2>
-      <p>
-        {{
-          current.monitors.length
-            ? 'Nothing matches the search term.'
-            : 'This configuration has no monitors.'
-        }}
-      </p>
-    </section>
+    <ff-empty-state
+      [level]="2"
+      [title]="current.monitors.length ? 'No monitor found' : 'No monitors'"
+      [description]="
+        current.monitors.length
+          ? 'Nothing matches the search term.'
+          : 'This configuration has no monitors.'
+      "
+    />
   } @else {
     <ul class="monitor-list">
       @for (monitor of visible(); track monitor.name) {
-        <li class="card monitor-card" [class.monitor-card--raised]="monitor.raised">
+        <li ff-panel class="monitor-card" [class.monitor-card--raised]="monitor.raised">
           <section [attr.aria-labelledby]="'monitor-' + $index">
-            <div class="card__head">
+            <div class="card-head">
               <div>
                 <h2 class="monitor-title" [id]="'monitor-' + $index">
                   {{ monitor.name }}
@@ -118,13 +105,20 @@
                     <wf-status-chip tone="good">No alarm</wf-status-chip>
                   }
                 </h2>
-                <p>Type {{ monitor.type }} · @if (monitor.triggers.length === 1) {1 trigger} @else { {{ monitor.triggers.length }} triggers}</p>
+                <p>
+                  Type {{ monitor.type }} ·
+                  @if (monitor.triggers.length === 1) {
+                    1 trigger
+                  } @else {
+                    {{ monitor.triggers.length }} triggers
+                  }
+                </p>
               </div>
               <div class="monitor-actions">
                 @if (monitor.raised) {
                   <button
-                    type="button"
-                    class="btn"
+                    ff-button
+                    variant="secondary"
                     [disabled]="busy() || !can('updateMonitor')"
                     [attr.title]="
                       can('updateMonitor') ? null : 'Your role may not change monitors.'
@@ -135,8 +129,8 @@
                   </button>
                 } @else {
                   <button
-                    type="button"
-                    class="btn"
+                    ff-button
+                    variant="secondary"
                     [disabled]="busy() || !can('updateMonitor')"
                     [attr.title]="
                       can('updateMonitor') ? null : 'Your role may not change monitors.'
@@ -147,12 +141,10 @@
                   </button>
                 }
                 <button
-                  type="button"
-                  class="btn"
+                  ff-button
+                  variant="secondary"
                   [disabled]="!can('updateMonitor')"
-                  [attr.title]="
-                    can('updateMonitor') ? null : 'Your role may not change monitors.'
-                  "
+                  [attr.title]="can('updateMonitor') ? null : 'Your role may not change monitors.'"
                   [attr.aria-expanded]="draft()?.monitor === monitor.name"
                   [attr.aria-controls]="'monitor-edit-' + $index"
                   (click)="
@@ -162,8 +154,8 @@
                   <wf-icon name="edit" [size]="16" />Edit
                 </button>
                 <button
-                  type="button"
-                  class="btn"
+                  ff-button
+                  variant="secondary"
                   [disabled]="busy() || !can('deleteMonitor') || monitor.raised"
                   [attr.title]="
                     !can('deleteMonitor')
@@ -213,54 +205,44 @@
                   (submit)="$event.preventDefault(); askEdit(monitor, $index)"
                 >
                   @if (draftError()) {
-                    <p
-                      class="banner banner--danger"
-                      role="alert"
+                    <ff-page-banner
+                      status="error"
                       [id]="'monitor-edit-error-' + $index"
-                    >
-                      <span class="banner__icon" aria-hidden="true">▲</span
-                      ><span>{{ draftError() }}</span>
-                    </p>
+                      [title]="draftError()"
+                    />
                   }
                   <div class="settings-grid">
-                    <div class="field">
-                      <label [for]="'monitor-name-' + $index">Name</label>
+                    <ff-form-field [id]="'monitor-name-' + $index" label="Name">
                       <input
+                        ff-input
                         type="text"
                         autocomplete="off"
-                        [id]="'monitor-name-' + $index"
                         [value]="edit.name"
-                        [attr.aria-invalid]="draftError() && !edit.name.trim() ? true : null"
-                        [attr.aria-describedby]="draftError() ? 'monitor-edit-error-' + $index : null"
+                        [aria-invalid]="!!draftError() && !edit.name.trim()"
+                        [aria-describedby]="
+                          draftError() ? 'monitor-edit-error-' + $index : undefined
+                        "
                         (input)="patchDraft({ name: $any($event.target).value })"
                       />
-                    </div>
-                    <div class="field">
-                      <label [for]="'monitor-type-' + $index">Type</label>
-                      <select
-                        [id]="'monitor-type-' + $index"
-                        (change)="patchDraft({ type: $any($event.target).value })"
-                      >
-                        @for (type of current.eventTypes; track type) {
-                          <option [value]="type" [selected]="type === edit.type">{{ type }}</option>
-                        }
-                      </select>
-                    </div>
+                    </ff-form-field>
+                    <ff-form-field label="Type">
+                      <ff-select
+                        [options]="typeOptions()"
+                        [value]="edit.type"
+                        (valueChange)="$event && patchDraft({ type: $event })"
+                      />
+                    </ff-form-field>
                     <fieldset class="field field--wide form-section">
                       <legend class="field__label">Destinations</legend>
                       @if (current.destinations.length) {
                         <ul class="choice-list">
                           @for (destination of current.destinations; track destination) {
                             <li>
-                              <label>
-                                <input
-                                  type="checkbox"
-                                  [checked]="edit.destinations.includes(destination)"
-                                  (change)="
-                                    toggleDestination(destination, $any($event.target).checked)
-                                  "
-                                />{{ destination }}
-                              </label>
+                              <ff-checkbox
+                                [checked]="edit.destinations.includes(destination)"
+                                (checkedChange)="toggleDestination(destination, $event)"
+                                >{{ destination }}</ff-checkbox
+                              >
                             </li>
                           }
                         </ul>
@@ -270,20 +252,20 @@
                     </fieldset>
                   </div>
                   <div class="form-actions">
-                    <button type="button" class="btn" (click)="draft.set(null)">Cancel</button>
-                    <button type="submit" class="btn btn--primary" [disabled]="busy()">
-                      Save
-                    </button>
+                    <button ff-button variant="secondary" (click)="draft.set(null)">Cancel</button>
+                    <button ff-button type="submit" [disabled]="busy()">Save</button>
                   </div>
                 </form>
               }
             }
 
-            <div class="section-header">
+            <div class="triggers-head">
               <h3 class="section-title">Triggers</h3>
               @if (can('addTrigger') && can('getTriggers')) {
                 <a
-                  class="btn btn--small"
+                  ff-button
+                  variant="secondary"
+                  size="sm"
                   [routerLink]="['/monitors', monitor.name, 'triggers', 'new']"
                   [queryParams]="{ configuration: configuration() }"
                   [attr.aria-label]="'Add trigger to ' + monitor.name"
@@ -293,8 +275,8 @@
               }
             </div>
             @if (monitor.triggers.length) {
-              <div class="table-scroll">
-                <table class="table trigger-table">
+              <ff-table-container>
+                <table ff-table class="trigger-table">
                   <caption class="visually-hidden">
                     Triggers of
                     {{
@@ -302,33 +284,37 @@
                     }}
                   </caption>
                   <thead>
-                    <tr>
-                      <th scope="col">Type</th>
-                      <th scope="col">Events</th>
-                      <th scope="col">Severity</th>
-                      <th scope="col" class="col-optional">Threshold</th>
-                      <th scope="col" class="col-optional">Filter</th>
-                      <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    <tr ff-header-row>
+                      <th ff-header-cell scope="col">Type</th>
+                      <th ff-header-cell scope="col">Events</th>
+                      <th ff-header-cell scope="col">Severity</th>
+                      <th ff-header-cell scope="col" class="col-optional">Threshold</th>
+                      <th ff-header-cell scope="col" class="col-optional">Filter</th>
+                      <th ff-header-cell scope="col">
+                        <span class="visually-hidden">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (trigger of monitor.triggers; track trigger.id) {
-                      <tr>
-                        <td>{{ typeLabels[trigger.type] ?? trigger.type }}</td>
-                        <td class="value">{{ trigger.events.join(', ') }}</td>
-                        <td>{{ trigger.severity }}</td>
-                        <td class="col-optional nowrap">
+                      <tr ff-row>
+                        <td ff-cell>{{ typeLabels[trigger.type] ?? trigger.type }}</td>
+                        <td ff-cell kind="mono">{{ trigger.events.join(', ') }}</td>
+                        <td ff-cell>{{ trigger.severity }}</td>
+                        <td ff-cell class="col-optional nowrap">
                           {{
                             trigger.threshold > 0
                               ? trigger.threshold + '× in ' + trigger.period + ' s'
                               : 'Every event'
                           }}
                         </td>
-                        <td class="col-optional">{{ filterSummary(trigger) }}</td>
-                        <td class="cell-actions">
+                        <td ff-cell class="col-optional">{{ filterSummary(trigger) }}</td>
+                        <td ff-cell kind="actions">
                           @if (can('updateTrigger') && can('getTrigger')) {
                             <a
-                              class="btn btn--small"
+                              ff-button
+                              variant="secondary"
+                              size="sm"
                               [routerLink]="['/monitors', monitor.name, 'triggers', trigger.id]"
                               [queryParams]="{ configuration: configuration() }"
                               [attr.aria-label]="'Edit trigger ' + summary(trigger)"
@@ -336,15 +322,14 @@
                             >
                           }
                           <button
-                            type="button"
-                            class="btn btn--small btn--ghost"
+                            ff-icon-button
+                            variant="ghost"
+                            size="sm"
                             [disabled]="busy() || !can('deleteTrigger')"
                             [attr.title]="
-                              can('deleteTrigger')
-                                ? null
-                                : 'Your role may not delete triggers.'
+                              can('deleteTrigger') ? null : 'Your role may not delete triggers.'
                             "
-                            [attr.aria-label]="'Delete trigger ' + summary(trigger)"
+                            [label]="'Delete trigger ' + summary(trigger)"
                             (click)="askDeleteTrigger(monitor, trigger)"
                           >
                             <wf-icon name="trash" [size]="14" />
@@ -354,7 +339,7 @@
                     }
                   </tbody>
                 </table>
-              </div>
+              </ff-table-container>
             } @else {
               <p class="hint">This monitor has no triggers.</p>
             }
@@ -370,7 +355,9 @@
     </ul>
   }
 } @else if (loading()) {
-  <div class="skeleton" style="height: 14rem" role="status" aria-label="Loading monitors"></div>
+  <div class="loading" role="status" aria-busy="true" aria-label="Loading monitors">
+    <ff-skeleton shape="block" />
+  </div>
 }
 
 <app-confirm-dialog

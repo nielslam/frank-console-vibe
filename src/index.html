@@ -5,12 +5,23 @@
     <title>Frank!Console</title>
     <base href="./" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
-    />
+    <!-- Thema en dichtheid vóór de eerste paint (Console Settings → Theme/Density), zie view-mode.ts. -->
+    <script>
+      (function () {
+        try {
+          var d = document.documentElement;
+          var v = JSON.parse(localStorage.getItem('frank-console:settings') || '{}').values || {};
+          var t = v['appearance.theme'];
+          d.dataset.theme =
+            t === 'light' || t === 'dark'
+              ? t
+              : matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          d.dataset.density = v['appearance.density'] === 'comfortable' ? 'comfortable' : 'compact';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

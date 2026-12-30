@@ -1,4 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
+import { chooseOption } from './ff';
 
 const path = '/iaf/gui/';
 const OBSERVER = [
@@ -220,9 +221,7 @@ test.describe('advanced section', () => {
       'Ibisstore Summary',
       'Liquibase',
     ]);
-    await expect(database.getByRole('listitem').first()).toContainText(
-      'No access for your role',
-    );
+    await expect(database.getByRole('listitem').first()).toContainText('No access for your role');
     const diagnostics = page.getByRole('region', { name: 'Diagnostics and version' });
     await expect(diagnostics.getByRole('link', { name: 'Frank!Doc' })).toBeVisible();
     await expect(diagnostics.getByRole('link', { name: /Manual/ })).toHaveAttribute(
@@ -237,15 +236,11 @@ test.describe('advanced section', () => {
       'https://github.com/frankframework/frankframework/issues/new?template=1-bug.yml',
     );
     await expect(
-      page
-        .getByRole('navigation', { name: 'Main menu' })
-        .getByRole('link', { name: 'Advanced' }),
+      page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Advanced' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  test('palette finds old console names under Advanced and respects the role', async ({
-    page,
-  }) => {
+  test('palette finds old console names under Advanced and respects the role', async ({ page }) => {
     await mockApi(page, { links: OBSERVER });
     await page.goto(path + '#/status');
     await page.keyboard.press('ControlOrMeta+k');
@@ -263,8 +258,8 @@ test.describe('advanced section', () => {
   test('a read query runs directly, a mutating query only after confirmation', async ({ page }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/jdbc/execute-query');
-    await expect(page.getByLabel('Datasource')).toHaveValue('jdbc/demo');
-    await page.getByLabel('Result format').selectOption('json');
+    await expect(page.getByRole('combobox', { name: /Datasource$/ })).toContainText('jdbc/demo');
+    await chooseOption(page, 'Result format', 'json');
     await page.getByLabel('Query', { exact: true }).fill('select count(*) as N from IBISSTORE');
     await page.getByRole('button', { name: 'Run', exact: true }).click();
     await expect(page.getByRole('cell', { name: '8' })).toBeVisible();
@@ -296,7 +291,10 @@ test.describe('advanced section', () => {
     await page.goto(path + '#/jdbc/execute-query');
     await page.getByLabel('Query', { exact: true }).fill('select * from NOPE');
     await page.getByRole('button', { name: 'Run', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Table "NOPE" not found');
+    // De vaste waarschuwing bovenaan is ook een ff-page-banner met role=alert (knelpunt 21).
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Table "NOPE" not found' }),
+    ).toBeVisible();
   });
 
   test('observers cannot open the query screen directly', async ({ page }) => {
@@ -333,19 +331,23 @@ test.describe('advanced section', () => {
   test('liquibase lists migrator configurations and generates SQL', async ({ page }) => {
     const sent = await mockApi(page);
     await page.goto(path + '#/liquibase');
-    await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('IAF_Util');
-    await expect(page.getByLabel('Configuration', { exact: true }).locator('option')).toHaveText(['IAF_Util']);
+    const configuration = page.getByRole('combobox', { name: /Configuration$/ });
+    await expect(configuration).toContainText('IAF_Util');
+    await configuration.click();
+    await expect(page.getByRole('option')).toHaveText(['IAF_Util']);
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Generate SQL' }).click();
     await expect(page.getByText('Choose a changelog file.')).toBeVisible();
-    await page
-      .getByLabel('Changelog', { exact: true })
-      .setInputFiles({
-        name: 'changelog.xml',
-        mimeType: 'text/xml',
-        buffer: Buffer.from('<databaseChangeLog/>'),
-      });
+    // ff-file-drop-area: verborgen bestandsinput (knelpunt 28).
+    await page.locator('ff-file-drop-area input[type=file]').setInputFiles({
+      name: 'changelog.xml',
+      mimeType: 'text/xml',
+      buffer: Buffer.from('<databaseChangeLog/>'),
+    });
     await page.getByRole('button', { name: 'Generate SQL' }).click();
-    await expect(page.getByRole('region', { name: 'Generated SQL' })).toContainText('CREATE TABLE demo');
+    await expect(page.getByRole('region', { name: 'Generated SQL' })).toContainText(
+      'CREATE TABLE demo',
+    );
     expect(sent).toHaveLength(1);
   });
 
@@ -389,10 +391,9 @@ test.describe('advanced section', () => {
       /#\/MessagesDemo\/adapters\/Invoice\/receivers\/InvoiceQueue\/stores\/Error$/,
     );
     await page.goto(path + '#/webservices');
-    await expect(page.getByRole('link', { name: 'WSDL of ManageDatabase', exact: true })).toHaveAttribute(
-      'href',
-      /\/iaf\/api\/webservices\/IAF_Util\/ManageDatabase\.wsdl$/,
-    );
+    await expect(
+      page.getByRole('link', { name: 'WSDL of ManageDatabase', exact: true }),
+    ).toHaveAttribute('href', /\/iaf\/api\/webservices\/IAF_Util\/ManageDatabase\.wsdl$/);
     await expect(page.getByText('No inputvalidator provided')).toBeVisible();
     await page.goto(path + '#/security-items');
     await expect(page.getByText('Certificates expiring soon')).toBeVisible();

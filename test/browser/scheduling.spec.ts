@@ -1,4 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
+import { chooseOption, pick } from './ff';
 
 const path = '/iaf/gui/';
 const READ = [
@@ -255,7 +256,7 @@ test.describe('scheduler', () => {
     );
     await expect(page.getByText('21:00:00')).toHaveCount(0);
 
-    await page.getByLabel('Job group', { exact: true }).selectOption('ParityDb');
+    await chooseOption(page, 'Job group', 'ParityDb');
     await page.getByLabel('Search job, group or schedule', { exact: true }).fill('nightly');
     await expect(page).toHaveURL(/group=ParityDb/);
     await expect(page).toHaveURL(/q=nightly/);
@@ -270,9 +271,7 @@ test.describe('scheduler', () => {
     await expect(dialog).toContainText('ParityDb');
     await expect(dialog).toContainText('cron 0 15 4 * * ?');
     await dialog.getByRole('button', { name: 'Pause' }).click();
-    await expect(
-      page.getByText('Job “Parity nightly ping” (ParityDb) paused.'),
-    ).toBeVisible();
+    await expect(page.getByText('Job “Parity nightly ping” (ParityDb) paused.')).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(decodeURIComponent(new URL(sent[0].url()).pathname)).toMatch(
       /\/schedules\/ParityDb\/jobs\/Parity nightly ping$/,
@@ -349,9 +348,11 @@ test.describe('scheduler', () => {
 
     await page.getByLabel('Name', { exact: true }).fill('Morning ping');
     await page.getByLabel('Job group', { exact: true }).fill('ParityDb');
-    await page.getByLabel('Configuration', { exact: true }).selectOption('SchedulerDemo');
-    await page.getByLabel('Adapter', { exact: true }).selectOption('ScheduledPing');
-    await expect(page.getByLabel('Listener', { exact: true })).toHaveValue('SchedulerDemoPing');
+    await chooseOption(page, 'Configuration', 'SchedulerDemo');
+    await chooseOption(page, 'Adapter', 'ScheduledPing');
+    await expect(page.getByRole('combobox', { name: /Listener$/ })).toContainText(
+      'SchedulerDemoPing',
+    );
     await page.getByLabel('Cron expression', { exact: true }).fill('0 0 7 * * ?');
     await expect(page.getByText(/server time Europe\/Amsterdam/)).toBeVisible();
     await page.getByLabel('Message', { exact: true }).fill('<ping/>');
@@ -443,7 +444,7 @@ test.describe('monitors and triggers', () => {
     );
     expect(sent[0].postDataJSON()).toEqual({ action: 'clear' });
 
-    await page.getByLabel('Configuration', { exact: true }).selectOption('MessagesDemo');
+    await chooseOption(page, 'Configuration', 'MessagesDemo');
     await expect(page).toHaveURL(/configuration=MessagesDemo/);
     await expect(page.getByText('This configuration has no monitors.')).toBeVisible();
   });
@@ -457,7 +458,7 @@ test.describe('monitors and triggers', () => {
     const card = page.getByRole('listitem').filter({ hasText: 'Parity pipe exception' });
     await expect(page.getByText('1 of 2 monitors')).toBeVisible();
     await card.getByRole('button', { name: 'Edit' }).click();
-    await card.getByRole('checkbox', { name: 'MAIL' }).check();
+    await pick(card.getByRole('checkbox', { name: 'MAIL' }));
     await card.getByRole('button', { name: 'Save' }).click();
     const dialog = page.getByRole('dialog', { name: 'Edit monitor' });
     await expect(dialog).toContainText('MAIL');
@@ -494,13 +495,13 @@ test.describe('monitors and triggers', () => {
     await expect(page.getByText('Configuration SchedulerDemo')).toBeVisible();
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByText('Choose at least one event.')).toBeVisible();
-    await page.getByRole('checkbox', { name: 'Pipe Exception' }).check();
+    await pick(page.getByRole('checkbox', { name: 'Pipe Exception' }));
     await page.getByLabel('Threshold (count)', { exact: true }).fill('5');
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByText('Threshold and period belong together')).toBeVisible();
     await page.getByLabel('Period (seconds)', { exact: true }).fill('300');
-    await page.getByRole('radio', { name: 'By source' }).check();
-    await page.getByRole('checkbox', { name: 'OrderProcessor / Validate' }).check();
+    await pick(page.getByRole('radio', { name: 'By source' }));
+    await pick(page.getByRole('checkbox', { name: 'OrderProcessor / Validate' }));
     await page.getByRole('button', { name: 'Add' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add Trigger' });
     await expect(dialog).toContainText('Parity pipe exception');
@@ -530,7 +531,9 @@ test.describe('monitors and triggers', () => {
     const sent = await mockApi(page);
     await page.goto(path + '#/monitors?configuration=SchedulerDemo');
     await page.getByRole('link', { name: 'Add Monitor' }).click();
-    await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue('SchedulerDemo');
+    await expect(page.getByRole('combobox', { name: /Configuration$/ })).toContainText(
+      'SchedulerDemo',
+    );
     await page.getByLabel('Name', { exact: true }).fill('HAL 9000');
     await page.getByRole('button', { name: 'Add' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add Monitor' });

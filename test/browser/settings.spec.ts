@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { chooseOption } from './ff';
 
 // Console Settings en de weergave Simple: deze spec start zonder opgeslagen instellingen.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -48,11 +49,13 @@ test('Simple is the default and hides specialist menu items; Advanced shows them
   await expect(menu.getByRole('link', { name: 'Log Settings' })).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-view', 'simple');
 
-  // Onderaan het menupaneel: Console Settings.
-  await page
-    .getByRole('navigation', { name: 'Console', exact: true })
-    .getByRole('link', { name: 'Console Settings' })
-    .click();
+  // In het menu onder Management (niet meer dubbel onderaan het menupaneel).
+  await menu.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(menu.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.locator('a[aria-current="page"]')).toHaveCount(1);
   await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Console Settings' })).toBeVisible();
   const view = page.getByRole('group', { name: 'View' });
@@ -98,9 +101,9 @@ test('settings validate numbers, set the start page and can be found via search'
   await expect(interval).toHaveAttribute('aria-invalid', 'true');
   await interval.fill('60');
   await interval.press('Tab');
-  await expect(page.getByText('Use at least 10.')).toHaveCount(0);
+  await expect(interval).not.toHaveAttribute('aria-invalid', 'true');
 
-  await page.getByRole('combobox', { name: 'Start page' }).selectOption('/logging');
+  await chooseOption(page, 'Start page', 'Logging');
   await page.goto(path);
   await expect(page).toHaveURL(/#\/logging$/);
 

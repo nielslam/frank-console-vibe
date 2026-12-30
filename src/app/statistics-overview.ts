@@ -12,6 +12,19 @@ import { PageHeader } from './wearefrank/page-header';
 import { AdvancedOnly } from './wearefrank/view-only';
 import { ViewMode } from './settings/view-mode';
 import { Icon } from './wearefrank/icon';
+import {
+  FfButton,
+  FfPageBanner,
+  FfPanel,
+  FfSegmentedControl,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
+import type { SelectOption, SortDirection } from '@frankframework/ui-angular';
 
 interface AdapterRow {
   configuration: string;
@@ -67,7 +80,25 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
  */
 @Component({
   selector: 'app-statistics-overview',
-  imports: [AdvancedOnly, BarChart, DatePipe, Icon, PageHeader, RouterLink, Stat],
+  imports: [
+    AdvancedOnly,
+    BarChart,
+    DatePipe,
+    FfButton,
+    FfPageBanner,
+    FfPanel,
+    FfSegmentedControl,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+    Stat,
+  ],
   template: `
     <wf-page-header
       heading="Statistics"
@@ -76,16 +107,13 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
         (aggregated() ? ' Summed over all instances.' : '')
       "
     >
-      <button primary type="button" class="btn" (click)="load()" [disabled]="loading()">
+      <button primary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
         <wf-icon name="refresh" [size]="16" />Refresh
       </button>
     </wf-page-header>
 
     @if (error()) {
-      <div class="banner banner--warn" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span>
-        <strong class="banner__title">{{ error() }}</strong>
-      </div>
+      <ff-page-banner class="gap" status="warning" [title]="error()" />
     }
     @if (aggregated() && !loading()) {
       <p class="muted" data-testid="answered">
@@ -93,11 +121,9 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
         {{ answered().join(', ') || 'none' }}.
       </p>
       @if (missing()) {
-        <div class="banner banner--warn" role="status">
-          <span class="banner__icon" aria-hidden="true">▲</span>
-          <strong class="banner__title">Partial data</strong>
-          <span>{{ missing() }} did not answer and is not included in the totals.</span>
-        </div>
+        <ff-page-banner class="gap" status="warning" title="Partial data">
+          {{ missing() }} did not answer and is not included in the totals.
+        </ff-page-banner>
       }
     }
     @if (loading() && !rows().length) {
@@ -126,7 +152,7 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
         />
       </div>
 
-      <div *wfAdvancedOnly class="panel chart-panel">
+      <div *wfAdvancedOnly ff-panel class="chart-panel">
         <wf-bar-chart
           caption="Most errors per adapter"
           note="Top 10, messages in error since start"
@@ -138,36 +164,36 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
       </div>
 
       @if (aggregated() && view.advanced()) {
-        <section class="panel chart-panel" aria-labelledby="per-instance-title">
+        <section ff-panel class="chart-panel" aria-labelledby="per-instance-title">
           <h2 id="per-instance-title">Per instance</h2>
           <p class="muted">
             One row per instance on the same scale. The error rate is errors divided by messages
             processed on that instance; the total row divides the summed counts.
           </p>
-          <div class="table-scroll">
-            <table class="table" data-testid="statistics-per-instance">
+          <ff-table-container>
+            <table ff-table data-testid="statistics-per-instance">
               <thead>
-                <tr>
-                  <th scope="col">Instance</th>
-                  <th scope="col">Data</th>
-                  <th scope="col" class="num">Processed</th>
-                  <th scope="col" class="num">In error</th>
-                  <th scope="col" class="num">Error rate</th>
-                  <th scope="col" class="num">Error store</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Instance</th>
+                  <th ff-header-cell scope="col">Data</th>
+                  <th ff-header-cell scope="col" class="num">Processed</th>
+                  <th ff-header-cell scope="col" class="num">In error</th>
+                  <th ff-header-cell scope="col" class="num">Error rate</th>
+                  <th ff-header-cell scope="col" class="num">Error store</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of breakdown(); track row.key) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row">{{ row.label }}</th>
-                    <td>
+                    <td ff-cell>
                       {{ reachText(row.reach) }}
                       @if (row.fetchedAt) {
                         <span class="sub">{{ row.fetchedAt | date: 'HH:mm:ss' }}</span>
                       }
                     </td>
                     @if (row.totals; as t) {
-                      <td class="num">
+                      <td ff-cell class="num">
                         <span class="mini">
                           <span class="mini__track" aria-hidden="true"
                             ><span
@@ -178,79 +204,66 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
                           {{ format(t.processed) }}
                         </span>
                       </td>
-                      <td class="num" [class.bad]="t.inError > 0">{{ format(t.inError) }}</td>
-                      <td class="num">{{ rate(t.processed, t.inError) }}</td>
-                      <td class="num">{{ format(t.errorStore) }}</td>
+                      <td ff-cell class="num" [class.bad]="t.inError > 0">
+                        {{ format(t.inError) }}
+                      </td>
+                      <td ff-cell class="num">{{ rate(t.processed, t.inError) }}</td>
+                      <td ff-cell class="num">{{ format(t.errorStore) }}</td>
                     } @else {
-                      <td class="num">–</td>
-                      <td class="num">–</td>
-                      <td class="num">–</td>
-                      <td class="num">–</td>
+                      <td ff-cell class="num">–</td>
+                      <td ff-cell class="num">–</td>
+                      <td ff-cell class="num">–</td>
+                      <td ff-cell class="num">–</td>
                     }
                   </tr>
                 }
               </tbody>
               <tfoot>
-                <tr>
+                <tr ff-row class="total">
                   <th scope="row">All instances that answered</th>
-                  <td></td>
-                  <td class="num">{{ format(sum('messagesProcessed')) }}</td>
-                  <td class="num">{{ format(sum('messagesInError')) }}</td>
-                  <td class="num" data-testid="total-rate">
+                  <td ff-cell></td>
+                  <td ff-cell class="num">{{ format(sum('messagesProcessed')) }}</td>
+                  <td ff-cell class="num">{{ format(sum('messagesInError')) }}</td>
+                  <td ff-cell class="num" data-testid="total-rate">
                     {{ rate(sum('messagesProcessed'), sum('messagesInError')) }}
                   </td>
-                  <td class="num">{{ format(sum('errorStoreMessageCount')) }}</td>
+                  <td ff-cell class="num">{{ format(sum('errorStoreMessageCount')) }}</td>
                 </tr>
               </tfoot>
             </table>
-          </div>
+          </ff-table-container>
         </section>
       }
 
-      <section class="panel" aria-labelledby="stats-table-title">
+      <section ff-panel aria-labelledby="stats-table-title">
         <div class="table-head">
           <h2 id="stats-table-title">All adapters</h2>
-          <div class="segmented" role="group" aria-label="Quick sort">
-            @for (preset of presets; track preset.id) {
-              <button
-                type="button"
-                [attr.aria-pressed]="sort().key === preset.key && sort().descending"
-                (click)="choose(preset.key, true)"
-              >
-                {{ preset.label }}
-              </button>
-            }
-          </div>
+          <ff-segmented-control
+            aria-label="Quick sort"
+            [options]="presetOptions"
+            [value]="activePreset()"
+            (valueChange)="choosePreset($event)"
+          />
         </div>
-        <div class="table-scroll">
-          <table class="table">
+        <ff-table-container>
+          <table ff-table>
             <thead>
-              <tr>
+              <tr ff-header-row>
                 @for (column of columns; track column.key) {
                   <th
-                    scope="col"
+                    ff-header-cell
                     [class.num]="column.key !== 'name'"
-                    [attr.aria-sort]="
-                      sort().key === column.key
-                        ? sort().descending
-                          ? 'descending'
-                          : 'ascending'
-                        : null
-                    "
+                    [sort]="direction(column.key)"
+                    (sortChange)="toggle(column.key)"
                   >
-                    <button type="button" class="sort" (click)="toggle(column.key)">
-                      {{ column.label }}
-                      <span aria-hidden="true">{{
-                        sort().key === column.key ? (sort().descending ? '↓' : '↑') : ''
-                      }}</span>
-                    </button>
+                    {{ column.label }}
                   </th>
                 }
               </tr>
             </thead>
             <tbody>
               @for (row of sorted(); track row.configuration + '/' + row.name) {
-                <tr>
+                <tr ff-row>
                   <th scope="row">
                     @if (canOpen()) {
                       <a
@@ -265,7 +278,7 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
                       <span class="sub">{{ row.instances }}</span>
                     }
                   </th>
-                  <td class="num">
+                  <td ff-cell class="num">
                     <span class="mini">
                       <span class="mini__track" aria-hidden="true"
                         ><span
@@ -276,15 +289,15 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
                       {{ format(row.messagesProcessed) }}
                     </span>
                   </td>
-                  <td class="num" [class.bad]="(row.messagesInError ?? 0) > 0">
+                  <td ff-cell class="num" [class.bad]="(row.messagesInError ?? 0) > 0">
                     {{ format(row.messagesInError) }}
                   </td>
-                  <td class="num">{{ format(row.errorStoreMessageCount ?? 0) }}</td>
+                  <td ff-cell class="num">{{ format(row.errorStoreMessageCount ?? 0) }}</td>
                 </tr>
               }
             </tbody>
           </table>
-        </div>
+        </ff-table-container>
       </section>
     }
   `,
@@ -309,41 +322,15 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
     .table-head h2 {
       margin: 0;
     }
-    .segmented {
-      display: inline-flex;
-      padding: 2px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius);
-      background: var(--color-surface-subtle);
+    .gap {
+      margin-bottom: 12px;
     }
-    .segmented button {
-      min-height: 28px;
-      padding: 4px 10px;
-      border: 0;
-      border-radius: var(--radius-sm);
-      background: none;
-      color: var(--color-muted);
-      font: 600 0.75rem var(--font-heading);
-    }
-    .segmented button[aria-pressed='true'] {
-      background: var(--color-surface);
-      color: var(--color-ink);
-      box-shadow: 0 1px 2px rgb(23 25 29 / 10%);
-    }
-    .sort {
-      min-height: 28px;
-      padding: 2px 4px;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-    }
-    th.num .sort {
-      margin-left: auto;
+    .total {
+      font-weight: 600;
     }
     .sub {
       display: block;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
       font-size: 0.75rem;
       font-weight: 500;
     }
@@ -366,14 +353,10 @@ const PRESETS: Record<string, { key: SortKey; descending: boolean; label: string
       background: var(--chart-1);
     }
     .bad {
-      color: var(--color-danger-text);
+      color: var(--ff-color-status-error-fg);
       font-weight: 700;
     }
     @media (max-width: 760px) {
-      .segmented button,
-      .sort {
-        min-height: 44px;
-      }
       .mini__track {
         width: 36px;
       }
@@ -427,7 +410,18 @@ export class StatisticsOverview implements OnInit {
     key: 'inError',
     descending: true,
   });
-  readonly presets = Object.entries(PRESETS).map(([id, preset]) => ({ id, ...preset }));
+  readonly presetOptions: SelectOption[] = Object.entries(PRESETS).map(([id, preset]) => ({
+    value: id,
+    label: preset.label,
+  }));
+  /** Snelkeuze die bij de huidige sortering hoort; geen als er op iets anders gesorteerd is. */
+  readonly activePreset = computed(
+    () =>
+      Object.entries(PRESETS).find(
+        ([, preset]) =>
+          preset.key === this.sort().key && preset.descending && this.sort().descending,
+      )?.[0] ?? null,
+  );
   readonly columns: Array<{ key: SortKey; label: string }> = [
     { key: 'name', label: 'Adapter' },
     { key: 'processed', label: 'Processed' },
@@ -463,6 +457,16 @@ export class StatisticsOverview implements OnInit {
 
   sum(field: 'messagesProcessed' | 'messagesInError' | 'errorStoreMessageCount'): number {
     return this.rows().reduce((total, row) => total + (row[field] ?? 0), 0);
+  }
+
+  direction(key: SortKey): SortDirection {
+    const current = this.sort();
+    return current.key !== key ? 'none' : current.descending ? 'descending' : 'ascending';
+  }
+
+  choosePreset(id: string | null): void {
+    const preset = id ? PRESETS[id] : undefined;
+    if (preset) this.choose(preset.key, preset.descending);
   }
 
   toggle(key: SortKey): void {

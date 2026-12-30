@@ -6,7 +6,23 @@ import { catchError, forkJoin, of } from 'rxjs';
 import { EndpointLink, SecurityData, filterEndpoints } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { failureText } from './message-store-api';
+import {
+  FfFormField,
+  FfKeyValue,
+  FfKeyValueList,
+  FfPageBanner,
+  FfPanel,
+  FfSearch,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /**
@@ -16,39 +32,48 @@ import { StatusChip } from './wearefrank/status-chip';
  */
 @Component({
   selector: 'app-security-items',
-  imports: [Icon, RouterLink, StatusChip],
+  imports: [
+    FfFormField,
+    FfKeyValue,
+    FfKeyValueList,
+    FfPageBanner,
+    FfPanel,
+    FfSearch,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Security</p>
-        <h1>Security Items</h1>
-        <p>Roles, certificates, resources and endpoint permissions of this instance. Read-only.</p>
-      </div>
-    </header>
+    <wf-page-header
+      heading="Security Items"
+      context="Roles, certificates, resources and endpoint permissions of this instance. Read-only."
+    />
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (data(); as current) {
       @if (current.expiringCertificates?.length) {
-        <div class="banner banner--warn" role="status" id="certificates">
-          <span class="banner__icon" aria-hidden="true">▲</span>
-          <span>
-            <strong class="banner__title">Certificates expiring soon</strong>
-            @for (item of current.expiringCertificates; track item.name) {
-              <span class="mono">{{ item.name }}: {{ (item.certificates ?? []).join(', ') }}</span>
-            }
-          </span>
-        </div>
+        <ff-page-banner status="warning" title="Certificates expiring soon" id="certificates">
+          @for (item of current.expiringCertificates; track item.name) {
+            <span class="mono">{{ item.name }}: {{ (item.certificates ?? []).join(', ') }} </span>
+          }
+        </ff-page-banner>
       } @else {
         <p class="hint" id="certificates">No certificates expiring soon.</p>
       }
 
-      <section class="card result-card" aria-labelledby="sec-roles">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="sec-roles">
         <div class="result-card__head"><h2 id="sec-roles">Roles</h2></div>
         <ul class="chip-list" role="list">
           @for (role of current.securityRoles ?? []; track role.name) {
@@ -61,89 +86,83 @@ import { StatusChip } from './wearefrank/status-chip';
         </ul>
       </section>
 
-      <section class="card result-card" aria-labelledby="sec-resources">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="sec-resources">
         <div class="result-card__head"><h2 id="sec-resources">Resources</h2></div>
         @for (factory of current.resourceFactories ?? []; track factory.name) {
           <h3 class="section-title">{{ factory.name }}</h3>
-          <div class="table-scroll">
-            <table class="table">
+          <ff-table-container>
+            <table ff-table>
               <caption class="visually-hidden">
                 {{
                   factory.name
                 }}
               </caption>
               <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Info</th>
-                  <th scope="col">Pool settings</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Name</th>
+                  <th ff-header-cell scope="col">Info</th>
+                  <th ff-header-cell scope="col">Pool settings</th>
                 </tr>
               </thead>
               <tbody>
                 @for (resource of factory.resources ?? []; track resource.name) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row" class="mono">{{ resource.name }}</th>
-                    <td class="mono">{{ resource.info }}</td>
-                    <td class="mono">{{ resource.connectionPoolProperties ?? '–' }}</td>
+                    <td ff-cell kind="mono">{{ resource.info }}</td>
+                    <td ff-cell kind="mono">{{ resource.connectionPoolProperties ?? '–' }}</td>
                   </tr>
                 } @empty {
-                  <tr>
-                    <td colspan="3">No resources.</td>
+                  <tr ff-row>
+                    <td ff-cell kind="muted" colspan="3">No resources.</td>
                   </tr>
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
         } @empty {
           <p class="hint">No resources.</p>
         }
       </section>
 
-      <section class="card result-card" aria-labelledby="sec-auth">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="sec-auth">
         <div class="result-card__head"><h2 id="sec-auth">Authentication aliases</h2></div>
         @if (current.authEntries?.length) {
-          <div class="table-scroll">
-            <table class="table">
+          <ff-table-container>
+            <table ff-table>
               <caption class="visually-hidden">
                 Authentication aliases, without passwords
               </caption>
               <thead>
-                <tr>
-                  <th scope="col">Alias</th>
-                  <th scope="col">Username</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Alias</th>
+                  <th ff-header-cell scope="col">Username</th>
                 </tr>
               </thead>
               <tbody>
                 @for (entry of current.authEntries; track entry.alias) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row" class="mono">{{ entry.alias }}</th>
-                    <td class="mono">{{ entry.username }}</td>
+                    <td ff-cell kind="mono">{{ entry.username }}</td>
                   </tr>
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
           <p class="hint">Passwords are never shown in the console.</p>
         } @else {
           <p class="hint">No authentication aliases.</p>
         }
       </section>
 
-      <section class="card result-card" aria-labelledby="sec-jms">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="sec-jms">
         <div class="result-card__head"><h2 id="sec-jms">JMS realms and SAP systems</h2></div>
         @if (realms().length || current.sapSystems?.length) {
-          <dl class="facts">
+          <dl ff-key-value-list>
             @for (realm of realms(); track realm[0]) {
-              <div>
-                <dt>JMS realm {{ realm[0] }}</dt>
-                <dd class="mono">{{ realm[1] }}</dd>
-              </div>
+              <div ff-key-value mono [label]="'JMS realm ' + realm[0]">{{ realm[1] }}</div>
             }
             @for (sap of current.sapSystems ?? []; track sap.name) {
-              <div>
-                <dt>SAP {{ sap.name }}</dt>
-                <dd class="mono">{{ sap.info }}</dd>
-              </div>
+              <div ff-key-value mono [label]="'SAP ' + sap.name">{{ sap.info }}</div>
             }
           </dl>
         } @else {
@@ -151,7 +170,7 @@ import { StatusChip } from './wearefrank/status-chip';
         }
       </section>
 
-      <section class="card result-card" aria-labelledby="sec-tls">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="sec-tls">
         <div class="result-card__head"><h2 id="sec-tls">TLS and XML</h2></div>
         <details>
           <summary>
@@ -167,72 +186,59 @@ import { StatusChip } from './wearefrank/status-chip';
         </details>
         <details>
           <summary>XML components ({{ xml().length }})</summary>
-          <dl class="facts">
+          <dl ff-key-value-list>
             @for (item of xml(); track item[0]) {
-              <div>
-                <dt>{{ item[0] }}</dt>
-                <dd class="mono">{{ item[1] }}</dd>
-              </div>
+              <div ff-key-value mono [label]="item[0]">{{ item[1] }}</div>
             }
           </dl>
         </details>
       </section>
     } @else if (!error()) {
-      <div
-        class="skeleton"
-        role="status"
-        aria-label="Loading Security Items"
-        style="height: 8rem"
-      ></div>
+      <div class="loading" role="status" aria-label="Loading Security Items" aria-busy="true">
+        <ff-skeleton shape="block" />
+      </div>
     }
 
-    <section class="card result-card" aria-labelledby="sec-endpoints">
+    <section ff-panel padding="lg" class="result-card" aria-labelledby="sec-endpoints">
       <div class="result-card__head">
         <h2 id="sec-endpoints">Endpoints and roles</h2>
         <span class="hint">{{ endpoints().length }} of {{ links().length }}</span>
       </div>
-      <div class="field">
-        <label for="sec-filter">Filter by name, method, path or role</label>
-        <input
-          id="sec-filter"
-          type="search"
-          autocomplete="off"
-          [value]="filter()"
-          (input)="setFilter($any($event.target).value)"
-        />
-      </div>
-      <div class="table-scroll">
-        <table class="table">
+      <ff-form-field class="filter" label="Filter by name, method, path or role">
+        <ff-search [value]="filter()" (valueChange)="setFilter($event ?? '')" />
+      </ff-form-field>
+      <ff-table-container>
+        <table ff-table>
           <caption class="visually-hidden">
             Endpoints of the console API with allowed roles
           </caption>
           <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Method</th>
-              <th scope="col">Path</th>
-              <th scope="col">Roles</th>
+            <tr ff-header-row>
+              <th ff-header-cell scope="col">Name</th>
+              <th ff-header-cell scope="col">Method</th>
+              <th ff-header-cell scope="col">Path</th>
+              <th ff-header-cell scope="col">Roles</th>
             </tr>
           </thead>
           <tbody>
             @for (link of endpoints(); track link.name + link.type + link.href) {
-              <tr>
+              <tr ff-row>
                 <th scope="row">{{ link.name }}</th>
-                <td>{{ link.type }}</td>
-                <td class="mono">{{ link.href }}</td>
-                <td>{{ link.roles?.join(', ') ?? 'No role check' }}</td>
+                <td ff-cell>{{ link.type }}</td>
+                <td ff-cell kind="mono">{{ link.href }}</td>
+                <td ff-cell>{{ link.roles?.join(', ') ?? 'No role check' }}</td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="4">No endpoints found.</td>
+              <tr ff-row>
+                <td ff-cell kind="muted" colspan="4">No endpoints found.</td>
               </tr>
             }
           </tbody>
         </table>
-      </div>
+      </ff-table-container>
     </section>
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class SecurityItemsPage implements OnInit {
   private readonly api = inject(AdvancedApi);

@@ -38,10 +38,11 @@ describe('settings registry', () => {
     }
   });
 
-  it('starts in Simple, comfortable, on Adapter Status, remembering recent items, all instances, 30 s', () => {
+  it('starts in Simple, system theme, compact, on Adapter Status, remembering recent items, all instances, 30 s', () => {
     expect(defaults()).toEqual({
       'appearance.view': 'simple',
-      'appearance.density': 'comfortable',
+      'appearance.theme': 'system',
+      'appearance.density': 'compact',
       'navigation.rememberRecent': true,
       'navigation.startPage': '/status',
       'refresh.interval': 30,
@@ -104,10 +105,10 @@ describe('settings store and migration', () => {
     localStorage.removeItem(STORAGE_KEY);
     TestBed.resetTestingModule();
     const settings = TestBed.inject(SettingsService);
-    settings.set('appearance.density', 'compact');
+    settings.set('appearance.density', 'comfortable');
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
       version: SCHEMA_VERSION,
-      values: { ...defaults(), 'appearance.density': 'compact' },
+      values: { ...defaults(), 'appearance.density': 'comfortable' },
     });
     localStorage.removeItem(STORAGE_KEY);
   });
@@ -146,17 +147,17 @@ describe('SettingsService', () => {
 
   it('exports only changed values and imports them back, reporting rejects', () => {
     const { settings } = service();
-    settings.set('appearance.density', 'compact');
+    settings.set('appearance.density', 'comfortable');
     const json = settings.export();
     expect(JSON.parse(json)).toEqual({
       version: SCHEMA_VERSION,
-      values: { 'appearance.density': 'compact' },
+      values: { 'appearance.density': 'comfortable' },
     });
     const other = service().settings;
     const result = other.import(
       JSON.stringify({
         version: 1,
-        values: { 'appearance.density': 'compact', 'refresh.interval': 3, unknown: true },
+        values: { 'appearance.density': 'comfortable', 'refresh.interval': 3, unknown: true },
       }),
     );
     expect(result.applied).toEqual(['appearance.density']);
@@ -164,7 +165,7 @@ describe('SettingsService', () => {
       { key: 'refresh.interval', reason: 'Use at least 10.' },
       { key: 'unknown', reason: 'Unknown setting.' },
     ]);
-    expect(other.value('appearance.density')()).toBe('compact');
+    expect(other.value('appearance.density')()).toBe('comfortable');
     expect(other.import('nope').rejected[0].reason).toBe('Not a valid JSON file.');
     // Oud schema importeert via dezelfde migratie.
     expect(other.import(JSON.stringify({ view: 'advanced' })).applied).toEqual(['appearance.view']);
@@ -178,12 +179,19 @@ describe('ViewMode', () => {
     const columns = [{ key: 'name' }, { key: 'id', advancedOnly: true }];
     expect(view.simple()).toBe(true);
     expect(view.columns(columns).map((c) => c.key)).toEqual(['name']);
+    TestBed.tick();
+    expect(document.documentElement.dataset['density']).toBe('compact');
     settings.set('appearance.view', 'advanced');
-    settings.set('appearance.density', 'compact');
+    settings.set('appearance.density', 'comfortable');
+    settings.set('appearance.theme', 'dark');
     TestBed.tick();
     expect(view.columns(columns).map((c) => c.key)).toEqual(['name', 'id']);
     expect(document.documentElement.dataset['view']).toBe('advanced');
-    expect(document.documentElement.dataset['density']).toBe('compact');
+    expect(document.documentElement.dataset['density']).toBe('comfortable');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    settings.set('appearance.theme', 'light');
+    TestBed.tick();
+    expect(document.documentElement.dataset['theme']).toBe('light');
   });
 });
 

@@ -2,7 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { ClusterService, REACH_TEXT, memberHost } from './cluster';
+import { FfButton, FfPanel } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * 'All instances' op een scherm dat per instantie werkt (logging, testen, configuraties, beheer):
@@ -11,23 +13,23 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-instance-picker',
-  imports: [DatePipe, Icon],
+  imports: [DatePipe, FfButton, FfPanel, Icon, PageHeader],
   template: `
-    <header class="page-header">
-      <h1>{{ page() }}</h1>
-      <p class="page-lead">
-        {{ page() }} works on one Frank!Framework instance at a time. Choose the instance; actions
-        and tests on this page then go to that instance only.
-      </p>
-    </header>
-    <section class="panel picker" aria-labelledby="picker-title" data-testid="instance-picker">
+    <wf-page-header
+      [heading]="page()"
+      [context]="
+        page() +
+        ' works on one Frank!Framework instance at a time. Choose the instance; actions and tests on this page then go to that instance only.'
+      "
+    />
+    <section ff-panel class="picker" aria-labelledby="picker-title" data-testid="instance-picker">
       <h2 id="picker-title">Choose an instance</h2>
       <ul>
         @for (member of members(); track member.key) {
           <li>
             <button
-              type="button"
-              class="btn"
+              ff-button
+              variant="secondary"
               [attr.aria-label]="'Open ' + page() + ' on ' + member.label"
               (click)="open(member.key)"
             >
@@ -58,7 +60,12 @@ import { Icon } from './wearefrank/icon';
       align-items: center;
       gap: 8px 12px;
     }
+    .picker h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+    }
     .picker .muted {
+      color: var(--ff-color-text-secondary);
       font-size: 0.8125rem;
       overflow-wrap: anywhere;
     }

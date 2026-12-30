@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { chooseOption } from './ff';
 
 const path = '/iaf/gui/';
 const links = ['getAdapters', 'getLogDirectory', 'getFileContent', 'getAllConfigurations'].map(
@@ -91,7 +92,7 @@ test('401 stores a local return route and login resumes that route', async ({ pa
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Adapter Status' })).toBeVisible();
   await expect(page).toHaveURL(/#\/status\?configuration=TX$/);
-  await expect(page.getByRole('combobox', { name: 'Configuration' })).toHaveValue('TX');
+  await expect(page.getByRole('combobox', { name: /Configuration$/ })).toContainText('TX');
 });
 
 test('hidden navigation and forbidden direct route follow role discovery', async ({ page }) => {
@@ -194,13 +195,13 @@ test('filters a large list by receiver and attention, bounds rendering, and reta
   await expect(detail.getByText('UniekeReceiver')).toBeVisible();
   await expect(detail.getByText('Stopped', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start receiver' })).toHaveCount(0);
-  await page.getByLabel('State', { exact: true }).selectOption('attention');
+  await chooseOption(page, 'State', 'Needs attention');
   await expect(rows).toHaveCount(1);
   options.adaptersStatus = 502;
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('may be outdated');
   await expect(page.getByRole('button', { name: 'Adapter-103', exact: true })).toBeVisible();
-  await page.getByLabel('Configuration', { exact: true }).selectOption('Leeg');
+  await chooseOption(page, 'Configuration', 'Leeg');
   await expect(page.getByText('No adapters found for this selection.')).toBeVisible();
 });
 
@@ -262,7 +263,8 @@ test('task: open an adapter in a specific configuration via normal navigation', 
     .getByRole('navigation', { name: 'Main menu' })
     .getByRole('link', { name: /^Adapter Status/ })
     .click();
-  await page.getByLabel('Configuration', { exact: true }).selectOption('PaymentsDemo');
+  await chooseOption(page, 'Configuration', 'PaymentsDemo');
+  await expect(page.getByRole('button', { name: 'Echo', exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Echo', exact: true }).click();
   await expect(page).toHaveURL(/configuration=PaymentsDemo&adapter=Echo/);
   await expect(page.getByText('PaymentsDemoReceiver')).toBeVisible();

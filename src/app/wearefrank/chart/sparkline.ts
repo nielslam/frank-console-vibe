@@ -74,7 +74,7 @@ import { ThroughputPoint, sparkPath, throughputSummary } from '../../watchlist';
     }
     .spark__now {
       fill: var(--chart-1-strong);
-      stroke: var(--color-surface, #fff);
+      stroke: var(--color-surface);
       stroke-width: 2;
     }
   `,

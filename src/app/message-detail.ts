@@ -11,6 +11,7 @@ import { LoggingApi } from './logging-api';
 import { MessageAction, MessageActionDialog } from './message-action-dialog';
 import { messageImpact, withStage } from './impact';
 import {
+  bannerStatus,
   PREVIEW_LIMIT,
   StoreLocation,
   StoredMessage,
@@ -20,7 +21,16 @@ import {
   truncate,
 } from './message-store';
 import { MessageStoreApi, failureText, isDenied, locationFrom } from './message-store-api';
+import {
+  FfButton,
+  FfCheckbox,
+  FfCode,
+  FfEmptyState,
+  FfPageBanner,
+  FfPanel,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 function wellFormedXml(text: string): boolean {
@@ -31,7 +41,21 @@ function wellFormedXml(text: string): boolean {
 
 @Component({
   selector: 'app-message-detail',
-  imports: [DatePipe, Icon, InvestigatePanel, MessageActionDialog, RouterLink, StatusChip],
+  imports: [
+    DatePipe,
+    FfButton,
+    FfCheckbox,
+    FfCode,
+    FfEmptyState,
+    FfPageBanner,
+    FfPanel,
+    Icon,
+    InvestigatePanel,
+    MessageActionDialog,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './message-detail.html',
   styleUrl: './message-store.css',
 })
@@ -45,6 +69,7 @@ export class MessageDetail implements OnInit {
   private readonly logging = inject(LoggingApi);
   private request?: Subscription;
   protected readonly truncate = truncate;
+  protected readonly bannerStatus = bannerStatus;
 
   readonly location = signal<StoreLocation | null>(null);
   readonly messageId = signal('');

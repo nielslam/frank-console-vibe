@@ -1,16 +1,13 @@
 @if (location(); as loc) {
-  <header class="page-header store-header">
-    <div>
-      <p class="eyebrow">
-        {{ loc.configuration }} · {{ loc.adapter }} ·
-        {{ loc.source === 'pipes' ? 'pipe' : 'receiver' }} <code>{{ loc.sourceName }}</code>
-      </p>
-      <h1>{{ description()!.title }}</h1>
-    </div>
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
+  <wf-page-header class="store-header" [heading]="description()!.title">
+    <span context class="eyebrow">
+      {{ loc.configuration }} · {{ loc.adapter }} ·
+      {{ loc.source === 'pipes' ? 'pipe' : 'receiver' }} <code ff-code>{{ loc.sourceName }}</code>
+    </span>
+    <button primary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
       <wf-icon name="refresh" [size]="16" />Refresh
     </button>
-  </header>
+  </wf-page-header>
 
   <p class="back">
     <a routerLink="/status" [queryParams]="statusLink(loc)">
@@ -26,12 +23,7 @@
   </section>
 
   @if (notice(); as note) {
-    <div
-      class="banner banner--{{ note.tone }}"
-      [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
-    >
-      <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
-      <span>{{ note.text }}</span>
+    <ff-page-banner class="gap" [status]="bannerStatus(note.tone)" [title]="note.text">
       @if (note.details?.length) {
         <ul class="failures">
           @for (item of note.details; track $index) {
@@ -39,58 +31,57 @@
           }
         </ul>
       }
-    </div>
+    </ff-page-banner>
   }
 
   @if (denied()) {
-    <section class="empty-state">
-      <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-      <h2>No access to this storage</h2>
-      <p>{{ error() }}</p>
-    </section>
+    <ff-empty-state [level]="2" title="No access to this storage" [description]="error()" />
   } @else {
-    <details class="panel store-filters" [open]="activeFilters() > 0">
+    <details ff-panel class="store-filters" [open]="activeFilters() > 0">
       <summary>
         Filters
         @if (activeFilters()) {
-          <span class="code-chip">{{ activeFilters() }} active</span>
+          <code ff-code>{{ activeFilters() }} active</code>
         }
       </summary>
       <form #filterForm (submit)="applyFilters(filterForm, $event)" aria-label="Message filters">
         <div class="filter-grid">
           @for (filter of textFilters; track filter.param) {
-            <div class="filter">
-              <label [for]="'f-' + filter.param">{{ filter.label }}</label>
+            <ff-form-field [label]="filter.label">
               <input
-                [id]="'f-' + filter.param"
+                ff-input
                 [name]="filter.param"
                 type="search"
                 autocomplete="off"
                 [value]="query().filters[filter.param] ?? ''"
               />
-            </div>
+            </ff-form-field>
           }
           @for (filter of dateFilters; track filter.param) {
-            <div class="filter">
-              <label [for]="'f-' + filter.param">{{ filter.label }}</label>
+            <ff-form-field [label]="filter.label">
               <input
-                [id]="'f-' + filter.param"
+                ff-input
                 [name]="filter.param"
                 type="datetime-local"
                 [value]="query().filters[filter.param] ?? ''"
               />
-            </div>
+            </ff-form-field>
           }
         </div>
         <p class="muted hint">
-          Frank filters on the server. “Content contains” searches the messages themselves and can be
-          slow for large storage.
+          Frank filters on the server. “Content contains” searches the messages themselves and can
+          be slow for large storage.
         </p>
         <div class="actions">
-          <button type="submit" class="btn btn--primary">
+          <button ff-button type="submit">
             <wf-icon name="search" [size]="16" />Apply filters
           </button>
-          <button type="button" class="btn" (click)="clearFilters()" [disabled]="!activeFilters()">
+          <button
+            ff-button
+            variant="secondary"
+            (click)="clearFilters()"
+            [disabled]="!activeFilters()"
+          >
             Clear filters
           </button>
         </div>
@@ -114,43 +105,35 @@
         }
       </p>
       <div class="toolbar__controls">
-        <label class="inline group-toggle">
-          <input
-            type="checkbox"
-            role="switch"
-            [checked]="grouping()"
-            (change)="setGrouping($any($event.target).checked)"
+        <ff-toggle class="group-toggle" [checked]="grouping()" (checkedChange)="setGrouping($event)"
+          >Group by error</ff-toggle
+        >
+        <ff-form-field class="inline-field" label="Sort order">
+          <ff-select
+            data-testid="store-sort"
+            [options]="sortOptions"
+            [value]="query().sort"
+            (valueChange)="changeSort($event ?? 'DESC')"
           />
-          Group by error
-        </label>
-        <label class="inline">
-          Sort order
-          <select [value]="query().sort" (change)="changeSort($any($event.target).value)">
-            <option value="DESC" [selected]="query().sort === 'DESC'">Newest first</option>
-            <option value="ASC" [selected]="query().sort === 'ASC'">Oldest first</option>
-          </select>
-        </label>
-        <label class="inline">
-          Per page
-          <select [value]="query().size" (change)="changeSize($any($event.target).value)">
-            @for (size of pageSizes; track size) {
-              <option [value]="size" [selected]="size === query().size">{{ size }}</option>
-            }
-          </select>
-        </label>
+        </ff-form-field>
+        <ff-form-field class="inline-field" label="Per page">
+          <ff-select
+            data-testid="store-size"
+            [options]="sizeOptions"
+            [value]="'' + query().size"
+            (valueChange)="changeSize($event ?? '' + query().size)"
+          />
+        </ff-form-field>
         <details class="columns-menu">
-          <summary class="btn btn--ghost">Columns</summary>
+          <summary>Columns</summary>
           <fieldset>
             <legend class="visually-hidden">Visible columns</legend>
             @for (column of columns(); track column.property) {
-              <label>
-                <input
-                  type="checkbox"
-                  [checked]="!hiddenColumns().has(column.property)"
-                  (change)="toggleColumn(column.property, $any($event.target).checked)"
-                />
-                {{ column.label }}
-              </label>
+              <ff-checkbox
+                [checked]="!hiddenColumns().has(column.property)"
+                (checkedChange)="toggleColumn(column.property, $event)"
+                >{{ column.label }}</ff-checkbox
+              >
             }
           </fieldset>
         </details>
@@ -158,13 +141,11 @@
     </div>
 
     @if (error()) {
-      <div class="banner banner--warn" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span>
-        <strong class="banner__title">{{ error() }}</strong>
+      <ff-page-banner class="gap" status="warning" [title]="error()">
         @if (data()) {
-          <span>Showing the last fetched list.</span>
+          Showing the last fetched list.
         }
-      </div>
+      </ff-page-banner>
     }
 
     @if (grouping() && data()?.messages?.length) {
@@ -187,8 +168,8 @@
           </p>
           @if (!groupCovers() && !groupBasis().all) {
             <button
-              type="button"
-              class="btn"
+              ff-button
+              variant="secondary"
               [disabled]="loadingAll() || busy()"
               (click)="loadAll()"
             >
@@ -199,48 +180,51 @@
             <p class="muted">Only the first {{ groupLimit }} messages are grouped.</p>
           }
         </div>
-        <div class="table-scroll">
-          <table class="table groups-table">
+        <ff-table-container>
+          <table ff-table class="groups-table">
             <caption class="visually-hidden">
               Error groups
             </caption>
             <thead>
-              <tr>
-                <th scope="col" class="num">Count</th>
-                <th scope="col">Reason</th>
-                <th scope="col">First seen</th>
-                <th scope="col">Last seen</th>
-                <th scope="col"><span class="visually-hidden">Show</span></th>
+              <tr ff-header-row>
+                <th ff-header-cell scope="col" class="num">Count</th>
+                <th ff-header-cell scope="col">Reason</th>
+                <th ff-header-cell scope="col">First seen</th>
+                <th ff-header-cell scope="col">Last seen</th>
+                <th ff-header-cell scope="col"><span class="visually-hidden">Show</span></th>
               </tr>
             </thead>
             <tbody>
               @for (group of groups(); track group.hash) {
-                <tr [class.is-selected]="activeGroup()?.hash === group.hash">
-                  <td class="num"><strong>{{ group.count }}×</strong></td>
-                  <td class="comment">
+                <tr ff-row [class.is-selected]="activeGroup()?.hash === group.hash">
+                  <td ff-cell class="num">
+                    <strong>{{ group.count }}×</strong>
+                  </td>
+                  <td ff-cell class="comment">
                     <span class="mono group-reason">{{ group.reason }}</span>
                     <span class="muted group-sample" [attr.title]="truncate(group.sample, 600)"
                       >e.g. {{ truncate(group.sample, 120) }}</span
                     >
                   </td>
-                  <td class="mono nowrap">
+                  <td ff-cell kind="mono" class="nowrap">
                     @if (group.firstSeen) {
                       <time>{{ group.firstSeen | date: 'd MMM yyyy, HH:mm:ss' }}</time>
                     } @else {
                       —
                     }
                   </td>
-                  <td class="mono nowrap">
+                  <td ff-cell kind="mono" class="nowrap">
                     @if (group.lastSeen) {
                       <time>{{ group.lastSeen | date: 'd MMM yyyy, HH:mm:ss' }}</time>
                     } @else {
                       —
                     }
                   </td>
-                  <td class="open">
+                  <td ff-cell kind="actions">
                     <button
-                      type="button"
-                      class="btn btn--ghost"
+                      ff-button
+                      variant="ghost"
+                      size="sm"
                       [attr.aria-expanded]="activeGroup()?.hash === group.hash"
                       [attr.aria-label]="
                         (activeGroup()?.hash === group.hash ? 'Hide ' : 'Show ') +
@@ -257,22 +241,26 @@
               }
             </tbody>
           </table>
-        </div>
+        </ff-table-container>
 
         @if (activeGroup(); as group) {
-          <section class="panel group-detail" aria-labelledby="group-title">
-            <h3 id="group-title">{{ group.count }}× <span class="mono">{{ group.reason }}</span></h3>
+          <section ff-panel class="group-detail" aria-labelledby="group-title">
+            <h3 id="group-title">
+              {{ group.count }}× <span class="mono">{{ group.reason }}</span>
+            </h3>
             <p class="muted">
               {{ group.count }} of {{ groupBasis().messages.length }} loaded messages
               @if (instance()) {
                 on instance <strong>{{ instance() }}</strong>
-              }<span>. Actions apply to exactly these messages.</span>
+              }
+              <span>. Actions apply to exactly these messages.</span>
             </p>
             <div class="selection-bar" role="group" aria-label="Actions for this group">
               @if (errorStore() && can('resendReceiverMessages') && can('resendReceiverMessage')) {
                 <button
-                  type="button"
-                  class="btn"
+                  ff-button
+                  variant="secondary"
+                  size="sm"
                   [disabled]="busy()"
                   (click)="askGroup(group, 'resend')"
                 >
@@ -282,8 +270,9 @@
               @if (receiverStore() && can('changeMessagesProcessState')) {
                 @for (target of targetStates(); track target) {
                   <button
-                    type="button"
-                    class="btn"
+                    ff-button
+                    variant="secondary"
+                    size="sm"
                     [disabled]="busy()"
                     (click)="askGroup(group, 'move', target)"
                   >
@@ -293,8 +282,9 @@
               }
               @if (errorStore() && can('deleteReceiverMessages') && can('deleteReceiverMessage')) {
                 <button
-                  type="button"
-                  class="btn btn--danger-outline"
+                  ff-button
+                  variant="danger-outline"
+                  size="sm"
                   [disabled]="busy()"
                   (click)="askGroup(group, 'delete')"
                 >
@@ -307,11 +297,15 @@
                 <li>
                   <span class="mono">{{ message.id }}</span>
                   @if (message.insertDate) {
-                    <time class="muted">{{ message.insertDate | date: 'd MMM yyyy, HH:mm:ss' }}</time>
+                    <time class="muted">{{
+                      message.insertDate | date: 'd MMM yyyy, HH:mm:ss'
+                    }}</time>
                   }
                   @if (can('downloadMessage')) {
                     <a
-                      class="btn btn--ghost"
+                      ff-button
+                      variant="ghost"
+                      size="sm"
                       [routerLink]="['messages', message.id]"
                       queryParamsHandling="preserve"
                       [attr.aria-label]="'View message ' + message.id"
@@ -326,44 +320,28 @@
             }
           </section>
         } @else if (groupHash()) {
-          <div class="banner banner--warn" role="status">
-            <span class="banner__icon" aria-hidden="true">▲</span>
-            <span
-              >The linked error group is not among the {{ groupBasis().messages.length }} loaded
-              messages. Load more messages or choose another page.</span
-            >
-          </div>
+          <ff-page-banner
+            status="warning"
+            [title]="
+              'The linked error group is not among the ' +
+              groupBasis().messages.length +
+              ' loaded messages. Load more messages or choose another page.'
+            "
+          />
         }
       </section>
 
       @if (!groupBasis().all) {
-        <nav class="pager" aria-label="Pagination">
-          <button
-            type="button"
-            class="btn"
-            [disabled]="query().page <= 1 || loading()"
-            (click)="goToPage(query().page - 1)"
-          >
-            Previous
-          </button>
-          <span>Page {{ query().page }} of {{ lastPage() }}</span>
-          <button
-            type="button"
-            class="btn"
-            [disabled]="query().page >= lastPage() || loading()"
-            (click)="goToPage(query().page + 1)"
-          >
-            Next
-          </button>
-        </nav>
+        <ng-container *ngTemplateOutlet="pager" />
       }
     } @else if (data()?.messages?.length) {
       <div class="selection-bar" role="group" aria-label="Actions for selection">
         <span class="muted">{{ selected().size }} selected</span>
         @if (can('downloadMessages')) {
           <button
-            type="button"
-            class="btn"
+            ff-button
+            variant="secondary"
+            size="sm"
             [disabled]="!selected().size || busy()"
             (click)="downloadSelection()"
           >
@@ -372,8 +350,9 @@
         }
         @if (errorStore() && can('resendReceiverMessages') && can('resendReceiverMessage')) {
           <button
-            type="button"
-            class="btn"
+            ff-button
+            variant="secondary"
+            size="sm"
             [disabled]="!selected().size || busy()"
             (click)="ask({ kind: 'resend', ids: [...selected()] })"
           >
@@ -383,8 +362,9 @@
         @if (receiverStore() && can('changeMessagesProcessState')) {
           @for (target of targetStates(); track target) {
             <button
-              type="button"
-              class="btn"
+              ff-button
+              variant="secondary"
+              size="sm"
               [disabled]="!selected().size || busy()"
               (click)="ask({ kind: 'move', ids: [...selected()], target })"
             >
@@ -394,8 +374,9 @@
         }
         @if (errorStore() && can('deleteReceiverMessages') && can('deleteReceiverMessage')) {
           <button
-            type="button"
-            class="btn btn--danger-outline"
+            ff-button
+            variant="danger-outline"
+            size="sm"
             [disabled]="!selected().size || busy()"
             (click)="ask({ kind: 'delete', ids: [...selected()] })"
           >
@@ -404,8 +385,8 @@
         }
       </div>
 
-      <div class="table-scroll">
-        <table class="table store-table">
+      <ff-table-container>
+        <table ff-table class="store-table">
           <caption class="visually-hidden">
             {{
               description()!.title
@@ -416,37 +397,35 @@
             }}
           </caption>
           <thead>
-            <tr>
-              <th scope="col" class="select">
-                <input
-                  type="checkbox"
-                  aria-label="Select all messages on this page"
+            <tr ff-header-row>
+              <th ff-header-cell scope="col" class="select">
+                <ff-checkbox
+                  [aria-label]="'Select all messages on this page'"
                   [checked]="allSelected()"
-                  (change)="toggleAll($any($event.target).checked)"
+                  (checkedChange)="toggleAll($event)"
                 />
               </th>
-              <th scope="col" class="num">No.</th>
+              <th ff-header-cell scope="col" class="num">No.</th>
               @for (column of visibleColumns(); track column.property) {
-                <th scope="col">{{ column.label }}</th>
+                <th ff-header-cell scope="col">{{ column.label }}</th>
               }
-              <th scope="col"><span class="visually-hidden">Open</span></th>
+              <th ff-header-cell scope="col"><span class="visually-hidden">Open</span></th>
             </tr>
           </thead>
           <tbody>
             @for (message of data()!.messages; track message.id) {
-              <tr [class.is-selected]="selected().has(message.id)">
-                <td class="select">
-                  <input
-                    type="checkbox"
-                    [attr.aria-label]="'Select message ' + message.id"
+              <tr ff-row [class.is-selected]="selected().has(message.id)">
+                <td ff-cell class="select">
+                  <ff-checkbox
+                    [aria-label]="'Select message ' + message.id"
                     [checked]="selected().has(message.id)"
-                    (change)="toggle(message.id, $any($event.target).checked)"
+                    (checkedChange)="toggle(message.id, $event)"
                   />
                 </td>
-                <td class="num">{{ message.position ?? '' }}</td>
+                <td ff-cell class="num">{{ message.position ?? '' }}</td>
                 @for (column of visibleColumns(); track column.property) {
                   @if (column.date) {
-                    <td class="mono nowrap">
+                    <td ff-cell kind="mono" class="nowrap">
                       @if (message[column.property]; as value) {
                         <time>{{ $any(value) | date: 'd MMM yyyy, HH:mm:ss' }}</time>
                       } @else {
@@ -454,17 +433,21 @@
                       }
                     </td>
                   } @else if (column.property === 'comment') {
-                    <td class="comment" [attr.title]="truncate(message.comment, 600)">
+                    <td ff-cell class="comment" [attr.title]="truncate(message.comment, 600)">
                       {{ truncate(message.comment) || '—' }}
                     </td>
                   } @else {
-                    <td class="mono">{{ truncate(cell(message, column.property), 60) }}</td>
+                    <td ff-cell kind="mono" class="wrap">
+                      {{ truncate(cell(message, column.property), 60) }}
+                    </td>
                   }
                 }
-                <td class="open">
+                <td ff-cell kind="actions">
                   @if (can('downloadMessage')) {
                     <a
-                      class="btn btn--ghost"
+                      ff-button
+                      variant="ghost"
+                      size="sm"
                       [routerLink]="['messages', message.id]"
                       queryParamsHandling="preserve"
                       [attr.aria-label]="'View message ' + message.id"
@@ -476,39 +459,44 @@
             }
           </tbody>
         </table>
-      </div>
+      </ff-table-container>
 
-      <nav class="pager" aria-label="Pagination">
-        <button
-          type="button"
-          class="btn"
-          [disabled]="query().page <= 1 || loading()"
-          (click)="goToPage(query().page - 1)"
-        >
-          Previous
-        </button>
-        <span>Page {{ query().page }} of {{ lastPage() }}</span>
-        <button
-          type="button"
-          class="btn"
-          [disabled]="query().page >= lastPage() || loading()"
-          (click)="goToPage(query().page + 1)"
-        >
-          Next
-        </button>
-      </nav>
+      <ng-container *ngTemplateOutlet="pager" />
     } @else if (data() && !loading()) {
-      <section class="empty-state">
-        <span class="empty-state__icon" aria-hidden="true"><wf-icon name="empty" /></span>
-        <h2>{{ activeFilters() ? 'No messages for these filters' : 'This storage is empty' }}</h2>
+      <ff-empty-state
+        [level]="2"
+        [title]="activeFilters() ? 'No messages for these filters' : 'This storage is empty'"
+      >
         @if (data()!.recordsFiltered > 0 && query().page > 1) {
-          <div class="actions">
-            <button type="button" class="btn" (click)="goToPage(1)">To first page</button>
-          </div>
+          <button ff-button variant="secondary" (click)="goToPage(1)">To first page</button>
         }
-      </section>
+      </ff-empty-state>
     }
   }
+
+  <ng-template #pager>
+    <nav class="pager" aria-label="Pagination">
+      <button
+        ff-button
+        variant="secondary"
+        size="sm"
+        [disabled]="query().page <= 1 || loading()"
+        (click)="goToPage(query().page - 1)"
+      >
+        Previous
+      </button>
+      <span>Page {{ query().page }} of {{ lastPage() }}</span>
+      <button
+        ff-button
+        variant="secondary"
+        size="sm"
+        [disabled]="query().page >= lastPage() || loading()"
+        (click)="goToPage(query().page + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  </ng-template>
 
   <app-message-action-dialog
     [action]="dialog()"
@@ -516,10 +504,11 @@
     (cancelled)="pending.set(null)"
   />
 } @else {
-  <section class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="warn" /></span>
-    <h2>Incomplete storage address</h2>
-    <p>Choose the storage from Adapter Status.</p>
-    <div class="actions"><a class="btn" routerLink="/status">To Adapter Status</a></div>
-  </section>
+  <ff-empty-state
+    [level]="2"
+    title="Incomplete storage address"
+    description="Choose the storage from Adapter Status."
+  >
+    <a ff-button variant="secondary" routerLink="/status">To Adapter Status</a>
+  </ff-empty-state>
 }

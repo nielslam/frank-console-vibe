@@ -19,7 +19,17 @@ import { ConfigurationInfo } from './configurations';
 import { FrankApi } from './frank-api';
 import { failureText } from './message-store-api';
 import type { XmlEditor } from './xml-editor';
+import {
+  FfButton,
+  FfFormField,
+  FfPageBanner,
+  FfSegmentedControl,
+  FfSelect,
+  FfSkeleton,
+} from '@frankframework/ui-angular';
+import type { SelectOption } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /** Regels van het adapterblok `<Adapter name="…">…</Adapter>` (1-gebaseerd, inclusief). */
 export function adapterLines(lines: string[], adapter: string): [number, number] | null {
@@ -63,7 +73,17 @@ export function adapterLines(lines: string[], adapter: string): [number, number]
 /** `/configurations` uit de bestaande console: geladen of oorspronkelijke XML, met `name`, `adapter` en `loaded=false`. */
 @Component({
   selector: 'app-configuration-xml',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfFormField,
+    FfPageBanner,
+    FfSegmentedControl,
+    FfSelect,
+    FfSkeleton,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   templateUrl: './configuration-xml.html',
   styleUrls: ['./configurations.css', './configuration-xml.css'],
 })
@@ -76,6 +96,14 @@ export class ConfigurationXml implements OnInit {
   private request?: Subscription;
 
   readonly names = signal<ConfigurationInfo[]>([]);
+  readonly configurationOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'All configurations' },
+    ...this.names().map((row) => ({ value: row.name, label: row.name })),
+  ]);
+  readonly viewOptions: SelectOption[] = [
+    { value: 'loaded', label: 'Loaded' },
+    { value: 'original', label: 'Original' },
+  ];
   readonly name = signal('');
   readonly adapter = signal('');
   readonly loaded = signal(true);

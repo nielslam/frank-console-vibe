@@ -11,10 +11,28 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfFormField,
+  FfIconButton,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTextInput,
+  FfTextarea,
+  type SelectOption,
+} from '@frankframework/ui-angular';
 import { Confirmation, ConfirmDialog } from './confirm-dialog';
 import { FrankApi, ServerInfo } from './frank-api';
 import { failureText } from './message-store-api';
 import { RecentTargets } from './recent-targets';
+import { focusFieldById } from './scheduling';
 import { AdapterChoice, TestingApi } from './testing-api';
 import {
   FieldErrors,
@@ -28,6 +46,7 @@ import {
   zipResults,
 } from './testing';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 interface Run {
@@ -44,9 +63,29 @@ interface Run {
  */
 @Component({
   selector: 'app-test-pipeline',
-  imports: [ConfirmDialog, Icon, RouterLink, StatusChip],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfFormField,
+    FfIconButton,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTextInput,
+    FfTextarea,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './test-pipeline.html',
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css'],
+  styleUrls: ['./scheduling.css', './testing.css'],
 })
 export class TestPipeline implements OnInit {
   private readonly api = inject(TestingApi);
@@ -91,6 +130,21 @@ export class TestPipeline implements OnInit {
   readonly selected = computed(() =>
     this.choices().find((adapter) => adapter.name === this.adapter()),
   );
+  /** Een configuratie of adapter uit de URL die niet (meer) bestaat, blijft zichtbaar als "(unknown)". */
+  readonly configurationOptions = computed<SelectOption[]>(() => {
+    const options = this.configurations().map((name) => ({ value: name, label: name }));
+    const current = this.configuration();
+    if (current && !this.loading() && !this.configurations().includes(current))
+      options.push({ value: current, label: `${current} (unknown)` });
+    return options;
+  });
+  readonly adapterOptions = computed<SelectOption[]>(() => {
+    const options = this.choices().map((choice) => ({ value: choice.name, label: choice.name }));
+    const current = this.adapter();
+    if (current && !this.loading() && !this.selected())
+      options.push({ value: current, label: `${current} (unknown)` });
+    return options;
+  });
   readonly input = computed(() => ({
     configuration: this.configuration(),
     adapter: this.adapter(),
@@ -156,11 +210,7 @@ export class TestPipeline implements OnInit {
 
   addSessionKey(): void {
     this.sessionKeys.update((keys) => [...keys, { key: '', value: '' }]);
-    this.afterRender(() =>
-      document
-        .querySelector<HTMLInputElement>(`#session-key-${this.sessionKeys().length - 1}`)
-        ?.focus(),
-    );
+    this.afterRender(() => focusFieldById(`session-key-${this.sessionKeys().length - 1}`));
   }
 
   updateSessionKey(index: number, field: keyof SessionKey, value: string): void {
@@ -191,8 +241,7 @@ export class TestPipeline implements OnInit {
     const errors = this.errors();
     const first = (['configuration', 'adapter', 'sessionKeys'] as const).find((key) => errors[key]);
     if (first) {
-      const target = first === 'sessionKeys' ? '#session-key-0' : `#pipeline-${first}`;
-      document.querySelector<HTMLElement>(target)?.focus();
+      focusFieldById(first === 'sessionKeys' ? 'session-key-0' : `pipeline-${first}`);
       return;
     }
     const input = this.input();

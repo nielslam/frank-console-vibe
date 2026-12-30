@@ -1,13 +1,7 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Configurations</p>
-    <h1>Upload Configuration</h1>
-    <p>
-      Store a new configuration version in the database. Frank reads name and version from the
-      archive.
-    </p>
-  </div>
-</header>
+<wf-page-header
+  heading="Upload Configuration"
+  context="Store a new configuration version in the database. Frank reads name and version from the archive."
+/>
 
 <p class="back">
   <a routerLink="/configurations/manage"
@@ -17,62 +11,39 @@
 
 @if (phase() === 'form') {
   <form
-    class="panel upload-card"
+    ff-panel
+    padding="lg"
+    class="upload-card"
     (submit)="$event.preventDefault(); submit()"
     aria-labelledby="upload-title"
     novalidate
   >
     <h2 id="upload-title">Upload a new configuration</h2>
 
-    <div class="field">
-      <label for="upload-datasource">Datasource</label>
-      <select
-        id="upload-datasource"
-        [value]="datasource()"
-        (change)="datasource.set($any($event.target).value)"
-        [attr.aria-invalid]="attempted() && !datasource() ? true : null"
-      >
-        @for (name of datasources(); track name) {
-          <option [value]="name" [selected]="name === datasource()">{{ name }}</option>
-        } @empty {
-          <option value="">No datasource available</option>
-        }
-      </select>
-      @if (datasourceError()) {
-        <p class="field-error" role="alert">{{ datasourceError() }}</p>
-      }
-    </div>
+    <ff-form-field label="Datasource" required [error]="datasourceError() || null">
+      <ff-select
+        data-testid="upload-datasource"
+        placeholder="No datasource available"
+        [options]="datasourceOptions()"
+        [value]="datasource() || null"
+        (valueChange)="datasource.set($event ?? '')"
+      />
+    </ff-form-field>
 
     <div class="field">
       <span class="field__label" id="upload-file-label">Configuration file</span>
-      <div
-        class="dropzone"
-        [class.dropzone--over]="over()"
-        [class.dropzone--error]="inspection()?.error"
-        (dragover)="$event.preventDefault(); over.set(true)"
-        (dragleave)="over.set(false)"
-        (drop)="onDrop($event)"
-      >
-        <wf-icon [name]="inspection()?.error ? 'warn' : 'upload'" />
-        <span>
-          Drag a .zip or .jar here, or
-          <label for="upload-file">choose a file</label>
-        </span>
-        <span class="hint">.zip or .jar with BuildInfo.properties or META-INF/MANIFEST.MF</span>
-        <input
-          #fileInput
-          id="upload-file"
-          class="visually-hidden"
-          type="file"
-          [accept]="accept"
-          aria-describedby="upload-file-status"
-          (change)="onFiles(fileInput.files)"
-        />
-      </div>
+      <ff-file-drop-area
+        role="group"
+        aria-labelledby="upload-file-label"
+        hint=".zip or .jar with BuildInfo.properties or META-INF/MANIFEST.MF"
+        [accept]="accept"
+        (files)="onFiles($event)"
+        (rejected)="onFiles($event)"
+      />
       <div id="upload-file-status" aria-live="polite">
         @if (inspection(); as current) {
           <div class="file-card" [class.file-card--error]="current.error">
-            <span class="code-chip">{{ current.file.name.split('.').pop()?.toUpperCase() }}</span>
+            <code ff-code>{{ current.file.name.split('.').pop()?.toUpperCase() }}</code>
             <span class="file-card__name">
               {{ current.file.name }}
               <small>
@@ -96,7 +67,7 @@
             } @else {
               <wf-status-chip tone="good">Valid archive</wf-status-chip>
             }
-            <button type="button" class="btn btn--ghost" (click)="removeFile(fileInput)">
+            <button ff-button variant="ghost" size="sm" (click)="removeFile()">
               Delete<span class="visually-hidden"> {{ current.file.name }}</span>
             </button>
           </div>
@@ -109,39 +80,41 @@
 
     <fieldset class="checks">
       <legend>Options</legend>
-      <label class="check">
-        <input
-          type="checkbox"
+      <div class="check">
+        <ff-checkbox
+          aria-describedby="option-multiple"
           [checked]="multiple()"
-          (change)="multiple.set($any($event.target).checked)"
-        />
-        <span>Multiple configurations</span>
-        <small>The archive contains multiple configurations, each in its own directory.</small>
-      </label>
-      <label class="check">
-        <input
-          type="checkbox"
+          (checkedChange)="multiple.set($event)"
+          >Multiple configurations</ff-checkbox
+        >
+        <small id="option-multiple"
+          >The archive contains multiple configurations, each in its own directory.</small
+        >
+      </div>
+      <div class="check">
+        <ff-checkbox
+          aria-describedby="option-activate"
           [checked]="activate()"
-          (change)="activate.set($any($event.target).checked)"
-        />
-        <span>Active version</span>
-        <small>
+          (checkedChange)="activate.set($event)"
+          >Active version</ff-checkbox
+        >
+        <small id="option-activate">
           Load this version on startup or manual reload. Other versions of this configuration lose
           that mark. An existing version with the same number is replaced.
         </small>
-      </label>
-      <label class="check">
-        <input
-          type="checkbox"
+      </div>
+      <div class="check">
+        <ff-checkbox
+          aria-describedby="option-autoreload"
           [checked]="autoReload()"
-          (change)="autoReload.set($any($event.target).checked)"
-        />
-        <span>Auto reload</span>
-        <small
+          (checkedChange)="autoReload.set($event)"
+          >Auto reload</ff-checkbox
+        >
+        <small id="option-autoreload"
           >Load this version at the next scheduled reload, if it is also the active
           version.</small
         >
-      </label>
+      </div>
     </fieldset>
 
     <div class="form-footer">
@@ -150,14 +123,12 @@
       } @else if (conflicts().length) {
         <p class="field-error">{{ blocking() }}</p>
       }
-      <a class="btn" routerLink="/configurations/manage">Cancel</a>
-      <button type="submit" class="btn btn--primary">
-        <wf-icon name="upload" [size]="16" />Check and upload
-      </button>
+      <a ff-button variant="secondary" routerLink="/configurations/manage">Cancel</a>
+      <button ff-button type="submit"><wf-icon name="upload" [size]="16" />Check and upload</button>
     </div>
   </form>
 } @else {
-  <section class="panel upload-card" aria-labelledby="result-title">
+  <section ff-panel padding="lg" class="upload-card" aria-labelledby="result-title">
     <div>
       <h2 id="result-title">
         {{
@@ -170,30 +141,11 @@
       </h2>
       <p class="muted">{{ inspection()?.file?.name }}</p>
     </div>
-    <ol class="steps" aria-label="Progress">
-      <li class="done"><span class="step-dot" aria-hidden="true">✓</span>Checked</li>
-      <li
-        [class.done]="phase() === 'done'"
-        [class.failed]="phase() === 'failed'"
-        [class.current]="phase() === 'uploading'"
-      >
-        <span class="step-dot" aria-hidden="true">{{
-          phase() === 'failed' ? '✕' : phase() === 'done' ? '✓' : '…'
-        }}</span>
-        {{ phase() === 'failed' ? 'Refused' : 'Saved' }}
-      </li>
-      <li [class.done]="reloadNotice()?.tone === 'success'">
-        <span class="step-dot" aria-hidden="true">{{
-          reloadNotice()?.tone === 'success' ? '✓' : '3'
-        }}</span>Loaded
-      </li>
-    </ol>
+    <ol ff-stepper aria-label="Progress" [steps]="steps()" [current]="currentStep()"></ol>
 
     <div aria-live="polite">
       @if (failure()) {
-        <div class="banner banner--danger" role="alert">
-          <span class="banner__icon" aria-hidden="true">▲</span><span>{{ failure() }}</span>
-        </div>
+        <ff-page-banner status="error" [title]="failure()" />
       }
       @if (outcomes().length) {
         <ul class="outcomes">
@@ -209,17 +161,26 @@
                 item.ok ? 'Saved' : 'Failed'
               }}</wf-status-chip>
               @if (item.ok && hasVersionsPage(item.name)) {
-                <a class="btn" [routerLink]="['/configurations/manage', item.name]"
+                <a
+                  ff-button
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="['/configurations/manage', item.name]"
                   >View versions</a
                 >
               }
               @if (item.ok && activate() && isLoaded(item.name) && can('updateConfiguration')) {
-                <button type="button" class="btn" (click)="askReload(item.name)">
+                <button ff-button variant="secondary" size="sm" (click)="askReload(item.name)">
                   <wf-icon name="refresh" [size]="16" />Reload now
                 </button>
               }
               @if (item.ok && activate() && !isLoaded(item.name) && can('fullAction')) {
-                <button type="button" class="btn" (click)="askReload(item.name, true)">
+                <button
+                  ff-button
+                  variant="secondary"
+                  size="sm"
+                  (click)="askReload(item.name, true)"
+                >
                   <wf-icon name="play" [size]="16" />Load now
                 </button>
               }
@@ -238,22 +199,17 @@
         }
       }
       @if (reloadNotice(); as note) {
-        <div
-          class="banner banner--{{ note.tone }}"
-          [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
-        >
-          <span class="banner__icon" aria-hidden="true">{{
-            note.tone === 'success' ? '✓' : '▲'
-          }}</span>
-          <span>{{ note.text }}</span>
-        </div>
+        <ff-page-banner
+          [status]="note.tone === 'danger' ? 'error' : 'success'"
+          [title]="note.text"
+        />
       }
     </div>
 
     @if (phase() !== 'uploading') {
       <div class="form-footer">
-        <button type="button" class="btn" (click)="restart()">Upload another file</button>
-        <a class="btn btn--primary" routerLink="/configurations/manage">Done</a>
+        <button ff-button variant="secondary" (click)="restart()">Upload another file</button>
+        <a ff-button routerLink="/configurations/manage">Done</a>
       </div>
     }
   </section>

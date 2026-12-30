@@ -5,7 +5,20 @@ import { RouterLink } from '@angular/router';
 import { WebservicesData, WsdlKind, openApiUrl, wsdlUrl } from './advanced';
 import { AdvancedApi } from './advanced-api';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfPageBanner,
+  FfPanel,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /**
  * `/webservices`: REST-services, API-listeners en WSDL's met dezelfde downloadlinks als de
@@ -13,60 +26,68 @@ import { Icon } from './wearefrank/icon';
  */
 @Component({
   selector: 'app-webservices',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfPageBanner,
+    FfPanel,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Integrations</p>
-        <h1>Webservices</h1>
-        <p>Service contracts of this instance: REST services, API listeners and WSDLs.</p>
-      </div>
-      <div class="header-actions">
-        <a class="btn" [href]="openApi()" target="_blank" rel="noopener"
-          ><wf-icon name="download" [size]="16" />OpenAPI (all API listeners)<span
-            class="visually-hidden"
-          >
-            (opens a new tab)</span
-          ></a
+    <wf-page-header
+      heading="Webservices"
+      context="Service contracts of this instance: REST services, API listeners and WSDLs."
+    >
+      <a primary ff-button variant="secondary" [href]="openApi()" target="_blank" rel="noopener"
+        ><wf-icon name="download" [size]="16" />OpenAPI (all API listeners)<span
+          class="visually-hidden"
         >
-      </div>
-    </header>
+          (opens a new tab)</span
+        ></a
+      >
+    </wf-page-header>
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner status="error" [title]="error()" />
     }
     @if (data(); as current) {
-      <section class="card result-card" aria-labelledby="ws-api">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="ws-api">
         <div class="result-card__head"><h2 id="ws-api">API listeners</h2></div>
         @if (current.apiListeners?.length) {
-          <div class="table-scroll">
-            <table class="table">
+          <ff-table-container>
+            <table ff-table>
               <caption class="visually-hidden">
                 API listeners
               </caption>
               <thead>
-                <tr>
-                  <th scope="col">URI pattern</th>
-                  <th scope="col">Methods</th>
-                  <th scope="col">Adapter</th>
-                  <th scope="col">Contract</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">URI pattern</th>
+                  <th ff-header-cell scope="col">Methods</th>
+                  <th ff-header-cell scope="col">Adapter</th>
+                  <th ff-header-cell scope="col">Contract</th>
                 </tr>
               </thead>
               <tbody>
                 @for (listener of current.apiListeners; track listener.uriPattern) {
-                  <tr>
+                  <tr ff-row>
                     <th scope="row" class="mono">{{ listener.uriPattern }}</th>
-                    <td>{{ (listener.methods ?? []).join(', ') }}</td>
-                    <td>
+                    <td ff-cell>{{ (listener.methods ?? []).join(', ') }}</td>
+                    <td ff-cell>
                       @if (listener.adapter) {
                         {{ listener.adapter }}<span class="hint"> · {{ listener.receiver }}</span>
                       }
                     </td>
-                    <td>
+                    <td ff-cell>
                       @if (listener.error) {
                         <span class="field-error">{{ listener.error }}</span>
                       } @else {
@@ -81,33 +102,33 @@ import { Icon } from './wearefrank/icon';
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
         } @else {
           <p class="hint">No API listeners.</p>
         }
       </section>
 
-      <section class="card result-card" aria-labelledby="ws-wsdl">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="ws-wsdl">
         <div class="result-card__head"><h2 id="ws-wsdl">WSDLs</h2></div>
         @if (current.wsdls?.length) {
-          <div class="table-scroll">
-            <table class="table">
+          <ff-table-container>
+            <table ff-table>
               <caption class="visually-hidden">
                 WSDLs per adapter
               </caption>
               <thead>
-                <tr>
-                  <th scope="col">Configuration</th>
-                  <th scope="col">Adapter</th>
-                  <th scope="col">Downloads</th>
+                <tr ff-header-row>
+                  <th ff-header-cell scope="col">Configuration</th>
+                  <th ff-header-cell scope="col">Adapter</th>
+                  <th ff-header-cell scope="col">Downloads</th>
                 </tr>
               </thead>
               <tbody>
                 @for (item of current.wsdls; track item.configuration + item.adapter) {
-                  <tr>
-                    <td>{{ item.configuration }}</td>
+                  <tr ff-row>
+                    <td ff-cell>{{ item.configuration }}</td>
                     <th scope="row">{{ item.adapter }}</th>
-                    <td>
+                    <td ff-cell>
                       @if (item.error) {
                         <span class="field-error">{{ item.error }}</span>
                       } @else {
@@ -128,13 +149,13 @@ import { Icon } from './wearefrank/icon';
                 }
               </tbody>
             </table>
-          </div>
+          </ff-table-container>
         } @else {
           <p class="hint">No WSDLs.</p>
         }
       </section>
 
-      <section class="card result-card" aria-labelledby="ws-rest">
+      <section ff-panel padding="lg" class="result-card" aria-labelledby="ws-rest">
         <div class="result-card__head"><h2 id="ws-rest">REST services</h2></div>
         @if (current.services?.length) {
           <ul class="chip-list" role="list">
@@ -154,15 +175,12 @@ import { Icon } from './wearefrank/icon';
         }
       </section>
     } @else if (!error()) {
-      <div
-        class="skeleton"
-        role="status"
-        aria-label="Loading webservices"
-        style="height: 8rem"
-      ></div>
+      <div class="loading" role="status" aria-label="Loading webservices" aria-busy="true">
+        <ff-skeleton shape="block" />
+      </div>
     }
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class Webservices implements OnInit {
   private readonly api = inject(AdvancedApi);

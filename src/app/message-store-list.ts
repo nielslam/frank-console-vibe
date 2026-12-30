@@ -1,5 +1,5 @@
 import { plural } from './plural';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -26,6 +26,7 @@ import {
   StoreQuery,
   StoredMessage,
   TEXT_FILTERS,
+  bannerStatus,
   describeStore,
   readQuery,
   storePath,
@@ -33,7 +34,27 @@ import {
   writeQuery,
 } from './message-store';
 import { MessageStoreApi, failureText, isDenied, locationFrom } from './message-store-api';
+import {
+  FfButton,
+  FfCheckbox,
+  FfCode,
+  FfEmptyState,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTextInput,
+  FfToggle,
+} from '@frankframework/ui-angular';
+import type { SelectOption } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /** Kolommen in vaste volgorde; `position` en de selectie staan er altijd. */
@@ -71,7 +92,31 @@ interface LoadedAll {
 
 @Component({
   selector: 'app-message-store-list',
-  imports: [DatePipe, Icon, MessageActionDialog, RouterLink, StatusChip],
+  imports: [
+    DatePipe,
+    FfButton,
+    FfCheckbox,
+    FfCode,
+    FfEmptyState,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTextInput,
+    FfToggle,
+    Icon,
+    MessageActionDialog,
+    NgTemplateOutlet,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './message-store-list.html',
   styleUrl: './message-store.css',
 })
@@ -89,7 +134,15 @@ export class MessageStoreList implements OnInit {
 
   protected readonly textFilters = TEXT_FILTERS;
   protected readonly dateFilters = DATE_FILTERS;
-  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly sortOptions: SelectOption[] = [
+    { value: 'DESC', label: 'Newest first' },
+    { value: 'ASC', label: 'Oldest first' },
+  ];
+  protected readonly sizeOptions: SelectOption[] = PAGE_SIZES.map((size) => ({
+    value: String(size),
+    label: String(size),
+  }));
+  protected readonly bannerStatus = bannerStatus;
   protected readonly truncate = truncate;
 
   readonly location = signal<StoreLocation | null>(null);

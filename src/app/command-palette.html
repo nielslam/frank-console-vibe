@@ -1,7 +1,13 @@
-<button type="button" class="search-trigger" (click)="show()" aria-haspopup="dialog">
+<button
+  ff-button
+  variant="secondary"
+  class="search-trigger"
+  (click)="show()"
+  aria-haspopup="dialog"
+>
   <wf-icon name="search" [size]="16" />
   <span class="trigger-label">Search adapter, tool or page…</span>
-  <kbd aria-hidden="true">{{ shortcutLabel }}</kbd>
+  <kbd ff-kbd aria-hidden="true">{{ shortcutLabel }}</kbd>
 </button>
 <dialog
   #dialog

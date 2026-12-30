@@ -11,6 +11,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import {
+  FfButton,
+  FfCode,
+  FfEmptyState,
+  FfPageBanner,
+  FfSkeleton,
+} from '@frankframework/ui-angular';
 import { forkJoin } from 'rxjs';
 import { TestingApi } from './testing-api';
 import {
@@ -24,6 +31,7 @@ import {
   toolById,
 } from './testing';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /**
@@ -34,9 +42,19 @@ import { StatusChip } from './wearefrank/status-chip';
  */
 @Component({
   selector: 'app-testing-embed',
-  imports: [Icon, RouterLink, StatusChip],
+  imports: [
+    FfButton,
+    FfCode,
+    FfEmptyState,
+    FfPageBanner,
+    FfSkeleton,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './testing-embed.html',
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css'],
+  styleUrls: ['./scheduling.css', './testing.css'],
 })
 export class TestingEmbed implements OnInit {
   private readonly api = inject(TestingApi);

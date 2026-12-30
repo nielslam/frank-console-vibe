@@ -1,4 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
+import { pick } from './ff';
 
 // Clusterselectie (A7): een losse console met twee workers die dezelfde instance.name hebben.
 // De mock houdt het sessiedoel bij zoals Frank 10.3.0 (POST /cluster/members {id}).
@@ -204,7 +205,7 @@ test('All instances: replicas grouped, error store opens on the owning instance'
     'on FrankCluster (frank-cluster-frank-2)',
   );
   // Plat: een rij per instantie met de instantie erbij.
-  await page.getByRole('button', { name: 'Per instance', exact: true }).click();
+  await pick(page.getByRole('radio', { name: 'Per instance', exact: true }));
   await expect(page).toHaveURL(/view=flat/);
   await expect(page.getByTestId('adapter-table')).toContainText(
     'FrankCluster (frank-cluster-frank-2)',

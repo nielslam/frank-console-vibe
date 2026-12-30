@@ -2,7 +2,9 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { parseStomp, socketUrl, stompFrame } from './advanced';
 import { FrankApi } from './frank-api';
+import { FfButton, FfFormField, FfPanel, FfTextInput } from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
@@ -14,58 +16,53 @@ type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
  */
 @Component({
   selector: 'app-websocket-test',
-  imports: [Icon, RouterLink, StatusChip],
+  imports: [FfButton, FfFormField, FfPanel, FfTextInput, Icon, PageHeader, RouterLink, StatusChip],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Advanced · Diagnostics</p>
-        <h1>WebSocket Test</h1>
-        <p>Check whether live updates work: Frank sends a test message back via the WebSocket.</p>
-      </div>
-      <div class="header-actions">
-        <wf-status-chip [tone]="tones[state()]">{{ labels[state()] }}</wf-status-chip>
-        @if (state() === 'connected') {
-          <button type="button" class="btn" (click)="disconnect()">Close connection</button>
-        } @else {
-          <button
-            type="button"
-            class="btn btn--primary"
-            (click)="connect()"
-            [disabled]="state() === 'connecting'"
-          >
-            <wf-icon name="link" [size]="16" />Connect
-          </button>
-        }
-      </div>
-    </header>
+    <wf-page-header
+      heading="WebSocket Test"
+      context="Check whether live updates work: Frank sends a test message back via the WebSocket."
+    >
+      <wf-status-chip secondary [tone]="tones[state()]">{{ labels[state()] }}</wf-status-chip>
+      @if (state() === 'connected') {
+        <button primary ff-button variant="secondary" (click)="disconnect()">
+          Close connection
+        </button>
+      } @else {
+        <button primary ff-button (click)="connect()" [disabled]="state() === 'connecting'">
+          <wf-icon name="link" [size]="16" />Connect
+        </button>
+      }
+    </wf-page-header>
     <p class="back">
       <a routerLink="/advanced"><wf-icon name="back" [size]="16" />To Advanced</a>
     </p>
-    <form class="card" novalidate (submit)="$event.preventDefault(); push()">
-      <div class="field">
-        <label for="ws-message">Test message</label>
+    <form
+      ff-panel
+      padding="lg"
+      class="tool-form"
+      novalidate
+      (submit)="$event.preventDefault(); push()"
+    >
+      <ff-form-field label="Test message">
         <input
-          id="ws-message"
+          ff-input
           type="text"
           autocomplete="off"
           [value]="message()"
           (input)="message.set($any($event.target).value)"
         />
-      </div>
+      </ff-form-field>
       <div class="form-actions">
-        <button
-          type="submit"
-          class="btn btn--primary"
-          [disabled]="state() !== 'connected' || !message().trim()"
-        >
+        <button ff-button type="submit" [disabled]="state() !== 'connected' || !message().trim()">
           <wf-icon name="upload" [size]="16" />Send
         </button>
       </div>
     </form>
-    <section class="card result-card" aria-labelledby="ws-log">
+    <section ff-panel padding="lg" class="result-card" aria-labelledby="ws-log">
       <div class="result-card__head"><h2 id="ws-log">Log</h2></div>
+      <!-- Eigen <pre>: ff-code-block is een region zonder role="log"/aria-live voor een lopend logboek. -->
       <pre
-        class="result-output socket-log"
+        class="socket-log"
         tabindex="0"
         role="log"
         aria-live="polite"
@@ -78,7 +75,7 @@ type SocketState = 'idle' | 'connecting' | 'connected' | 'closed' | 'error';
         }}</pre>
     </section>
   `,
-  styleUrls: ['./logging.css', './scheduling.css', './testing.css', './advanced.css'],
+  styleUrl: './advanced.css',
 })
 export class WebsocketTest {
   private readonly frank = inject(FrankApi);
