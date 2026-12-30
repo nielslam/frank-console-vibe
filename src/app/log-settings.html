@@ -1,125 +1,103 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">Logging</p>
-    <h1>Log Settings</h1>
-    <p>Runtime settings and log levels. Changes apply immediately and until a restart.</p>
-  </div>
-  <div class="header-actions">
-    @if (can('createLogDefinition')) {
-      <a class="btn" routerLink="/logging/settings/add">Add Logger</a>
-    }
-    @if (can('getLogDefinitions')) {
-      <button
-        type="button"
-        class="btn"
-        [disabled]="!can('updateLogDefinition') || busy()"
-        [attr.title]="can('updateLogDefinition') ? null : 'Your role may not change log definitions'"
-        (click)="askReconfigure()"
-      >
-        <wf-icon name="refresh" [size]="16" />Reconfigure
-      </button>
-    }
-  </div>
-</header>
+<wf-page-header heading="Log Settings">
+  <span context
+    >Runtime settings and log levels. Changes apply immediately and until a restart.</span
+  >
+  @if (can('createLogDefinition')) {
+    <a secondary ff-button variant="secondary" routerLink="/logging/settings/add">Add Logger</a>
+  }
+  @if (can('getLogDefinitions')) {
+    <button
+      secondary
+      ff-button
+      variant="secondary"
+      [disabled]="!can('updateLogDefinition') || busy()"
+      [attr.title]="can('updateLogDefinition') ? null : 'Your role may not change log definitions'"
+      (click)="askReconfigure()"
+    >
+      <wf-icon name="refresh" [size]="16" />Reconfigure
+    </button>
+  }
+</wf-page-header>
 
 <p class="back">
   <a routerLink="/logging"><wf-icon name="back" [size]="16" />Back to log files</a>
 </p>
 
 @if (notice(); as note) {
-  <div
-    class="banner banner--{{ note.tone }}"
-    [attr.role]="note.tone === 'danger' ? 'alert' : 'status'"
-  >
-    <span class="banner__icon" aria-hidden="true">{{ note.tone === 'success' ? '✓' : '▲' }}</span>
-    <span>{{ note.text }}</span>
-  </div>
+  <ff-page-banner
+    class="gap"
+    [status]="note.tone === 'danger' ? 'error' : 'success'"
+    [title]="note.text"
+  />
 }
 
 @if (can('getLogConfiguration')) {
-  <section class="card" aria-labelledby="dynamic-title">
-    <div class="card__head">
-      <div>
-        <h2 id="dynamic-title">Dynamic parameters</h2>
-        <p>
-          @if (can('updateLogConfiguration')) {
-            Adjust and choose Save; you first see what changes.
-          } @else {
-            Read-only: your role may not change these settings.
-          }
-        </p>
-      </div>
-    </div>
+  <ff-card
+    class="card"
+    title="Dynamic parameters"
+    [level]="2"
+    [description]="
+      can('updateLogConfiguration')
+        ? 'Adjust and choose Save; you first see what changes.'
+        : 'Read-only: your role may not change these settings.'
+    "
+  >
     @if (settingsError()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ settingsError() }}</span>
-      </div>
+      <ff-page-banner class="gap" status="error" [title]="settingsError()" />
     }
     @if (form(); as current) {
       <form (submit)="$event.preventDefault(); askSettings()">
-        <fieldset class="settings-grid" [disabled]="!can('updateLogConfiguration') || busy()">
+        <fieldset class="settings-grid" [disabled]="readOnly()">
           <legend class="visually-hidden">Dynamic parameters</legend>
-          <div class="field">
-            <label for="root-level">Root log level</label>
-            <select
-              id="root-level"
+          <ff-form-field label="Root log level">
+            <ff-select
+              [options]="levelOptions()"
               [value]="current.loglevel"
-              (change)="patch({ loglevel: $any($event.target).value })"
-            >
-              @for (level of levels(); track level) {
-                <option [value]="level" [selected]="level === current.loglevel">{{ level }}</option>
-              }
-            </select>
-          </div>
-          <div class="field">
-            <label for="max-length">Maximum log message length</label>
+              [disabled]="readOnly()"
+              (valueChange)="patch({ loglevel: $event ?? current.loglevel })"
+            />
+          </ff-form-field>
+          <ff-form-field
+            label="Maximum log message length"
+            help="-1 is unlimited."
+            [error]="lengthInvalid() ? 'Enter a whole number of -1 or higher.' : null"
+          >
             <input
-              id="max-length"
+              ff-input
               type="number"
               min="-1"
               step="1"
               inputmode="numeric"
-              aria-describedby="max-length-hint"
-              [attr.aria-invalid]="lengthInvalid()"
               [value]="current.maxMessageLength"
               (input)="patch({ maxMessageLength: +$any($event.target).value })"
             />
-            <p class="hint" id="max-length-hint">
-              {{
-                lengthInvalid() ? 'Enter a whole number of -1 or higher.' : '-1 is unlimited.'
-              }}
-            </p>
-          </div>
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="current.logIntermediaryResults"
-              (change)="patch({ logIntermediaryResults: $any($event.target).checked })"
-            />
-            Log intermediary results
-          </label>
-          <label class="check">
-            <input
-              type="checkbox"
-              [checked]="current.enableDebugger"
-              (change)="patch({ enableDebugger: $any($event.target).checked })"
-            />
-            Ladybug debugger on
-          </label>
+          </ff-form-field>
+          <ff-checkbox
+            [checked]="current.logIntermediaryResults"
+            [disabled]="readOnly()"
+            (checkedChange)="patch({ logIntermediaryResults: $event })"
+            >Log intermediary results</ff-checkbox
+          >
+          <ff-checkbox
+            [checked]="current.enableDebugger"
+            [disabled]="readOnly()"
+            (checkedChange)="patch({ enableDebugger: $event })"
+            >Ladybug debugger on</ff-checkbox
+          >
         </fieldset>
         @if (can('updateLogConfiguration')) {
           <div class="form-actions">
             <button
-              type="button"
-              class="btn"
+              ff-button
+              variant="secondary"
               [disabled]="!changes().length || busy()"
               (click)="reset()"
             >
               Reset
             </button>
             <button
+              ff-button
               type="submit"
-              class="btn btn--primary"
               [disabled]="!changes().length || lengthInvalid() || busy()"
             >
               Save
@@ -132,163 +110,152 @@
       </form>
     } @else if (!settingsError()) {
       <div
-        class="skeleton"
-        style="height: 6rem"
+        class="loading loading--short"
         role="status"
         aria-label="Loading settings"
-      ></div>
+        aria-busy="true"
+      >
+        <ff-skeleton shape="block" />
+      </div>
     }
-  </section>
+  </ff-card>
 }
 
 @if (can('getLogDefinitions')) {
   <div class="log-toolbar" role="search">
-    <div class="log-toolbar__field">
-      <wf-icon name="search" [size]="16" />
-      <label class="visually-hidden" for="logger-search">Search logger</label>
-      <input
-        id="logger-search"
-        type="search"
-        placeholder="Search logger or package…"
-        autocomplete="off"
-        [value]="query()"
-        (input)="search($any($event.target).value)"
-      />
-    </div>
+    <ff-search
+      class="log-toolbar__search"
+      aria-label="Search logger"
+      placeholder="Search logger or package…"
+      [value]="query()"
+      (valueChange)="search($event)"
+    />
   </div>
   @if (definitionsError()) {
-    <div class="banner banner--danger" role="alert">
-      <span class="banner__icon" aria-hidden="true">▲</span><span>{{ definitionsError() }}</span>
-    </div>
+    <ff-page-banner class="gap" status="error" [title]="definitionsError()" />
   }
 
-  <section class="card" aria-labelledby="definitions-title">
-    <div class="card__head">
-      <div>
-        <h2 id="definitions-title">Log definitions</h2>
-        <p>
-          Definitions from the log configuration. Definitions added via the console disappear when
-          reconfiguring.
-        </p>
-      </div>
-    </div>
+  <ff-card
+    class="card"
+    title="Log definitions"
+    [level]="2"
+    description="Definitions from the log configuration. Definitions added via the console disappear when reconfiguring."
+  >
     @if (definitions(); as data) {
-      <div class="table-scroll">
-        <table class="table">
+      <ff-table-container>
+        <table ff-table class="settings-table">
           <caption class="visually-hidden">
             Log definitions with level and appenders
           </caption>
           <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Level</th>
-              <th scope="col" class="col-optional">Appenders</th>
+            <tr ff-header-row>
+              <th ff-header-cell>Name</th>
+              <th ff-header-cell>Level</th>
+              <th ff-header-cell class="col-optional">Appenders</th>
             </tr>
           </thead>
           <tbody>
             @for (definition of definitionRows(); track definition.name) {
-              <tr>
+              <tr ff-row>
                 <th scope="row">{{ definition.name }}</th>
-                <td>
+                <td ff-cell>
                   @if (can('updateLogDefinition')) {
-                    <select
+                    <ff-select
                       #level
                       class="level-select"
-                      [attr.aria-label]="'Level of ' + definition.name"
+                      [aria-label]="'Level of ' + definition.name"
+                      [options]="levelOptions()"
+                      [value]="definition.level"
                       [disabled]="busy()"
-                      (change)="
-                        askLogger(definition.name, definition.level, level.value, true, level)
+                      (valueChange)="
+                        askLogger(definition.name, definition.level, $event, true, level)
                       "
-                    >
-                      @for (option of levels(); track option) {
-                        <option [value]="option" [selected]="option === definition.level">
-                          {{ option }}
-                        </option>
-                      }
-                    </select>
+                    />
                   } @else {
-                    <code>{{ definition.level }}</code>
+                    <code ff-code>{{ definition.level }}</code>
                   }
                 </td>
-                <td class="col-optional">{{ definition.appenders?.join(', ') || 'RootLogger' }}</td>
+                <td ff-cell class="col-optional">
+                  {{ definition.appenders?.join(', ') || 'RootLogger' }}
+                </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="3" class="muted">No log definition found.</td>
+              <tr ff-row>
+                <td ff-cell kind="muted" colspan="3">No log definition found.</td>
               </tr>
             }
           </tbody>
         </table>
-      </div>
+      </ff-table-container>
     } @else if (!definitionsError()) {
       <div
-        class="skeleton"
-        style="height: 8rem"
+        class="loading loading--medium"
         role="status"
         aria-label="Loading log definitions"
-      ></div>
-    }
-  </section>
-
-  <section class="card" aria-labelledby="loggers-title">
-    <div class="card__head">
-      <div>
-        <h2 id="loggers-title">Framework loggers</h2>
-        <p>
-          Each logger follows its log definition or otherwise the root log level. Choosing another level
-          creates a new log definition for that package.
-        </p>
+        aria-busy="true"
+      >
+        <ff-skeleton shape="block" />
       </div>
-      @if (definitions()) {
-        <span class="muted" aria-live="polite">@if (loggers().length === 1) {1 logger} @else { {{ loggers().length }} loggers}</span>
-      }
-    </div>
+    }
+  </ff-card>
+
+  <ff-card
+    class="card"
+    title="Framework loggers"
+    [level]="2"
+    description="Each logger follows its log definition or otherwise the root log level. Choosing another level creates a new log definition for that package."
+  >
     @if (definitions()) {
-      <div class="table-scroll">
-        <table class="table">
+      <span card-action class="muted" aria-live="polite">
+        @if (loggers().length === 1) {
+          1 logger
+        } @else {
+          {{ loggers().length }} loggers
+        }
+      </span>
+    }
+    @if (definitions()) {
+      <ff-table-container>
+        <table ff-table class="settings-table">
           <caption class="visually-hidden">
             Framework loggers with their level
           </caption>
           <thead>
-            <tr>
-              <th scope="col">Package</th>
-              <th scope="col">Level</th>
+            <tr ff-header-row>
+              <th ff-header-cell>Package</th>
+              <th ff-header-cell>Level</th>
             </tr>
           </thead>
           <tbody>
             @for (logger of loggers(); track logger.name) {
-              <tr>
+              <tr ff-row>
                 <th scope="row">{{ logger.name }}</th>
-                <td>
+                <td ff-cell>
                   @if (can('updateLogDefinition')) {
-                    <select
+                    <ff-select
                       #level
                       class="level-select"
-                      [attr.aria-label]="'Level of ' + logger.name"
+                      [aria-label]="'Level of ' + logger.name"
+                      [options]="levelOptions()"
+                      [value]="logger.level"
                       [disabled]="busy()"
-                      (change)="askLogger(logger.name, logger.level, level.value, false, level)"
-                    >
-                      @for (option of levels(); track option) {
-                        <option [value]="option" [selected]="option === logger.level">
-                          {{ option }}
-                        </option>
-                      }
-                    </select>
+                      (valueChange)="askLogger(logger.name, logger.level, $event, false, level)"
+                    />
                   } @else {
-                    <code>{{ logger.level }}</code>
+                    <code ff-code>{{ logger.level }}</code>
                   }
                 </td>
               </tr>
             } @empty {
-              <tr>
-                <td colspan="2" class="muted">No logger found.</td>
+              <tr ff-row>
+                <td ff-cell kind="muted" colspan="2">No logger found.</td>
               </tr>
             }
           </tbody>
         </table>
-      </div>
+      </ff-table-container>
     }
-  </section>
+  </ff-card>
 }
 
 <app-confirm-dialog

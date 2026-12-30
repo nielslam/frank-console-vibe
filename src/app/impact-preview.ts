@@ -1,30 +1,26 @@
 import { Component, input } from '@angular/core';
 import { Impact } from './impact';
+import { FfPageBanner } from '@frankframework/ui-angular';
 import { AdvancedOnly } from './wearefrank/view-only';
 
 /** Compacte 'Impact'-lijst in bevestigingen; rustig, met waarschuwingstoon bij risico. */
 @Component({
   selector: 'app-impact-preview',
-  imports: [AdvancedOnly],
+  imports: [AdvancedOnly, FfPageBanner],
   template: `
     @if (impact(); as current) {
       @if (current.stage) {
-        <p
-          class="banner impact-stage"
-          [class.banner--danger]="current.stage === 'PRD'"
-          [class.banner--warn]="current.stage !== 'PRD'"
+        <ff-page-banner
+          class="impact-stage"
           data-testid="impact-stage"
+          [status]="current.stage === 'PRD' ? 'error' : 'warning'"
+          [title]="
+            (current.stage === 'PRD' ? 'Production' : 'Acceptance') + ' (' + current.stage + ')'
+          "
         >
-          <span class="banner__icon" aria-hidden="true">▲</span>
-          <span
-            ><strong
-              >{{ current.stage === 'PRD' ? 'Production' : 'Acceptance' }} ({{
-                current.stage
-              }})</strong
-            >: this action affects a
-            {{ current.stage === 'PRD' ? 'production' : 'acceptance' }} environment.</span
-          >
-        </p>
+          This action affects a {{ current.stage === 'PRD' ? 'production' : 'acceptance' }}
+          environment.
+        </ff-page-banner>
       }
       <section
         class="impact"
@@ -52,23 +48,24 @@ import { AdvancedOnly } from './wearefrank/view-only';
   `,
   styles: `
     .impact-stage {
+      display: block;
       margin-bottom: 12px;
     }
     .impact {
       margin: 0 0 16px;
       padding: 10px 16px;
-      border-left: 3px solid var(--color-border, #ccc);
+      border-left: 3px solid var(--ff-color-border-default);
       font-size: 0.8125rem;
     }
     .impact--warn {
-      border-left-color: var(--color-warn, #c80);
+      border-left-color: var(--ff-color-status-warning-solid);
     }
     .impact__title {
       margin: 0 0 4px;
       font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
     }
     .impact ul {
       margin: 0;
@@ -82,14 +79,14 @@ import { AdvancedOnly } from './wearefrank/view-only';
     }
     .impact__detail {
       display: block;
-      color: var(--color-muted);
-      font-family: var(--font-mono);
+      color: var(--ff-color-text-secondary);
+      font-family: var(--ff-font-family-mono);
       font-size: 0.75rem;
       overflow-wrap: anywhere;
     }
     .impact__loading {
       margin: 0;
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
     }
   `,
 })

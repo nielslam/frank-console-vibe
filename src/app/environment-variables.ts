@@ -5,7 +5,26 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LoggingApi } from './logging-api';
 import { EnvironmentData, toProperties } from './logging';
 import { failureText } from './message-store-api';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  FfButton,
+  FfCode,
+  FfPageBanner,
+  FfSearch,
+  FfSkeleton,
+  FfTab,
+  FfTabList,
+  FfTabPanel,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTabs,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 const GLOBAL = 'Global';
 
@@ -16,7 +35,27 @@ const GLOBAL = 'Global';
  */
 @Component({
   selector: 'app-environment-variables',
-  imports: [Icon, RouterLink],
+  imports: [
+    FfButton,
+    FfCode,
+    FfPageBanner,
+    FfSearch,
+    FfSkeleton,
+    FfTab,
+    FfTabList,
+    FfTabPanel,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTabs,
+    Icon,
+    NgTemplateOutlet,
+    PageHeader,
+    RouterLink,
+  ],
   templateUrl: './environment-variables.html',
   styleUrl: './logging.css',
 })
@@ -38,13 +77,15 @@ export class EnvironmentVariables implements OnInit {
     );
     return [GLOBAL, ...names.sort((a, b) => a.localeCompare(b))];
   });
+  /** Gekozen tab; een onbekende configuratie in de URL valt terug op Global. */
+  readonly activeTab = computed(() =>
+    this.configurations().includes(this.configuration()) ? this.configuration() : GLOBAL,
+  );
   readonly sections = computed(() => {
     const data = this.data();
     if (!data) return [];
     const query = this.query();
-    const selected = this.configurations().includes(this.configuration())
-      ? this.configuration()
-      : GLOBAL;
+    const selected = this.activeTab();
     return [
       {
         id: 'constants',
@@ -100,6 +141,7 @@ export class EnvironmentVariables implements OnInit {
   }
 
   choose(name: string): void {
+    if (name === this.activeTab()) return;
     this.navigate({ configuration: name === GLOBAL ? null : name });
   }
 

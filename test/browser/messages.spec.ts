@@ -1,4 +1,5 @@
 import { expect, Page, Request, test } from '@playwright/test';
+import { setChecked } from './ff';
 
 const path = '/iaf/gui/';
 const store =
@@ -160,9 +161,7 @@ test('status to error store, one message and back with filters intact', async ({
   await page.goto(path + '#/status?configuration=Demo&adapter=InvoiceProcessor');
   await page.getByRole('link', { name: 'Error store of InvoiceQueue, 3 messages' }).click();
   await expect(page.getByRole('heading', { name: 'Error store', level: 1 })).toBeVisible();
-  await expect(
-    page.getByText(/Error store: messages whose processing failed/),
-  ).toBeVisible();
+  await expect(page.getByText(/Error store: messages whose processing failed/)).toBeVisible();
   await page.getByText('Filters', { exact: true }).click();
   await page.getByRole('searchbox', { name: 'Correlation ID' }).fill('corr-b');
   await page.getByRole('button', { name: 'Apply filters' }).click();
@@ -186,8 +185,8 @@ test('a batch resend shows source, messages and consequences and reports partial
 }) => {
   const sent = await mockApi(page, { batchStatus: 202 });
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await page.getByRole('checkbox', { name: 'Select message 1' }).check();
-  await page.getByRole('checkbox', { name: 'Select message 2' }).check();
+  await setChecked(page.getByRole('checkbox', { name: 'Select message 1' }), true);
+  await setChecked(page.getByRole('checkbox', { name: 'Select message 2' }), true);
   await page.getByRole('button', { name: 'Resend' }).click();
   const dialog = page.getByRole('dialog', { name: 'Resend 2 messages' });
   await expect(dialog).toBeVisible();
@@ -212,8 +211,8 @@ test('a batch move shows source, target state and consequence before POSTing to 
 }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await page.getByRole('checkbox', { name: 'Select message 1' }).check();
-  await page.getByRole('checkbox', { name: 'Select message a/3' }).check();
+  await setChecked(page.getByRole('checkbox', { name: 'Select message 1' }), true);
+  await setChecked(page.getByRole('checkbox', { name: 'Select message a/3' }), true);
   const action = page.getByRole('button', { name: /^To / });
   await action.click();
   const dialog = page.getByRole('dialog', { name: /^Move to / });
@@ -237,8 +236,8 @@ test('a ZIP download of the selection posts Base64 ids and saves messages.zip', 
 }) => {
   const sent = await mockApi(page);
   await page.goto(path + '#/Demo/adapters/InvoiceProcessor/receivers/InvoiceQueue/stores/Error');
-  await page.getByRole('checkbox', { name: 'Select message 1' }).check();
-  await page.getByRole('checkbox', { name: 'Select message a/3' }).check();
+  await setChecked(page.getByRole('checkbox', { name: 'Select message 1' }), true);
+  await setChecked(page.getByRole('checkbox', { name: 'Select message a/3' }), true);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download as ZIP' }).click();
   expect((await download).suggestedFilename()).toBe('messages.zip');
@@ -353,7 +352,7 @@ test('group by error: toggle, basis, expand a group and shareable URL', async ({
   await expect(page.getByRole('checkbox', { name: 'Select message 1' })).toBeVisible();
   const toggle = page.getByRole('switch', { name: 'Group by error' });
   await expect(toggle).not.toBeChecked();
-  await toggle.check();
+  await setChecked(toggle, true);
   await expect(page).toHaveURL(/groupBy=error/);
   await expect(page.getByTestId('group-basis')).toContainText(
     '2 groups, based on 4 loaded messages (all 4 for these filters)',
@@ -368,7 +367,7 @@ test('group by error: toggle, basis, expand a group and shareable URL', async ({
   await expect(detail.getByRole('link', { name: 'View message 3' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('region', { name: /3× Connection refused/ })).toBeVisible();
-  await toggle.uncheck();
+  await setChecked(toggle, false);
   await expect(page).toHaveURL(/groupBy=none/);
   await expect(page.getByRole('checkbox', { name: 'Select message 1' })).toBeVisible();
 });
@@ -409,9 +408,7 @@ test('without resend permission the group resend action is hidden', async ({ pag
 test.describe('simple view', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('groups by default and says the grouping is based on the loaded page', async ({
-    page,
-  }) => {
+  test('groups by default and says the grouping is based on the loaded page', async ({ page }) => {
     const many = Array.from({ length: 25 }, (_, i) =>
       refused(String(i + 1), `10.0.0.${i}:5432`, 1_796_932_342_000 - i * 1000),
     );

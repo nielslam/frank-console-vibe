@@ -6,7 +6,17 @@ import { ConfirmDialog, Confirmation } from './confirm-dialog';
 import { LoggingApi } from './logging-api';
 import { LEVELS } from './logging';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfFormField,
+  FfPageBanner,
+  FfPanel,
+  FfSelect,
+  FfTextInput,
+  SelectOption,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 /** Pakket- of klassenaam zoals Log4j2 die verwacht: segmenten gescheiden door punten. */
 export function validLoggerName(name: string): boolean {
@@ -16,63 +26,63 @@ export function validLoggerName(name: string): boolean {
 /** `/logging/settings/add`: logger toevoegen (`POST /server/logging/settings`, multipart). */
 @Component({
   selector: 'app-log-add',
-  imports: [ConfirmDialog, Icon, RouterLink],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfFormField,
+    FfPageBanner,
+    FfPanel,
+    FfSelect,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   template: `
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Log Settings</p>
-        <h1>Add Logger</h1>
-        <p>Add a log definition for a package or class. Reconfiguring removes it again.</p>
-      </div>
-    </header>
+    <wf-page-header heading="Add Logger">
+      <span context
+        >Add a log definition for a package or class. Reconfiguring removes it again.</span
+      >
+    </wf-page-header>
     <p class="back">
       <a routerLink="/logging/settings"><wf-icon name="back" [size]="16" />Back to Log Settings</a>
     </p>
     @if (error()) {
-      <div class="banner banner--danger" role="alert">
-        <span class="banner__icon" aria-hidden="true">▲</span><span>{{ error() }}</span>
-      </div>
+      <ff-page-banner class="gap" status="error" [title]="error()" />
     }
-    <form class="card" (submit)="$event.preventDefault(); ask()">
+    <form ff-panel class="card" (submit)="$event.preventDefault(); ask()">
       <div class="settings-grid">
-        <div class="field">
-          <label for="logger-name">Logger name</label>
+        <ff-form-field
+          label="Logger name"
+          help="Package or fully qualified class name."
+          [error]="
+            touched() && !valid()
+              ? 'Use a package or class name, such as org.frankframework.http.'
+              : null
+          "
+        >
           <input
-            id="logger-name"
+            ff-input
             type="text"
             autocomplete="off"
             spellcheck="false"
             placeholder="org.frankframework.http"
-            aria-describedby="logger-hint"
-            [attr.aria-invalid]="touched() && !valid()"
             [value]="logger()"
             (input)="logger.set($any($event.target).value)"
             (blur)="touched.set(true)"
           />
-          <p class="hint" id="logger-hint">
-            {{
-              touched() && !valid()
-                ? 'Use a package or class name, such as org.frankframework.http.'
-                : 'Package or fully qualified class name.'
-            }}
-          </p>
-        </div>
-        <div class="field">
-          <label for="logger-level">Level</label>
-          <select
-            id="logger-level"
+        </ff-form-field>
+        <ff-form-field label="Level">
+          <ff-select
+            [options]="levelOptions"
             [value]="level()"
-            (change)="level.set($any($event.target).value)"
-          >
-            @for (option of levels; track option) {
-              <option [value]="option" [selected]="option === level()">{{ option }}</option>
-            }
-          </select>
-        </div>
+            (valueChange)="level.set($event ?? 'INFO')"
+          />
+        </ff-form-field>
       </div>
       <div class="form-actions">
-        <a class="btn" routerLink="/logging/settings">Cancel</a>
-        <button type="submit" class="btn btn--primary" [disabled]="busy()">Add</button>
+        <a ff-button variant="secondary" routerLink="/logging/settings">Cancel</a>
+        <button ff-button type="submit" [disabled]="busy()">Add</button>
       </div>
     </form>
     <app-confirm-dialog
@@ -88,7 +98,10 @@ export class LogAdd {
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
 
-  protected readonly levels = LEVELS;
+  protected readonly levelOptions: SelectOption[] = LEVELS.map((level) => ({
+    value: level,
+    label: level,
+  }));
   readonly logger = signal('');
   readonly level = signal('INFO');
   readonly touched = signal(false);

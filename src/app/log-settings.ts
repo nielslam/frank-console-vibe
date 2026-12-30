@@ -8,7 +8,27 @@ import { FrankApi } from './frank-api';
 import { LoggingApi } from './logging-api';
 import { LEVELS, LogDefinitions, LogSettings, lengthText, settingsChanges } from './logging';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfCard,
+  FfCheckbox,
+  FfCode,
+  FfFormField,
+  FfPageBanner,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTable,
+  FfTableCell,
+  FfTableContainer,
+  FfTableHeaderCell,
+  FfTableHeaderRow,
+  FfTableRow,
+  FfTextInput,
+  SelectOption,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 
 type Pending =
   | { kind: 'settings'; settings: LogSettings }
@@ -22,7 +42,28 @@ type Pending =
  */
 @Component({
   selector: 'app-log-settings',
-  imports: [ConfirmDialog, Icon, RouterLink],
+  imports: [
+    ConfirmDialog,
+    FfButton,
+    FfCard,
+    FfCheckbox,
+    FfCode,
+    FfFormField,
+    FfPageBanner,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTable,
+    FfTableCell,
+    FfTableContainer,
+    FfTableHeaderCell,
+    FfTableHeaderRow,
+    FfTableRow,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+  ],
   templateUrl: './log-settings.html',
   styleUrl: './logging.css',
 })
@@ -46,6 +87,11 @@ export class LogSettingsPage implements OnInit {
   readonly can = (name: string) => this.frank.permissions().has(name);
 
   readonly levels = computed(() => this.settings()?.errorLevels ?? [...LEVELS]);
+  readonly levelOptions = computed<SelectOption[]>(() =>
+    this.levels().map((level) => ({ value: level, label: level })),
+  );
+  /** Instellingen alleen-lezen: geen recht of een wijziging loopt nog. */
+  readonly readOnly = computed(() => !this.can('updateLogConfiguration') || this.busy());
   readonly changes = computed(() => {
     const before = this.settings();
     const after = this.form();
@@ -177,13 +223,14 @@ export class LogSettingsPage implements OnInit {
   askLogger(
     logger: string,
     from: string,
-    level: string,
+    level: string | null,
     definition: boolean,
-    select: HTMLSelectElement,
+    select: FfSelect,
   ): void {
     // De keuzelijst toont het serverniveau tot de wijziging is bevestigd en gelukt.
-    select.value = from;
-    if (level !== from) this.pending.set({ kind: 'logger', logger, from, level, definition });
+    select.value.set(from);
+    if (level && level !== from)
+      this.pending.set({ kind: 'logger', logger, from, level, definition });
   }
 
   askReconfigure(): void {

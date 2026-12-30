@@ -322,3 +322,8 @@ export function partialFailures(body: unknown): string[] {
   if (body.length > 20) lines.push(`… and ${body.length - 20} more errors.`);
   return lines;
 }
+
+/** Toon van een melding naar de status van `ff-page-banner`. */
+export function bannerStatus(tone: 'success' | 'warn' | 'danger'): 'success' | 'warning' | 'error' {
+  return tone === 'success' ? 'success' : tone === 'warn' ? 'warning' : 'error';
+}

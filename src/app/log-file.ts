@@ -26,7 +26,19 @@ import {
   windowParams,
 } from './investigate';
 import { failureText } from './message-store-api';
+import {
+  FfButton,
+  FfEmptyState,
+  FfPageBanner,
+  FfPanel,
+  FfSearch,
+  FfSelect,
+  FfSkeleton,
+  FfTextInput,
+  SelectOption,
+} from '@frankframework/ui-angular';
 import { Icon } from './wearefrank/icon';
+import { PageHeader } from './wearefrank/page-header';
 import { StatusChip } from './wearefrank/status-chip';
 
 /** Zo vaak werkt de weergave bij tijdens het streamen; vaker maakt grote bestanden traag. */
@@ -39,7 +51,21 @@ const PROGRESS_THROTTLE_MS = 400;
  */
 @Component({
   selector: 'app-log-file',
-  imports: [DatePipe, Icon, RouterLink, StatusChip],
+  imports: [
+    DatePipe,
+    FfButton,
+    FfEmptyState,
+    FfPageBanner,
+    FfPanel,
+    FfSearch,
+    FfSelect,
+    FfSkeleton,
+    FfTextInput,
+    Icon,
+    PageHeader,
+    RouterLink,
+    StatusChip,
+  ],
   templateUrl: './log-file.html',
   styleUrl: './logging.css',
 })
@@ -52,8 +78,12 @@ export class LogFile implements OnInit {
   private request?: Subscription;
   private lastPaint = 0;
 
-  protected readonly levels = LEVEL_FILTERS;
-  protected readonly tails = TAIL_SIZES;
+  protected readonly levelOptions: SelectOption[] = [...LEVEL_FILTERS];
+  protected readonly tailOptions: SelectOption[] = TAIL_SIZES.map((size) => ({
+    value: String(size),
+    label: `Last ${size} lines`,
+  }));
+  protected readonly defaultTail = DEFAULT_TAIL;
   protected readonly formatBytes = formatBytes;
   protected readonly limit = MAX_BYTES;
 

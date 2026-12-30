@@ -1,13 +1,5 @@
-import {
-  Component,
-  ElementRef,
-  computed,
-  effect,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { FfButton, FfFormField, FfModal, FfTextInput } from '@frankframework/ui-angular';
 import { Impact } from './impact';
 import { ImpactPreview } from './impact-preview';
 
@@ -24,21 +16,25 @@ export interface MessageAction {
   impact?: Impact | null;
 }
 
-/** Bevestiging voor elke mutatie: toont bron, berichten en verwachte gevolgen. */
+/**
+ * Bevestiging voor elke mutatie: toont bron, berichten en verwachte gevolgen. Op `ff-modal`
+ * (CDK-dialoog: focus blijft binnen, Escape sluit, focus terug naar de opener), net als
+ * `app-confirm-dialog`: rol `dialog`, achtergrondklik sluit niet, focus start op Cancel.
+ */
 @Component({
   selector: 'app-message-action-dialog',
-  imports: [ImpactPreview],
+  imports: [FfButton, FfFormField, FfModal, FfTextInput, ImpactPreview],
   template: `
-    <dialog
-      #dialog
-      class="modal action-dialog"
-      aria-labelledby="action-title"
-      aria-describedby="action-consequence"
-      (cancel)="$event.preventDefault(); cancelled.emit()"
+    <ff-modal
+      layout="confirm"
+      panelClass="action-dialog"
+      [title]="action()?.title ?? ''"
+      [subtitle]="action()?.consequence"
+      [dismissable]="false"
+      [open]="!!action()"
+      (openChange)="$event || cancelled.emit()"
     >
       @if (action(); as current) {
-        <h2 id="action-title">{{ current.title }}</h2>
-        <p id="action-consequence" class="modal__description">{{ current.consequence }}</p>
         <dl class="action-source">
           @for (row of current.source; track row.label) {
             <dt>{{ row.label }}</dt>
@@ -58,37 +54,38 @@ export interface MessageAction {
         </dl>
         <app-impact-preview [impact]="current.impact" />
         @if (current.impact?.typeToConfirm; as name) {
-          <label class="action-type">
-            <span
-              >Type <strong class="mono">{{ name }}</strong> to confirm</span
-            >
+          <ff-form-field class="action-type" [label]="'Type ' + name + ' to confirm'">
             <input
-              class="input mono"
+              ff-input
+              class="mono"
               type="text"
               autocomplete="off"
               spellcheck="false"
               [value]="typed()"
               (input)="typed.set($any($event.target).value)"
             />
-          </label>
+          </ff-form-field>
         }
-        <div class="modal__footer">
-          <button type="button" class="btn" (click)="cancelled.emit()">Cancel</button>
+      }
+      @if (action(); as current) {
+        <ng-container footer>
+          <button ff-button variant="secondary" class="action-cancel" (click)="cancelled.emit()">
+            Cancel
+          </button>
           <button
-            type="button"
-            class="btn btn--primary"
-            [class.btn--danger]="current.danger"
+            ff-button
+            [variant]="current.danger ? 'danger' : 'primary'"
             [disabled]="blocked()"
             (click)="confirmed.emit()"
           >
             {{ current.confirmLabel }}
           </button>
-        </div>
+        </ng-container>
       }
-    </dialog>
+    </ff-modal>
   `,
   styles: `
-    .action-dialog {
+    ::ng-deep .action-dialog {
       width: min(34rem, calc(100vw - 32px));
     }
     .action-source {
@@ -96,20 +93,21 @@ export interface MessageAction {
       grid-template-columns: max-content minmax(0, 1fr);
       gap: 6px 16px;
       margin: 0 0 20px;
+      padding: 12px 16px;
+      border-radius: var(--ff-radius-control);
+      background: var(--ff-color-bg-subtle);
       font-size: 0.8125rem;
     }
     .action-source dt {
-      color: var(--color-muted);
+      color: var(--ff-color-text-secondary);
     }
     .action-source dd {
       margin: 0;
       overflow-wrap: anywhere;
     }
     .action-type {
-      display: grid;
-      gap: 6px;
+      display: block;
       margin: 0 0 16px;
-      font-size: 0.8125rem;
     }
     .action-ids {
       margin: 0;
@@ -117,7 +115,7 @@ export interface MessageAction {
       list-style: none;
     }
     .mono {
-      font-family: var(--font-mono);
+      font-family: var(--ff-font-family-mono);
       font-size: 0.75rem;
     }
   `,
@@ -133,21 +131,16 @@ export class MessageActionDialog {
   });
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
-  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   constructor() {
     effect(() => {
-      const element = this.dialog().nativeElement;
-      if (this.action()) {
-        if (!element.open) {
-          this.typed.set('');
-          element.showModal();
-        }
-        // Veilige standaard: focus op Annuleren, niet op de mutatie.
-        queueMicrotask(() => element.querySelector<HTMLButtonElement>('.btn')?.focus());
-      } else if (element.open) {
-        element.close();
-      }
+      if (!this.action()) return;
+      this.typed.set('');
+      // Veilige standaard: focus op Annuleren, niet op de mutatie (knelpunt 5: de CDK zet de focus
+      // eerst op de dialoog zelf; daarna, in de volgende taak, naar Annuleren).
+      setTimeout(() =>
+        document.querySelector<HTMLButtonElement>('.cdk-overlay-container .action-cancel')?.focus(),
+      );
     });
   }
 }

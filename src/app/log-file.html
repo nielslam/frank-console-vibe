@@ -1,30 +1,26 @@
-<header class="page-header">
-  <div>
-    <p class="eyebrow">
-      Log file · <span class="mono">{{ directory() }}</span>
-    </p>
-    <h1>{{ name() }}</h1>
-  </div>
-  <div class="header-actions">
-    <button type="button" class="btn" (click)="load()" [disabled]="loading()">
-      <wf-icon name="refresh" [size]="16" />Refresh
-    </button>
-    <button type="button" class="btn" (click)="copy(path(), 'Path')">
-      <wf-icon name="copy" [size]="16" />Copy path
-    </button>
-    <button
-      type="button"
-      class="btn"
-      (click)="popout()"
-      aria-label="Pop-out: open as text in a new tab"
-    >
-      <wf-icon name="external" [size]="16" />Pop-out
-    </button>
-    <a class="btn btn--primary" [href]="downloadUrl()" download>
-      <wf-icon name="download" [size]="16" />Download
-    </a>
-  </div>
-</header>
+<wf-page-header [heading]="name()">
+  <span context
+    >Log file · <span class="mono">{{ directory() }}</span></span
+  >
+  <button secondary ff-button variant="secondary" (click)="load()" [disabled]="loading()">
+    <wf-icon name="refresh" [size]="16" />Refresh
+  </button>
+  <button secondary ff-button variant="secondary" (click)="copy(path(), 'Path')">
+    <wf-icon name="copy" [size]="16" />Copy path
+  </button>
+  <button
+    secondary
+    ff-button
+    variant="secondary"
+    (click)="popout()"
+    aria-label="Pop-out: open as text in a new tab"
+  >
+    <wf-icon name="external" [size]="16" />Pop-out
+  </button>
+  <a primary ff-button [href]="downloadUrl()" download>
+    <wf-icon name="download" [size]="16" />Download
+  </a>
+</wf-page-header>
 
 <p class="back">
   <a [routerLink]="['/logging', directory()]" [fragment]="file()"
@@ -34,77 +30,72 @@
 <p class="visually-hidden" role="status">{{ copied() }}</p>
 
 <div class="log-toolbar" role="search">
-  <div class="log-toolbar__field">
-    <wf-icon name="search" [size]="16" />
-    <label class="visually-hidden" for="line-search">Search in lines</label>
-    <input
-      id="line-search"
-      type="search"
-      placeholder="Search in lines…"
-      autocomplete="off"
-      [value]="query()"
-      (input)="search($any($event.target).value)"
-    />
-  </div>
-  <label class="visually-hidden" for="line-level">Level</label>
-  <select
-    id="line-level"
+  <ff-search
+    class="log-toolbar__search"
+    aria-label="Search in lines"
+    placeholder="Search in lines…"
+    [value]="query()"
+    (valueChange)="search($event)"
+  />
+  <ff-select
     class="log-toolbar__select"
+    aria-label="Level"
+    [options]="levelOptions"
     [value]="level()"
-    (change)="setLevel($any($event.target).value)"
-  >
-    @for (option of levels; track option.value) {
-      <option [value]="option.value" [selected]="option.value === level()">
-        {{ option.label }}
-      </option>
-    }
-  </select>
-  <label class="visually-hidden" for="line-tail">Number of lines</label>
-  <select
-    id="line-tail"
+    (valueChange)="setLevel($event ?? '')"
+  />
+  <ff-select
     class="log-toolbar__select"
-    [value]="tail()"
-    (change)="setTail(+$any($event.target).value)"
-  >
-    @for (size of tails; track size) {
-      <option [value]="size" [selected]="size === tail()">Last {{ size }} lines</option>
-    }
-  </select>
+    aria-label="Number of lines"
+    [options]="tailOptions"
+    [value]="'' + tail()"
+    (valueChange)="setTail(+($event ?? 0) || defaultTail)"
+  />
   <form class="goto" (submit)="$event.preventDefault(); goToLine(goto.value)">
-    <label class="visually-hidden" for="line-goto">Go to line</label>
-    <input #goto id="line-goto" type="number" min="1" inputmode="numeric" placeholder="Line" />
-    <button type="submit" class="btn">Go</button>
+    <input
+      ff-input
+      #goto
+      id="line-goto"
+      type="number"
+      min="1"
+      inputmode="numeric"
+      placeholder="Line"
+      aria-label="Go to line"
+    />
+    <button ff-button variant="secondary" type="submit">Go</button>
   </form>
 </div>
 
 @if (window(); as win) {
-  <div class="banner banner--info log-window" role="status" data-testid="log-window">
-    <span class="banner__icon" aria-hidden="true">i</span>
-    <span>
-      <strong class="banner__title"
-        >Lines from {{ win.from | date: 'd MMM yyyy, HH:mm:ss' }} to
-        {{ win.to | date: 'HH:mm:ss' }}</strong
-      >
-      {{ windowLabel(win.seconds) }} around {{ win.around | date: 'HH:mm:ss' }} (browser time).
-      Lines without a timestamp follow the line above them.
-      <span class="form-actions">
-        @if (wider(); as next) {
-          <button type="button" class="btn btn--small" (click)="widen(next)">
-            Widen to {{ windowLabel(next.seconds) }}
-          </button>
-        }
-        <button type="button" class="btn btn--small" (click)="clearWindow()">
-          Show all lines
+  <ff-page-banner
+    class="gap"
+    status="info"
+    data-testid="log-window"
+    [title]="
+      'Lines from ' +
+      (win.from | date: 'd MMM yyyy, HH:mm:ss') +
+      ' to ' +
+      (win.to | date: 'HH:mm:ss')
+    "
+  >
+    {{ windowLabel(win.seconds) }} around {{ win.around | date: 'HH:mm:ss' }} (browser time). Lines
+    without a timestamp follow the line above them.
+    <span class="form-actions">
+      @if (wider(); as next) {
+        <button ff-button variant="secondary" size="sm" (click)="widen(next)">
+          Widen to {{ windowLabel(next.seconds) }}
         </button>
-      </span>
+      }
+      <button ff-button variant="secondary" size="sm" (click)="clearWindow()">
+        Show all lines
+      </button>
     </span>
-  </div>
+  </ff-page-banner>
 }
 @if (text() !== null) {
   <p class="log-caption" aria-live="polite">
     @if (filtered()) {
-      {{ view().lines.length }} of {{ view().matched }} matching lines ({{ view().total }} in
-      total)
+      {{ view().lines.length }} of {{ view().matched }} matching lines ({{ view().total }} in total)
     } @else {
       {{ view().lines.length }} of {{ view().total }} {{ view().total === 1 ? 'line' : 'lines' }}
     }
@@ -122,41 +113,34 @@
 }
 
 @if (error()) {
-  <div class="banner banner--danger" role="alert">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>
-      {{ error() }}
-      @if (text() !== null) {
-        You are seeing the content from {{ fetchedAt() | date: 'HH:mm:ss' }}.
-      }
-    </span>
-  </div>
+  <ff-page-banner class="gap" status="error" [title]="error()">
+    @if (text() !== null) {
+      You are seeing the content from {{ fetchedAt() | date: 'HH:mm:ss' }}.
+    }
+  </ff-page-banner>
 }
 @if (aborted()) {
-  <div class="banner banner--warn" role="status">
-    <span class="banner__icon" aria-hidden="true">▲</span>
-    <span>
-      <strong class="banner__title">Loading stopped at {{ formatBytes(limit) }}</strong>
-      This file is larger
-      @if (total()) {
-        ({{ formatBytes(total()!) }})
-      }
-      . You only see the beginning; recent lines at the end are missing. Download the file or
-      load it fully anyway.
-      <span class="form-actions">
-        <button type="button" class="btn btn--small" (click)="loadFully()">
-          Load fully anyway
-        </button>
-        <a class="btn btn--small" [href]="downloadUrl()" download>Download</a>
-      </span>
+  <ff-page-banner class="gap" status="warning" [title]="'Loading stopped at ' + formatBytes(limit)">
+    This file is larger
+    @if (total()) {
+      ({{ formatBytes(total()!) }})
+    }
+    . You only see the beginning; recent lines at the end are missing. Download the file or load it
+    fully anyway.
+    <span class="form-actions">
+      <button ff-button variant="secondary" size="sm" (click)="loadFully()">
+        Load fully anyway
+      </button>
+      <a ff-button variant="secondary" size="sm" [href]="downloadUrl()" download>Download</a>
     </span>
-  </div>
+  </ff-page-banner>
 }
 @if (selectedLine() && text() !== null && !loading() && !selectedVisible()) {
-  <p class="banner banner--info" role="status">
-    <span class="banner__icon" aria-hidden="true">i</span>
-    <span>Line {{ selectedLine() }} falls outside the filter or does not exist in this file.</span>
-  </p>
+  <ff-page-banner
+    class="gap"
+    status="info"
+    [title]="'Line ' + selectedLine() + ' falls outside the filter or does not exist in this file.'"
+  />
 }
 
 @if (related().adapters.length || related().configurations.length) {
@@ -186,34 +170,35 @@
 
 @if (text() === null) {
   @if (loading()) {
-    <div role="status" class="log-card log-loading">
+    <div ff-panel role="status" class="log-loading">
       <p class="visually-hidden">Loading log file</p>
       <progress
         [attr.max]="total() || null"
         [attr.value]="total() ? loaded() : null"
         aria-label="Loading progress"
       ></progress>
-      <div class="skeleton" style="height: 14rem" aria-hidden="true"></div>
+      <ff-skeleton shape="block" aria-hidden="true" />
     </div>
   }
 } @else if (!view().lines.length) {
-  <section class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><wf-icon name="search" /></span>
-    <h2>{{ view().total ? 'No lines found' : 'This file is empty' }}</h2>
+  <ff-empty-state
+    [level]="2"
+    [title]="view().total ? 'No lines found' : 'This file is empty'"
+    [description]="
+      filtered() ? 'No line matches the search term, the level or the time window.' : ''
+    "
+  >
     @if (filtered()) {
-      <p>No line matches the search term, the level or the time window.</p>
-      <div class="actions">
-        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
-      </div>
+      <button ff-button variant="secondary" (click)="clearFilters()">Clear filters</button>
     }
-  </section>
+  </ff-empty-state>
 } @else {
-  <div class="log-card">
+  <div ff-panel padding="none" class="log-card">
     @if (view().before) {
       <div class="log-more">
         <span>{{ view().before }} earlier lines hidden.</span>
         @if (nextTail(); as next) {
-          <button type="button" class="btn btn--small" (click)="setTail(next)">
+          <button ff-button variant="secondary" size="sm" (click)="setTail(next)">
             Show last {{ next }}
           </button>
         } @else {
@@ -229,7 +214,7 @@
     @if (view().after) {
       <div class="log-more">
         <span>{{ view().after }} later lines hidden.</span>
-        <button type="button" class="btn btn--small" (click)="select(selectedLine())">
+        <button ff-button variant="secondary" size="sm" (click)="select(selectedLine())">
           To the end
         </button>
       </div>

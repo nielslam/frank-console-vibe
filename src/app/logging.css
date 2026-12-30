@@ -1,25 +1,9 @@
 /* Logging, loginstellingen en runtime-informatie: horizontale werkbalk uit Penpot “Log (A)”. */
-.header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.header-actions .btn,
 .log-entry,
 .back a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.eyebrow {
-  margin: 0 0 2px;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-}
-.page-header h1 {
-  overflow-wrap: anywhere;
 }
 .back {
   margin: -12px 0 16px;
@@ -31,17 +15,32 @@
   margin: -12px 0 16px;
   font-size: 0.8125rem;
 }
-.btn--small {
-  min-height: 28px;
-  padding: 2px 8px;
-  font-size: 0.75rem;
+.gap {
+  margin-bottom: 12px;
 }
-.btn--icon {
-  min-height: 28px;
-  padding: 4px;
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-code {
-  font: 0.75rem var(--font-mono);
+ff-page-banner .form-actions {
+  margin-top: 8px;
+}
+.loading ff-skeleton {
+  height: 14rem;
+}
+.loading--short ff-skeleton {
+  height: 6rem;
+}
+.loading--medium ff-skeleton {
+  height: 8rem;
+}
+.loading--tall ff-skeleton {
+  height: 16rem;
+}
+.mono {
+  font: 0.75rem var(--ff-font-family-mono);
+  overflow-wrap: anywhere;
 }
 
 /* Map als kruimelpad */
@@ -50,8 +49,8 @@ code {
   align-items: center;
   gap: 8px;
   margin: 0 0 12px;
-  color: var(--color-muted);
-  font: 0.75rem var(--font-mono);
+  color: var(--ff-color-text-muted);
+  font: 0.75rem var(--ff-font-family-mono);
 }
 .path-crumbs ol {
   display: flex;
@@ -67,10 +66,10 @@ code {
 .path-crumbs li + li::before {
   content: '/';
   padding: 0 4px;
-  color: var(--color-muted);
+  color: var(--ff-color-text-muted);
 }
 .path-crumbs strong {
-  color: var(--color-ink);
+  color: var(--ff-color-text-primary);
 }
 
 /* Werkbalk: breed zoekveld, daarna keuzelijsten */
@@ -81,25 +80,10 @@ code {
   gap: 8px 12px;
   margin: 0 0 12px;
 }
-.log-toolbar__field {
-  position: relative;
-  display: flex;
+.log-toolbar__search {
   flex: 1 1 18rem;
-  align-items: center;
-}
-.log-toolbar__field wf-icon {
-  position: absolute;
-  left: 12px;
-  color: var(--color-muted);
-  pointer-events: none;
-}
-.log-toolbar__field input {
-  width: 100%;
-  min-height: 36px;
-  padding-left: 34px;
 }
 .log-toolbar__select {
-  min-height: 36px;
   flex: 0 1 11rem;
 }
 .filter-chip {
@@ -107,10 +91,10 @@ code {
   align-items: center;
   gap: 6px;
   padding: 2px 4px 2px 10px;
-  border: 1px solid var(--color-indigo-border);
+  border: 1px solid var(--ff-color-status-info-border);
   border-radius: 999px;
-  background: var(--color-indigo-tint);
-  color: var(--color-indigo);
+  background: var(--ff-color-status-info-bg);
+  color: var(--ff-color-status-info-fg);
   font-size: 0.75rem;
 }
 .log-caption {
@@ -119,34 +103,23 @@ code {
   align-items: center;
   gap: 4px 8px;
   margin: 0 0 12px;
-  color: var(--color-muted);
+  color: var(--ff-color-text-muted);
   font-size: 0.8125rem;
 }
-.banner .btn {
-  margin-top: 8px;
-}
 
-/* Bestandstabel */
+/* Bestandstabel (rijkop: knelpunt 22) */
 .log-table th[scope='row'] {
-  border-top: 1px solid var(--color-border);
-  background: none;
   font-weight: 500;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .log-entry wf-icon {
-  color: var(--color-muted);
-}
-.cell-actions {
-  text-align: right;
-  white-space: nowrap;
+  color: var(--ff-color-text-muted);
 }
 
 /* Bestandsviewer */
 .log-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  display: block;
   overflow: hidden;
 }
 .log-lines {
@@ -154,7 +127,7 @@ code {
   margin: 0;
   padding: 8px 0;
   overflow: auto;
-  font: 0.75rem/1.6 var(--font-mono);
+  font: 0.75rem/1.6 var(--ff-font-family-mono);
 }
 .log-lines code {
   display: block;
@@ -167,7 +140,7 @@ code {
 }
 .log-line:target,
 .log-line--selected {
-  background: var(--color-accent-tint);
+  background: var(--ff-color-nav-selected-bg);
 }
 .log-line__num {
   padding: 0 12px 0 0;
@@ -179,7 +152,7 @@ code {
   font: inherit;
   line-height: inherit;
   cursor: pointer;
-  color: var(--color-muted);
+  color: var(--ff-color-text-muted);
   text-align: right;
   text-decoration: none;
   user-select: none;
@@ -187,7 +160,7 @@ code {
 .log-line__num:hover,
 .log-line__num:focus-visible {
   background: none;
-  color: var(--color-ink);
+  color: var(--ff-color-text-primary);
   text-decoration: underline;
 }
 .log-line__text {
@@ -195,10 +168,10 @@ code {
   overflow-wrap: anywhere;
 }
 .log-line--error .log-line__text {
-  color: var(--color-danger-text);
+  color: var(--ff-color-status-error-fg);
 }
 .log-line--warn .log-line__text {
-  color: var(--color-warn-text);
+  color: var(--ff-color-status-warning-fg);
 }
 .log-more {
   display: flex;
@@ -206,8 +179,8 @@ code {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--ff-color-border-default);
+  background: var(--ff-color-bg-subtle);
   font-size: 0.8125rem;
 }
 .mentions {
@@ -229,17 +202,18 @@ code {
 }
 .goto input {
   width: 6rem;
-  min-height: 36px;
 }
 .log-loading {
   display: grid;
   gap: 12px;
-  padding: 16px;
+}
+.log-loading ff-skeleton {
+  height: 14rem;
 }
 progress {
   width: 100%;
   height: 6px;
-  accent-color: var(--color-ink);
+  accent-color: var(--ff-color-text-primary);
 }
 
 /* Instellingen */
@@ -252,95 +226,28 @@ progress {
   gap: 16px 24px;
   margin: 0 0 16px;
 }
-.field {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-}
-.field > label,
-.field > .field__label {
-  font-weight: 600;
-}
-.field .hint {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
 .card {
+  display: block;
   margin: 0 0 24px;
-  padding: 20px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-.card__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin: 0 0 12px;
-}
-.card__head h2 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-.card__head p {
-  margin: 2px 0 0;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-}
-.form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .level-select {
-  min-height: 30px;
-  font: 0.75rem var(--font-mono);
+  display: block;
+  min-width: 8rem;
 }
-.table th[scope='row'] {
-  border-top: 1px solid var(--color-border);
-  background: none;
-  color: var(--color-ink);
-  font: 0.75rem var(--font-mono);
+.settings-table th[scope='row'] {
+  font: 0.75rem var(--ff-font-family-mono);
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .value {
-  font: 0.75rem var(--font-mono);
+  font: 0.75rem var(--ff-font-family-mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-/* Tabs (configuraties bij omgevingsvariabelen) */
 .tabs {
-  display: flex;
-  gap: 4px;
   margin: 0 0 16px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
-}
-.tabs button {
-  flex: none;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--color-muted);
-  font: 600 0.8125rem var(--font-heading);
-  cursor: pointer;
-}
-.tabs button[aria-pressed='true'] {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-ink);
 }
 .section-title {
   display: flex;
@@ -355,18 +262,11 @@ progress {
   .label-optional {
     display: none;
   }
-  .header-actions {
-    width: 100%;
-  }
   .log-toolbar__select {
     flex: 1 1 100%;
   }
   .log-line {
     grid-template-columns: 3rem minmax(0, 1fr);
     padding-right: 8px;
-  }
-  .table th,
-  .table td {
-    padding: 8px;
   }
 }
