@@ -31,8 +31,8 @@ test('lists both replicas and fetches data per member', async ({ page }) => {
     workers.length,
   );
 
-  // Wisselen naar het tweede member: Adapter Status laadt met data van dat member.
-  await cards.nth(1).getByRole('button').click();
+  // Wisselen naar replica 2 (de volgorde van de members ligt niet vast): Adapter Status laadt met data van dat member.
+  await cards.filter({ hasText: 'frank-console-vibe-cluster-frank-2' }).getByRole('button').click();
   await page.getByRole('link', { name: 'Open Adapter Status' }).click();
   await expect(page).toHaveURL(/#\/status\?member=frank-console-vibe-cluster-frank-2/);
   await expect(page.getByRole('heading', { name: 'Adapter Status', level: 1 })).toBeVisible();
